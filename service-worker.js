@@ -1,0 +1,77 @@
+const CACHE_NAME = "quizforge-pwa-v1";
+const APP_SHELL = [
+  "./",
+  "./index.html",
+  "./app.js",
+  "./manifest.webmanifest",
+  "./quizforge-icon.svg",
+  "./quizforge-icon-192.png",
+  "./quizforge-icon-180.png",
+  "./quizforge-icon-512.png",
+];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.addAll(APP_SHELL))
+      .then(() => self.skipWaiting()),
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter(
+              (key) => key.startsWith("quizforge-pwa-") && key !== CACHE_NAME,
+            )
+            .map((key) => caches.delete(key)),
+        ),
+      )
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  if (request.method !== "GET") return;
+
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) {
+    if (!["script", "style", "font", "image"].includes(request.destination))
+      return;
+    event.respondWith(
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cached = await cache.match(request);
+        if (cached) return cached;
+        const response = await fetch(request);
+        if (response.ok || response.type === "opaque")
+          await cache.put(request, response.clone());
+        return response;
+      }),
+    );
+    return;
+  }
+
+  event.respondWith(
+    caches.open(CACHE_NAME).then(async (cache) => {
+      try {
+        const response = await fetch(request);
+        if (response.ok) await cache.put(request, response.clone());
+        return response;
+      } catch (error) {
+        const cached =
+          (await cache.match(request)) ||
+          (request.mode === "navigate"
+            ? await cache.match("./index.html")
+            : null);
+        if (cached) return cached;
+        throw error;
+      }
+    }),
+  );
+});

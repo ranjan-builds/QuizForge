@@ -10,6 +10,13 @@
   <meta name="robots" content="index, follow" />
   <meta name="theme-color" content="#09090b" />
   <meta name="color-scheme" content="dark light" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="QuizForge" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./quizforge-icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./quizforge-icon-180.png" />
   <link rel="canonical" href="https://ranjan-builds.github.io/QuizForge/" />
 
   <!-- Open Graph -->
@@ -99,6 +106,8 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <!-- Chart.js for Real Analytics -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- PeerJS uses its public signaling service; quiz traffic is sent peer-to-peer over WebRTC. -->
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
   <style>
     :root {
       --bg-app: #fafafa;
@@ -173,7 +182,6 @@
       font-weight: 700;
       letter-spacing: 0.12em;
       white-space: nowrap;
-      transform: rotate(-24deg);
     }
 
     .question-review-section {
@@ -193,12 +201,16 @@
       letter-spacing: 0.12em;
       white-space: nowrap;
       pointer-events: none;
-      transform: translate(-50%, -50%) rotate(-24deg);
+      transform: translate(-50%, -50%);
     }
 
     .question-review-section > * {
       position: relative;
       z-index: 1;
+    }
+
+    .review-print-meta {
+      display: none;
     }
 
     /* Custom Scrollbar */
@@ -220,7 +232,8 @@
     /* Print Styling for Results */
     @media print {
       @page {
-        margin: 14mm;
+        size: A4 portrait;
+        margin: 9mm;
       }
 
       html,
@@ -264,6 +277,100 @@
         break-inside: avoid;
       }
 
+      body:has(.question-review-section) #app-main > div > .surface-card {
+        display: none !important;
+      }
+
+      body:has(.question-review-section) #app-main {
+        padding: 0 !important;
+      }
+
+      .question-review-section {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 3mm 4mm !important;
+        width: 100% !important;
+        isolation: auto !important;
+      }
+
+      .question-review-section > * {
+        position: static !important;
+        z-index: auto !important;
+        margin: 0 !important;
+      }
+
+      .question-review-section > h3,
+      .question-review-section > .review-print-meta {
+        grid-column: 1 / -1;
+      }
+
+      .question-review-section > h3 {
+        padding: 0 0 2mm !important;
+        margin: 0 !important;
+        border-color: #777 !important;
+        font-size: 15pt !important;
+      }
+
+      .review-print-meta {
+        display: flex !important;
+        justify-content: space-between;
+        gap: 3mm;
+        padding-bottom: 2mm;
+        border-bottom: 0.25mm solid #bbb;
+        font-size: 9pt;
+      }
+
+      .question-review-section > .surface-card {
+        display: block !important;
+        min-width: 0;
+        padding: 2.5mm !important;
+        border: 0.25mm solid #aaa !important;
+        border-radius: 2mm !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+        font-size: 9pt;
+      }
+
+      .question-review-section > .surface-card > * + * {
+        margin-top: 1.5mm !important;
+      }
+
+      .question-review-section > .surface-card > p {
+        font-size: 10pt !important;
+        line-height: 1.3 !important;
+      }
+
+      .question-review-section > .surface-card .grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 1mm !important;
+      }
+
+      .question-review-section > .surface-card .grid > div,
+      .question-review-section > .surface-card .space-y-1 > div {
+        padding: 1.2mm !important;
+        border-color: #bbb !important;
+        border-radius: 1mm !important;
+        font-size: 8.5pt !important;
+        line-height: 1.25 !important;
+      }
+
+      .question-review-section > .surface-card .text-\[10px\] {
+        font-size: 7.5pt !important;
+      }
+
+      .question-review-section > .surface-card .text-xs {
+        font-size: 8.5pt !important;
+      }
+
+      .question-review-section > .surface-card .leading-relaxed {
+        line-height: 1.3 !important;
+      }
+
+      body:has(.question-review-section)::before,
+      body:has(.question-review-section)::after {
+        display: none !important;
+      }
+
       html.printing-certificate body > :not(#certificate-modal) {
         display: none !important;
       }
@@ -299,35 +406,6 @@
         display: none !important;
       }
 
-      body:has(.question-review-section)::before {
-        content: "Ranjan Kashyap";
-        position: fixed;
-        top: 50%;
-        left: 50%;
-        z-index: 10000;
-        color: rgba(5, 150, 105, 0.1) !important;
-        font-size: 30pt;
-        font-weight: 700;
-        letter-spacing: 0.12em;
-        white-space: nowrap;
-        pointer-events: none;
-        transform: translate(-50%, -50%) rotate(-24deg);
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-      }
-
-      body:has(.question-review-section)::after {
-        content: "Ranjan Kashyap || 6266245085";
-        position: fixed;
-        right: 0;
-        bottom: 0;
-        z-index: 10000;
-        color: #666 !important;
-        font-size: 9pt;
-        font-weight: 500;
-        pointer-events: none;
-      }
-
       html.printing-certificate body::before,
       html.printing-certificate body::after {
         display: none !important;
@@ -348,8 +426,8 @@
         <!-- Brand Logo -->
         <div class="h-16 px-5 flex items-center justify-between border-b border-theme">
           <div class="flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white shadow-sm">
-              <i data-lucide="sparkles" class="w-4 h-4"></i>
+            <div class="w-8 h-8 rounded-lg overflow-hidden shadow-sm shrink-0">
+              <img src="./quizforge-icon.svg" alt="" aria-hidden="true" class="w-full h-full" />
             </div>
             <div>
               <span class="font-semibold text-sm tracking-tight block leading-none">QuizForge AI</span>
@@ -376,6 +454,10 @@
             <span>Practice Quiz</span>
             <span id="nav-active-badge" class="ml-auto hidden text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-500">LIVE</span>
           </button>
+          <button data-nav="multiplayer" onclick="App.navigate('multiplayer')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
+            <i data-lucide="users-round" class="w-4 h-4 shrink-0"></i>
+            <span>Multiplayer Quiz</span>
+          </button>
           <button data-nav="saved" onclick="App.navigate('saved')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
             <i data-lucide="folder-kanban" class="w-4 h-4 shrink-0"></i>
             <span>Saved Quizzes</span>
@@ -385,6 +467,11 @@
             <i data-lucide="bookmark" class="w-4 h-4 shrink-0"></i>
             <span>Question Bank</span>
             <span id="nav-bank-count" class="ml-auto text-xs text-muted-theme font-mono">0</span>
+          </button>
+          <button data-nav="mistakes" onclick="App.navigate('mistakes')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
+            <i data-lucide="notebook-pen" class="w-4 h-4 shrink-0"></i>
+            <span>Mistake Notebook</span>
+            <span id="nav-mistake-count" class="ml-auto text-xs text-muted-theme font-mono">0</span>
           </button>
           <button data-nav="history" onclick="App.navigate('history')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
             <i data-lucide="history" class="w-4 h-4 shrink-0"></i>
@@ -436,6 +523,10 @@
         </div>
 
         <div class="flex items-center gap-2 sm:gap-3">
+          <button id="install-app-button" onclick="PWA.install()" class="hidden items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 transition-colors" aria-label="Install QuizForge">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Install</span>
+          </button>
           <button onclick="App.startDailyChallenge()" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 transition-colors" title="Generate a 5-question Daily Challenge">
             <i data-lucide="flame" class="w-3.5 h-3.5 text-amber-500"></i>
             <span>Daily Challenge</span>
@@ -455,14 +546,26 @@
         <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
           <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
             <div class="flex items-center gap-3">
-              <div class="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-500 shrink-0">
-                <i data-lucide="sparkles" class="w-4 h-4"></i>
+              <div class="w-9 h-9 rounded-xl overflow-hidden border border-emerald-500/20 shrink-0">
+                <img src="./quizforge-icon.svg" alt="" aria-hidden="true" class="w-full h-full" />
               </div>
               <div>
                 <p class="text-sm font-semibold tracking-tight">QuizForge AI</p>
                 <p class="text-[11px] text-muted-theme mt-0.5">Built for smarter learning</p>
               </div>
             </div>
+
+            <nav class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-medium" aria-label="Contact">
+              <a href="tel:+916266245085" aria-label="Call" class="inline-flex items-center justify-center w-9 h-9 rounded-lg text-muted-theme hover:text-emerald-500 hover:bg-zinc-500/10 transition-colors">
+                <i data-lucide="phone" class="w-3.5 h-3.5" aria-hidden="true"></i>
+              </a>
+              <a href="mailto:ranjan.sandbox@gmail.com" aria-label="Send email" class="inline-flex items-center justify-center w-9 h-9 rounded-lg text-muted-theme hover:text-emerald-500 hover:bg-zinc-500/10 transition-colors">
+                <i data-lucide="mail" class="w-3.5 h-3.5" aria-hidden="true"></i>
+              </a>
+              <a href="https://www.instagram.com/simply.ranjan/" target="_blank" rel="noopener noreferrer" aria-label="Open Instagram" class="inline-flex items-center justify-center w-9 h-9 rounded-lg text-muted-theme hover:text-emerald-500 hover:bg-zinc-500/10 transition-colors">
+                <i data-lucide="instagram" class="w-3.5 h-3.5" aria-hidden="true"></i>
+              </a>
+            </nav>
 
             <nav class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium" aria-label="Footer Navigation">
               <button onclick="App.navigate('dashboard')" class="text-muted-theme hover:text-emerald-500 transition-colors">Dashboard</button>
@@ -531,9 +634,6 @@
 
       <!-- Corner Decorations -->
       <div class="absolute top-4 left-4 sm:top-7 sm:left-7 text-[#b99750] text-3xl">❧</div>
-      <div class="absolute top-4 right-4 sm:top-7 sm:right-7 text-[#b99750] text-3xl -scale-x-100">❧</div>
-      <div class="absolute bottom-4 left-4 sm:bottom-7 sm:left-7 text-[#b99750] text-3xl -scale-y-100">❧</div>
-      <div class="absolute bottom-4 right-4 sm:bottom-7 sm:right-7 text-[#b99750] text-3xl rotate-180">❧</div>
 
       <!-- Content -->
       <div class="relative z-10 flex flex-col items-center gap-4 sm:gap-5 py-5 sm:py-7">

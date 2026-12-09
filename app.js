@@ -210,6 +210,8 @@ const StorageService = (() => {
     QUIZZES: "quizforge_saved_quizzes_v1",
     ATTEMPTS: "quizforge_attempts_v1",
     BANK: "quizforge_question_bank_v1",
+    MISTAKES: "quizforge_mistakes_v1",
+    MISTAKE_HISTORY_MIGRATED: "quizforge_mistake_history_migrated_v1",
     ACTIVE_SESSION: "quizforge_active_session_v1",
   };
 
@@ -348,6 +350,93 @@ const StorageService = (() => {
     App.updateSidebarBadges();
   }
 
+  // Mistake Notebook
+  function getMistakes() {
+    return read(KEYS.MISTAKES, []);
+  }
+
+  function migrateMistakesFromHistory() {
+    if (localStorage.getItem(KEYS.MISTAKE_HISTORY_MIGRATED) === "true") return;
+    let migrationSucceeded = true;
+    getAttempts()
+      .slice()
+      .reverse()
+      .forEach((attempt) => {
+        (attempt.breakdown || [])
+          .filter((item) => item.status === "incorrect")
+          .forEach((item) => {
+            migrationSucceeded =
+              recordMistake(item.question, item.userAnswer, {
+                subject: attempt.subject,
+                quizTitle: attempt.quizTitle,
+                language: attempt.language,
+                attemptId: attempt.id,
+              }) && migrationSucceeded;
+          });
+      });
+    if (migrationSucceeded)
+      localStorage.setItem(KEYS.MISTAKE_HISTORY_MIGRATED, "true");
+  }
+
+  function recordMistake(question, userAnswer, meta = {}) {
+    const subject = meta.subject || question.subject || "General";
+    const questionText = String(question.question || "").trim().toLowerCase();
+    const mistakes = getMistakes();
+    const existing = mistakes.find(
+      (item) =>
+        (item.subject || "").toLowerCase() === subject.toLowerCase() &&
+        String(item.question?.question || "").trim().toLowerCase() ===
+          questionText,
+    );
+    const now = new Date().toISOString();
+    const answer = Array.isArray(userAnswer) ? [...userAnswer] : userAnswer;
+
+    if (existing) {
+      if (existing.lastAttemptId !== meta.attemptId) {
+        existing.wrongCount = (existing.wrongCount || 0) + 1;
+      }
+      existing.lastWrongAnswer = answer;
+      existing.lastWrongAt = now;
+      existing.lastAttemptId = meta.attemptId;
+      existing.quizTitle = meta.quizTitle || existing.quizTitle;
+      existing.language = meta.language || existing.language;
+    } else {
+      mistakes.unshift({
+        mistakeId: Utils.generateId("mistake"),
+        question,
+        subject,
+        quizTitle: meta.quizTitle || "Quiz practice",
+        language: meta.language || "English",
+        note: "",
+        wrongCount: 1,
+        lastWrongAnswer: answer,
+        firstWrongAt: now,
+        lastWrongAt: now,
+        lastAttemptId: meta.attemptId,
+      });
+    }
+
+    const saved = write(KEYS.MISTAKES, mistakes);
+    App.updateSidebarBadges();
+    return saved;
+  }
+
+  function updateMistakeNote(mistakeId, note) {
+    const mistakes = getMistakes().map((item) =>
+      item.mistakeId === mistakeId ? { ...item, note } : item,
+    );
+    return write(KEYS.MISTAKES, mistakes);
+  }
+
+  function removeMistake(mistakeId) {
+    const mistakes = getMistakes().filter(
+      (item) => item.mistakeId !== mistakeId,
+    );
+    const removed = write(KEYS.MISTAKES, mistakes);
+    App.updateSidebarBadges();
+    return removed;
+  }
+
   // Active Unfinished Session
   function getActiveSession() {
     return read(KEYS.ACTIVE_SESSION, null);
@@ -371,6 +460,7 @@ const StorageService = (() => {
       quizzes: getQuizzes(),
       attempts: getAttempts(),
       bank: getBank(),
+      mistakes: getMistakes(),
       settings: { ...getSettings(), apiKey: "" }, // Never export API secrets in backups
     };
   }
@@ -381,6 +471,7 @@ const StorageService = (() => {
     if (Array.isArray(payload.quizzes)) write(KEYS.QUIZZES, payload.quizzes);
     if (Array.isArray(payload.attempts)) write(KEYS.ATTEMPTS, payload.attempts);
     if (Array.isArray(payload.bank)) write(KEYS.BANK, payload.bank);
+    if (Array.isArray(payload.mistakes)) write(KEYS.MISTAKES, payload.mistakes);
     if (payload.settings && typeof payload.settings === "object") {
       const currentKey = getSettings().apiKey;
       write(KEYS.SETTINGS, {
@@ -413,6 +504,11 @@ const StorageService = (() => {
     saveQuestionToBank,
     updateBankNote,
     removeFromBank,
+    getMistakes,
+    migrateMistakesFromHistory,
+    recordMistake,
+    updateMistakeNote,
+    removeMistake,
     getActiveSession,
     saveActiveSession,
     clearActiveSession,
@@ -943,6 +1039,7 @@ const QuizEngine = (() => {
 
     state = {
       quiz,
+      sessionId: Utils.generateId("quiz_attempt"),
       currentIndex: 0,
       answers: {}, // { [qIndex]: value }
       visited: { 0: true },
@@ -979,7 +1076,12 @@ const QuizEngine = (() => {
       Utils.toast("No active quiz session found.", "warning");
       return false;
     }
-    state = { ...saved, isPaused: false, isSubmitting: false };
+    state = {
+      ...saved,
+      sessionId: saved.sessionId || Utils.generateId("quiz_attempt"),
+      isPaused: false,
+      isSubmitting: false,
+    };
     questionStartTimestamp = Date.now();
     startTimer();
     App.navigate("practice");
@@ -1073,6 +1175,7 @@ const QuizEngine = (() => {
     if (!state || state.isPaused) return;
     state.answers[state.currentIndex] = optionIndex;
     if (state.instantFeedback) state.instantChecked[state.currentIndex] = true;
+    recordInstantMistake(state.currentIndex);
     Utils.playSound("click");
     StorageService.saveActiveSession(state);
     App.renderCurrentView();
@@ -1092,6 +1195,7 @@ const QuizEngine = (() => {
         state.instantChecked[state.currentIndex] = true;
       else delete state.instantChecked[state.currentIndex];
     }
+    recordInstantMistake(state.currentIndex);
     Utils.playSound("click");
     StorageService.saveActiveSession(state);
     App.renderCurrentView();
@@ -1117,6 +1221,7 @@ const QuizEngine = (() => {
     ) {
       state.instantChecked[state.currentIndex] = true;
     }
+    recordInstantMistake(state.currentIndex);
     StorageService.saveActiveSession(state);
     App.renderCurrentView();
   }
@@ -1149,8 +1254,27 @@ const QuizEngine = (() => {
     if (!state || !state.instantFeedback || !isAnswered(state.currentIndex))
       return;
     state.instantChecked[state.currentIndex] = true;
+    recordInstantMistake(state.currentIndex);
     StorageService.saveActiveSession(state);
     App.renderCurrentView();
+  }
+
+  function recordInstantMistake(questionIndex) {
+    if (
+      !state ||
+      !state.instantFeedback ||
+      !state.instantChecked[questionIndex]
+    )
+      return;
+    const question = state.quiz.questions[questionIndex];
+    const answer = state.answers[questionIndex];
+    if (ResultsEngine.isQuestionCorrect(question, answer)) return;
+    StorageService.recordMistake(question, answer, {
+      subject: state.quiz.subject,
+      quizTitle: state.quiz.title,
+      language: state.quiz.language,
+      attemptId: state.sessionId,
+    });
   }
 
   function confirmSubmit() {
@@ -1198,6 +1322,16 @@ const QuizEngine = (() => {
     recordTimeOnCurrentQuestion();
 
     const result = ResultsEngine.evaluateAttempt(state, autoSubmitted);
+    result.breakdown
+      .filter((item) => item.status === "incorrect")
+      .forEach((item) =>
+        StorageService.recordMistake(item.question, item.userAnswer, {
+          subject: result.subject,
+          quizTitle: result.quizTitle,
+          language: result.language,
+          attemptId: state.sessionId,
+        }),
+      );
     StorageService.saveAttempt(result);
     StorageService.clearActiveSession();
     state = null;
@@ -1269,6 +1403,1241 @@ const QuizEngine = (() => {
     submitQuiz,
     getPaletteStatus,
     getState,
+  };
+})();
+
+/**
+ * ============================================================================
+ * MODULE 6B: multiplayer.js — PeerJS Room Host, Synchronized Quiz & Leaderboard
+ * ============================================================================
+ */
+const Multiplayer = (() => {
+  const PEER_PREFIX = "quizforge-";
+  const REACTIONS = ["👏", "🎉", "🔥", "💪", "😊"];
+  const ANSWER_FIELDS = new Set([
+    "correctAnswer",
+    "correctAnswers",
+    "correctText",
+    "acceptableAnswers",
+    "correctMapping",
+    "explanation",
+  ]);
+  let peer = null;
+  let role = null;
+  let roomCode = "";
+  let playerId = "";
+  let playerName = "";
+  let connection = null;
+  let hostConnections = new Map();
+  let players = new Map();
+  let canonicalQuiz = null;
+  let publicQuiz = null;
+  let answers = {};
+  let status = "idle";
+  let networkState = "connected";
+  let startAt = 0;
+  let deadlineAt = 0;
+  let completionMs = null;
+  let gameIndex = 0;
+  let leaderboard = [];
+  let reactionFeed = [];
+  let reactionTimers = new Map();
+  let lastReactionAt = 0;
+  let timerInterval = null;
+  let reconnectTimer = null;
+  let textAnswerTimer = null;
+  let pendingTextAnswer = null;
+  let hostQuizMode = "saved";
+  let hostNameDraft = "";
+  let isGeneratingHostQuiz = false;
+
+  function makePlayerId(code) {
+    const key = `quizforge-player-${code}`;
+    let id = sessionStorage.getItem(key);
+    if (!id) {
+      id = Utils.generateId("player");
+      sessionStorage.setItem(key, id);
+    }
+    return id;
+  }
+
+  function safeAnswers(raw) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+    return Object.fromEntries(
+      Object.entries(raw).filter(([index, value]) => {
+        const idx = Number(index);
+        return (
+          Number.isInteger(idx) &&
+          idx >= 0 &&
+          (typeof value === "number" ||
+            typeof value === "string" ||
+            (Array.isArray(value) &&
+              value.every((item) => Number.isInteger(item) || item === null)))
+        );
+      }),
+    );
+  }
+
+  function loadSavedAnswers(code) {
+    try {
+      return safeAnswers(
+        JSON.parse(sessionStorage.getItem(`quizforge-answers-${code}`) || "{}"),
+      );
+    } catch (error) {
+      console.warn("Could not restore multiplayer answers:", error);
+      return {};
+    }
+  }
+
+  function loadSavedCompletion(code) {
+    const raw = sessionStorage.getItem(`quizforge-completion-${code}`);
+    if (raw === null) return null;
+    const saved = Number(raw);
+    return Number.isFinite(saved) && saved >= 0 ? saved : null;
+  }
+
+  function normalizeCompletion(value) {
+    if (value === null || value === undefined || value === "") return null;
+    const time = Number(value);
+    return Number.isFinite(time) && time >= 0 ? time : null;
+  }
+
+  function saveAnswers() {
+    if (role !== "guest" || !roomCode) return;
+    try {
+      sessionStorage.setItem(
+        `quizforge-answers-${roomCode}`,
+        JSON.stringify(answers),
+      );
+      if (completionMs !== null)
+        sessionStorage.setItem(
+          `quizforge-completion-${roomCode}`,
+          String(completionMs),
+        );
+    } catch (error) {
+      console.warn("Could not save multiplayer answers:", error);
+    }
+  }
+
+  function stripAnswers(quiz) {
+    return {
+      ...quiz,
+      questions: quiz.questions.map((question) => {
+        const safeQuestion = Object.fromEntries(
+          Object.entries(question).filter(([key]) => !ANSWER_FIELDS.has(key)),
+        );
+        if (Array.isArray(question.pairs)) {
+          safeQuestion.pairs = question.pairs.map(({ left }) => ({ left }));
+        }
+        return safeQuestion;
+      }),
+    };
+  }
+
+  function reset() {
+    clearInterval(timerInterval);
+    clearTimeout(reconnectTimer);
+    clearTimeout(textAnswerTimer);
+    pendingTextAnswer = null;
+    reactionTimers.forEach((timer) => clearTimeout(timer));
+    if (peer && !peer.destroyed) peer.destroy();
+    peer = null;
+    role = null;
+    roomCode = "";
+    playerId = "";
+    playerName = "";
+    connection = null;
+    hostConnections = new Map();
+    players = new Map();
+    canonicalQuiz = null;
+    publicQuiz = null;
+    answers = {};
+    status = "idle";
+    networkState = "connected";
+    startAt = 0;
+    deadlineAt = 0;
+    completionMs = null;
+    gameIndex = 0;
+    leaderboard = [];
+    reactionFeed = [];
+    reactionTimers = new Map();
+    lastReactionAt = 0;
+  }
+
+  function setNetworkState(value) {
+    networkState = value;
+    if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
+  }
+
+  function handlePeerNetwork(peerInstance) {
+    peerInstance.on("disconnected", () => {
+      if (peer !== peerInstance || status === "ended") return;
+      setNetworkState("reconnecting");
+      retrySignaling(peerInstance, 1200);
+    });
+    peerInstance.on("open", () => {
+      if (peer !== peerInstance) return;
+      setNetworkState("connected");
+      if (role === "guest" && status !== "ended") connectToHost();
+    });
+  }
+
+  function retrySignaling(peerInstance, delay) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(() => {
+      if (peer !== peerInstance || peerInstance.destroyed) return;
+      if (peerInstance.disconnected) {
+        try {
+          peerInstance.reconnect();
+        } catch (error) {
+          console.error("PeerJS signaling reconnect failed:", error);
+        }
+        retrySignaling(peerInstance, 3000);
+      }
+    }, delay);
+  }
+
+  function createPeer(id) {
+    if (typeof window.Peer !== "function") {
+      throw new Error(
+        "PeerJS could not be loaded. Check your connection and reload the page.",
+      );
+    }
+    const instance = new window.Peer(id, { debug: 0 });
+    peer = instance;
+    handlePeerNetwork(instance);
+    instance.on("error", (error) => {
+      if (peer !== instance) return;
+      console.error("PeerJS error:", error);
+      if (error.type === "unavailable-id" && role === "host") {
+        Utils.toast("That room code is already in use. Create the room again.", "warning");
+      } else if (error.type === "peer-unavailable" && role === "guest") {
+        setNetworkState("reconnecting");
+        if (connection) {
+          const failedConnection = connection;
+          connection = null;
+          failedConnection.close();
+        }
+        scheduleGuestReconnect();
+      } else {
+        Utils.toast(error.message || "The multiplayer connection failed.", "error");
+      }
+    });
+    return instance;
+  }
+
+  function createRoom(quizId, name) {
+    const quiz = StorageService.getQuizzes().find((item) => item.id === quizId);
+    if (!quiz) {
+      Utils.toast("Choose a saved quiz before creating a room.", "warning");
+      return;
+    }
+    if (!Array.isArray(quiz.questions) || !quiz.questions.length) {
+      Utils.toast("This quiz has no questions to share.", "error");
+      return;
+    }
+    reset();
+    role = "host";
+    playerName = String(name || "").trim().slice(0, 40) || "Host";
+    playerId = Utils.generateId("player");
+    canonicalQuiz = JSON.parse(JSON.stringify(quiz));
+    publicQuiz = stripAnswers(canonicalQuiz);
+    roomCode = Array.from({ length: 6 }, () =>
+      "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".charAt(
+        Math.floor(Math.random() * 32),
+      ),
+    ).join("");
+    status = "lobby";
+    networkState = "connecting";
+    players.set(playerId, {
+      id: playerId,
+      name: playerName,
+      answers: {},
+      completionMs: null,
+      connected: true,
+      isHost: true,
+    });
+    let instance;
+    try {
+      instance = createPeer(`${PEER_PREFIX}${roomCode.toLowerCase()}`);
+    } catch (error) {
+      reset();
+      Utils.toast(error.message || "Could not create a room.", "error");
+      return;
+    }
+    instance.on("connection", hostConnection);
+    instance.once("open", () => {
+      if (peer !== instance) return;
+      networkState = "connected";
+      App.renderCurrentView();
+      Utils.toast("Room created. Share the code with your friends!", "success");
+      publishProgress();
+    });
+    instance.once("error", (error) => {
+      if (peer !== instance) return;
+      if (error.type === "unavailable-id") {
+        reset();
+        App.renderCurrentView();
+      }
+    });
+  }
+
+  function setHostQuizMode(mode) {
+    if (isGeneratingHostQuiz) return;
+    if (mode === "saved" && !StorageService.getQuizzes().length) {
+      Utils.toast("Save a quiz first or generate one with AI.", "info");
+      return;
+    }
+    hostQuizMode = mode;
+    App.renderCurrentView();
+  }
+
+  function updateHostName(name) {
+    hostNameDraft = String(name || "").slice(0, 40);
+  }
+
+  async function generateHostQuiz() {
+    if (isGeneratingHostQuiz) return;
+    const subject = document
+      .getElementById("multiplayer-gen-subject")
+      ?.value.trim();
+    if (!subject) {
+      Utils.toast("Enter a subject for the quiz.", "warning");
+      return;
+    }
+
+    const settings = StorageService.getSettings();
+    const questionCount = Number(
+      document.getElementById("multiplayer-gen-count")?.value,
+    );
+    const timerMinutes = Number(
+      document.getElementById("multiplayer-gen-timer")?.value,
+    );
+    if (
+      !Number.isInteger(questionCount) ||
+      questionCount < 1 ||
+      questionCount > 50 ||
+      !Number.isFinite(timerMinutes) ||
+      timerMinutes < 1 ||
+      timerMinutes > 180
+    ) {
+      Utils.toast("Choose a valid question count and timer.", "warning");
+      return;
+    }
+
+    const config = {
+      subject,
+      customSubject: "",
+      topic:
+        document.getElementById("multiplayer-gen-topic")?.value.trim() || "",
+      subtopic: "",
+      language: document.getElementById("multiplayer-gen-language").value,
+      questionCount,
+      difficulty: document.getElementById("multiplayer-gen-difficulty").value,
+      format: document.getElementById("multiplayer-gen-format").value,
+      timerMinutes,
+      includeExplanations: true,
+      includeHints: true,
+      includeLabels: true,
+      includeReferences: false,
+      negativeMarking: settings.negativeMarking,
+      shuffleQuestions: true,
+      shuffleOptions: true,
+      instantFeedback: false,
+      customInstructions: "",
+    };
+    const hostName =
+      document.getElementById("multiplayer-host-name")?.value || hostNameDraft;
+    isGeneratingHostQuiz = true;
+    const generateButton = document.getElementById(
+      "multiplayer-generate-button",
+    );
+    if (generateButton) {
+      generateButton.disabled = true;
+      generateButton.textContent = "Generating quiz…";
+    }
+
+    try {
+      const quiz = await QuizGenerator.generateQuiz(config);
+      if (App.getCurrentRoute() !== "multiplayer") {
+        Utils.toast(
+          `"${quiz.title}" was saved. Return to Multiplayer to host it.`,
+          "info",
+        );
+        return;
+      }
+      hostQuizMode = "saved";
+      createRoom(quiz.id, hostName);
+    } catch (error) {
+      console.error("Could not generate a multiplayer quiz:", error);
+      Utils.toast(error.message || "Failed to generate quiz.", "error");
+    } finally {
+      isGeneratingHostQuiz = false;
+      if (App.getCurrentRoute() === "multiplayer") {
+        if (role === "host") {
+          App.renderCurrentView();
+        } else {
+          const currentButton = document.getElementById(
+            "multiplayer-generate-button",
+          );
+          if (currentButton) {
+            currentButton.disabled = false;
+            currentButton.textContent = "Generate Quiz & Create Room";
+          }
+        }
+      }
+    }
+  }
+
+  function joinRoom(code, name) {
+    const normalizedCode = String(code || "")
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "")
+      .slice(0, 6);
+    if (normalizedCode.length !== 6) {
+      Utils.toast("Enter the 6-character room code.", "warning");
+      return;
+    }
+    reset();
+    role = "guest";
+    roomCode = normalizedCode;
+    playerId = makePlayerId(roomCode);
+    playerName = String(name || "").trim().slice(0, 40) || "Player";
+    answers = loadSavedAnswers(roomCode);
+    completionMs = loadSavedCompletion(roomCode);
+    status = "connecting";
+    networkState = "connecting";
+    try {
+      createPeer();
+    } catch (error) {
+      reset();
+      Utils.toast(error.message || "Could not join the room.", "error");
+      return;
+    }
+    App.renderCurrentView();
+    connectToHost();
+  }
+
+  function connectToHost() {
+    if (
+      role !== "guest" ||
+      !peer ||
+      !peer.open ||
+      peer.destroyed ||
+      peer.disconnected ||
+      connection
+    )
+      return;
+    const nextConnection = peer.connect(
+      `${PEER_PREFIX}${roomCode.toLowerCase()}`,
+      { reliable: true, serialization: "json" },
+    );
+    connection = nextConnection;
+    nextConnection.on("open", () => {
+      if (connection !== nextConnection) return;
+      networkState = "connected";
+      nextConnection.send({
+        type: "join",
+        playerId,
+        name: playerName,
+        answers,
+        completionMs,
+      });
+      if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
+    });
+    nextConnection.on("data", handleGuestMessage);
+    nextConnection.on("close", () => {
+      if (connection !== nextConnection || role !== "guest") return;
+      connection = null;
+      if (status !== "ended") {
+        setNetworkState("reconnecting");
+        scheduleGuestReconnect();
+      }
+    });
+    nextConnection.on("error", (error) => {
+      console.error("Multiplayer data connection failed:", error);
+      if (role === "guest" && status !== "ended") scheduleGuestReconnect();
+    });
+  }
+
+  function scheduleGuestReconnect() {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(() => {
+      if (role === "guest" && status !== "ended") connectToHost();
+    }, 2000);
+  }
+
+  function hostConnection(conn) {
+    hostConnections.set(conn, null);
+    conn.on("data", (message) => handleHostMessage(conn, message));
+    conn.on("close", () => {
+      const id = hostConnections.get(conn);
+      hostConnections.delete(conn);
+      if (!id) return;
+      const player = players.get(id);
+      const stillConnected = [...hostConnections].some(
+        ([otherConnection, otherId]) =>
+          otherId === id && otherConnection.open,
+      );
+      if (player) player.connected = stillConnected;
+      publishProgress();
+      if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
+    });
+    conn.on("error", (error) =>
+      console.error("Player data connection error:", error),
+    );
+  }
+
+  function handleHostMessage(conn, message) {
+    if (!message || typeof message !== "object") return;
+    if (message.type === "join") {
+      const id = String(message.playerId || "").slice(0, 80);
+      if (!id) return;
+      let player = players.get(id);
+      if (!player) {
+        player = {
+          id,
+          name: String(message.name || "Player").trim().slice(0, 40),
+          answers: {},
+          completionMs: null,
+          connected: true,
+          isHost: false,
+          lastReactionAt: 0,
+        };
+        players.set(id, player);
+      } else {
+        player.name = String(message.name || player.name)
+          .trim()
+          .slice(0, 40);
+        player.connected = true;
+      }
+      player.answers = {
+        ...player.answers,
+        ...safeAnswers(message.answers),
+      };
+      const restoredCompletion = normalizeCompletion(message.completionMs);
+      if (
+        player.completionMs === null &&
+        restoredCompletion !== null &&
+        countAnswered(player.answers, canonicalQuiz.questions.length) ===
+          canonicalQuiz.questions.length
+      ) {
+        player.completionMs = restoredCompletion;
+      }
+      hostConnections.set(conn, id);
+      sendSnapshot(conn);
+      publishProgress();
+      if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
+      return;
+    }
+
+    const id = hostConnections.get(conn);
+    const player = id && players.get(id);
+    if (!player || !player.connected || status !== "playing") return;
+    if (message.type === "reaction") {
+      if (!REACTIONS.includes(message.emoji)) return;
+      const now = Date.now();
+      if (now - (player.lastReactionAt || 0) < 1200) return;
+      player.lastReactionAt = now;
+      broadcastReaction(player.name, message.emoji);
+      return;
+    }
+    if (
+      message.type === "answer" &&
+      Number.isInteger(message.index) &&
+      message.index >= 0 &&
+      message.index < canonicalQuiz.questions.length
+    ) {
+      const answer = safeAnswers({ [message.index]: message.answer })[
+        message.index
+      ];
+      if (answer !== undefined) {
+        player.answers[message.index] = answer;
+        const reportedCompletion = normalizeCompletion(message.completionMs);
+        if (
+          player.completionMs === null &&
+          reportedCompletion !== null &&
+          countAnswered(player.answers, canonicalQuiz.questions.length) ===
+            canonicalQuiz.questions.length
+        ) {
+          player.completionMs = reportedCompletion;
+        }
+        publishProgress();
+        if (App.getCurrentRoute() === "multiplayer")
+          App.renderCurrentView();
+      }
+    }
+  }
+
+  function handleGuestMessage(message) {
+    if (!message || typeof message !== "object") return;
+    if (message.type === "snapshot") {
+      publicQuiz = message.quiz || publicQuiz;
+      status = message.status || "lobby";
+      leaderboard = Array.isArray(message.leaderboard)
+        ? message.leaderboard
+        : [];
+      if (status === "playing") {
+        const remainingMs = Math.max(0, Number(message.remainingMs) || 0);
+        const durationMs = Math.max(
+          1000,
+          Number(message.durationMs) || remainingMs,
+        );
+        deadlineAt = Date.now() + remainingMs;
+        startAt = deadlineAt - durationMs;
+        startTimerDisplay();
+      }
+      if (status === "ended" && message.quiz) {
+        canonicalQuiz = message.quiz;
+        answers = { ...safeAnswers(message.answers), ...answers };
+        completionMs =
+          normalizeCompletion(message.completionMs) ?? completionMs;
+      }
+    } else if (message.type === "start") {
+      publicQuiz = message.quiz || publicQuiz;
+      status = "playing";
+      const remainingMs = Math.max(0, Number(message.remainingMs) || 0);
+      const durationMs = Math.max(
+        1000,
+        Number(message.durationMs) || remainingMs,
+      );
+      deadlineAt = Date.now() + remainingMs;
+      startAt = deadlineAt - durationMs;
+      leaderboard = Array.isArray(message.leaderboard)
+        ? message.leaderboard
+        : [];
+      startTimerDisplay();
+    } else if (message.type === "progress") {
+      if (status === "ended") return;
+      leaderboard = Array.isArray(message.leaderboard)
+        ? message.leaderboard
+        : [];
+    } else if (message.type === "ended") {
+      canonicalQuiz = message.quiz || canonicalQuiz;
+      publicQuiz = canonicalQuiz ? stripAnswers(canonicalQuiz) : publicQuiz;
+      flushTextAnswer();
+      answers = { ...safeAnswers(message.answers), ...answers };
+      completionMs =
+        normalizeCompletion(message.completionMs) ?? completionMs;
+      leaderboard = Array.isArray(message.leaderboard)
+        ? message.leaderboard
+        : [];
+      status = "ended";
+      clearInterval(timerInterval);
+      Utils.toast("The quiz has ended. Scores and answers are now revealed.", "success");
+    } else if (message.type === "reaction") {
+      if (REACTIONS.includes(message.emoji))
+        showReaction(message.name, message.emoji);
+    } else if (message.type === "closed") {
+      status = "closed";
+      clearInterval(timerInterval);
+    }
+    if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
+  }
+
+  function sendSnapshot(conn) {
+    if (status === "ended") {
+      const player = players.get(hostConnections.get(conn));
+      conn.send({
+        type: "snapshot",
+        status,
+        quiz: canonicalQuiz,
+        leaderboard,
+        answers: player?.answers || {},
+        completionMs: player?.completionMs ?? null,
+      });
+      return;
+    }
+    conn.send({
+      type: "snapshot",
+      status,
+      quiz: publicQuiz,
+      remainingMs:
+        status === "playing" ? Math.max(0, deadlineAt - Date.now()) : 0,
+      durationMs: deadlineAt - startAt,
+      leaderboard: progressLeaderboard(),
+    });
+  }
+
+  function progressLeaderboard() {
+    return [...players.values()]
+      .map((player) => ({
+        id: player.id,
+        name: player.name,
+        answered: countAnswered(player.answers, canonicalQuiz.questions.length),
+        isComplete:
+          countAnswered(player.answers, canonicalQuiz.questions.length) ===
+          canonicalQuiz.questions.length,
+        connected: player.connected,
+        isHost: player.isHost,
+      }))
+      .sort((a, b) => b.answered - a.answered || a.name.localeCompare(b.name));
+  }
+
+  function countAnswered(responses, questionCount) {
+    return Object.entries(responses).filter(([index, value]) => {
+      if (!Number.isInteger(Number(index)) || Number(index) >= questionCount)
+        return false;
+      if (Array.isArray(value)) return value.some((item) => item !== null);
+      return value !== null && value !== undefined && String(value).trim() !== "";
+    }).length;
+  }
+
+  function publishProgress() {
+    if (role !== "host" || status === "ended") return;
+    const progress = progressLeaderboard();
+    if (status === "playing") leaderboard = progress;
+    hostConnections.forEach((id, conn) => {
+      if (id && conn.open) conn.send({ type: "progress", leaderboard: progress });
+    });
+  }
+
+  function startQuiz() {
+    if (role !== "host" || status !== "lobby") return;
+    const configuredMinutes = Number(
+      canonicalQuiz.config?.timerMinutes ||
+        StorageService.getSettings().defaultTimerMinutes ||
+        10,
+    );
+    const durationMinutes = Math.min(180, Math.max(1, configuredMinutes));
+    startAt = Date.now();
+    const durationMs = durationMinutes * 60 * 1000;
+    deadlineAt = startAt + durationMs;
+    status = "playing";
+    leaderboard = progressLeaderboard();
+    hostConnections.forEach((id, conn) => {
+      if (id && conn.open) {
+        conn.send({
+          type: "start",
+          quiz: publicQuiz,
+          remainingMs: deadlineAt - Date.now(),
+          durationMs,
+          leaderboard,
+        });
+      }
+    });
+    startTimerDisplay();
+    App.renderCurrentView();
+  }
+
+  function startTimerDisplay() {
+    clearInterval(timerInterval);
+    timerInterval = setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((deadlineAt - Date.now()) / 1000));
+      const timer = document.getElementById("multiplayer-timer");
+      if (timer) timer.textContent = Utils.formatDuration(remaining);
+      if (role === "host" && status === "playing" && remaining <= 0)
+        finishQuiz();
+    }, 500);
+  }
+
+  function finishQuiz() {
+    if (role !== "host" || status !== "playing") return;
+    clearInterval(timerInterval);
+    const results = [...players.values()].map((player) => {
+      const result = ResultsEngine.evaluateAttempt(
+        {
+          quiz: canonicalQuiz,
+          answers: safeAnswers(player.answers),
+          timeSpentPerQuestion: {},
+          negativeMarking: false,
+          negativeMarkValue: 0.25,
+        },
+        true,
+      );
+      return {
+        id: player.id,
+        name: player.name,
+        connected: player.connected,
+        score: result.scorePercentage,
+        accuracy: result.accuracy,
+        correct: result.correctCount,
+        incorrect: result.incorrectCount,
+        unattempted: result.unattemptedCount,
+        answered: result.correctCount + result.incorrectCount,
+        total: result.totalQuestions,
+        completionMs: player.completionMs,
+      };
+    });
+    results.sort(
+      (a, b) =>
+        b.score - a.score ||
+        b.correct - a.correct ||
+        a.name.localeCompare(b.name),
+    );
+    leaderboard = results.map((item, index) => ({ ...item, rank: index + 1 }));
+    status = "ended";
+    hostConnections.forEach((id, conn) => {
+      if (id && conn.open) {
+        const player = players.get(id);
+        conn.send({
+          type: "ended",
+          quiz: canonicalQuiz,
+          leaderboard,
+          answers: player?.answers || {},
+          completionMs: player?.completionMs ?? null,
+        });
+      }
+    });
+    App.renderCurrentView();
+  }
+
+  function setAnswer(index, answer) {
+    if (
+      status !== "playing" ||
+      !publicQuiz ||
+      index < 0 ||
+      index >= publicQuiz.questions.length
+    )
+      return;
+    answers[index] = answer;
+    recordCompletion();
+    if (role === "host") {
+      const host = players.get(playerId);
+      if (host) {
+        host.answers = { ...answers };
+        host.completionMs = completionMs;
+      }
+      publishProgress();
+    } else {
+      saveAnswers();
+      if (connection?.open)
+        connection.send({ type: "answer", index, answer, completionMs });
+    }
+    App.renderCurrentView();
+  }
+
+  function setSingleAnswer(index) {
+    setAnswer(gameIndex, index);
+  }
+
+  function toggleMultiAnswer(index) {
+    const current = Array.isArray(answers[gameIndex])
+      ? [...answers[gameIndex]]
+      : [];
+    const position = current.indexOf(index);
+    if (position >= 0) current.splice(position, 1);
+    else current.push(index);
+    setAnswer(gameIndex, current.sort((a, b) => a - b));
+  }
+
+  function setTextAnswer(value) {
+    const index = gameIndex;
+    answers[index] = value;
+    recordCompletion();
+    if (role === "guest") {
+      saveAnswers();
+      clearTimeout(textAnswerTimer);
+      pendingTextAnswer = { index, value };
+      textAnswerTimer = setTimeout(flushTextAnswer, 250);
+    } else {
+      const host = players.get(playerId);
+      if (host) {
+        host.answers = { ...answers };
+        host.completionMs = completionMs;
+      }
+      publishProgress();
+    }
+  }
+
+  function recordCompletion() {
+    if (
+      completionMs === null &&
+      publicQuiz &&
+      countAnswered(answers, publicQuiz.questions.length) ===
+        publicQuiz.questions.length
+    ) {
+      completionMs = Math.max(0, Date.now() - startAt);
+    }
+  }
+
+  function flushTextAnswer() {
+    clearTimeout(textAnswerTimer);
+    textAnswerTimer = null;
+    if (!pendingTextAnswer) return;
+    const pending = pendingTextAnswer;
+    pendingTextAnswer = null;
+    if (connection?.open)
+      connection.send({
+        type: "answer",
+        index: pending.index,
+        answer: pending.value,
+        completionMs,
+      });
+  }
+
+  function setMatchingAnswer(leftIndex, rightIndex) {
+    const question = publicQuiz.questions[gameIndex];
+    const current = Array.isArray(answers[gameIndex])
+      ? [...answers[gameIndex]]
+      : new Array(question.pairs.length).fill(null);
+    current[leftIndex] = rightIndex === "" ? null : Number(rightIndex);
+    setAnswer(gameIndex, current);
+  }
+
+  function goToQuestion(index) {
+    if (!publicQuiz || index < 0 || index >= publicQuiz.questions.length) return;
+    flushTextAnswer();
+    gameIndex = index;
+    App.renderCurrentView();
+  }
+
+  function showReaction(name, emoji) {
+    const item = {
+      id: Utils.generateId("reaction"),
+      name: String(name || "Player").slice(0, 40),
+      emoji,
+    };
+    reactionFeed = [...reactionFeed, item].slice(-4);
+    const timer = setTimeout(() => {
+      reactionFeed = reactionFeed.filter((reaction) => reaction.id !== item.id);
+      reactionTimers.delete(item.id);
+      if (App.getCurrentRoute() === "multiplayer" && status === "playing")
+        App.renderCurrentView();
+    }, 3500);
+    reactionTimers.set(item.id, timer);
+    if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
+  }
+
+  function broadcastReaction(name, emoji) {
+    hostConnections.forEach((id, conn) => {
+      if (id && conn.open)
+        conn.send({ type: "reaction", name, emoji });
+    });
+    showReaction(name, emoji);
+  }
+
+  function sendReaction(emoji) {
+    if (status !== "playing" || !REACTIONS.includes(emoji)) return;
+    if (Date.now() - lastReactionAt < 1000) return;
+    lastReactionAt = Date.now();
+    if (role === "host") {
+      broadcastReaction(playerName, emoji);
+    } else if (connection?.open) {
+      connection.send({ type: "reaction", emoji });
+    } else {
+      Utils.toast("Reactions are unavailable while reconnecting.", "warning");
+    }
+  }
+
+  function inviteUrl() {
+    const url = new URL(window.location.href);
+    url.searchParams.set("room", roomCode);
+    return url.toString();
+  }
+
+  function copyToClipboard(text, success, fallback) {
+    if (!navigator.clipboard?.writeText) {
+      Utils.toast(fallback, "info");
+      return;
+    }
+    navigator.clipboard
+      .writeText(text)
+      .then(() => Utils.toast(success, "success"))
+      .catch((error) => {
+        console.error("Could not copy multiplayer invite:", error);
+        Utils.toast(fallback, "warning");
+      });
+  }
+
+  function copyRoomCode() {
+    copyToClipboard(
+      roomCode,
+      "Room code copied.",
+      `Share room code ${roomCode} with your friends.`,
+    );
+  }
+
+  function copyInvite() {
+    copyToClipboard(
+      inviteUrl(),
+      "Invite link copied. Room code is included in the link.",
+      `Share room code ${roomCode} with your friends.`,
+    );
+  }
+
+  function shareInvite() {
+    if (!navigator.share) {
+      copyInvite();
+      return;
+    }
+    navigator
+      .share({
+        title: "Join my QuizForge quiz",
+        text: `Room code: ${roomCode}`,
+        url: inviteUrl(),
+      })
+      .catch((error) => {
+        if (error.name === "AbortError") return;
+        console.error("Could not share multiplayer invite:", error);
+        copyInvite();
+      });
+  }
+
+  function leaveRoom() {
+    if (role === "host" && status !== "ended") {
+      hostConnections.forEach((id, conn) => {
+        if (id && conn.open) conn.send({ type: "closed" });
+      });
+    }
+    reset();
+    App.navigate("multiplayer");
+  }
+
+  function answerLabel(question) {
+    if (question.type === "single_select" || question.type === "true_false")
+      return question.options[question.correctAnswer];
+    if (question.type === "multi_select")
+      return question.correctAnswers.map((idx) => question.options[idx]).join(", ");
+    if (question.type === "fill_blank") return question.correctText;
+    if (question.type === "matching")
+      return question.pairs
+        .map((pair) => `${pair.left} → ${pair.right}`)
+        .join(" · ");
+    return "Answer";
+  }
+
+  function hasResponse(question, answer) {
+    if (answer === null || answer === undefined) return false;
+    if (Array.isArray(answer))
+      return answer.some((value) => value !== null && value !== undefined);
+    if (typeof answer === "string") return answer.trim().length > 0;
+    return true;
+  }
+
+  function responseLabel(question, answer) {
+    if (!hasResponse(question, answer)) return "Not answered";
+    if (question.type === "single_select" || question.type === "true_false")
+      return question.options[Number(answer)] || "Invalid response";
+    if (question.type === "multi_select")
+      return answer.map((index) => question.options[index]).filter(Boolean).join(", ");
+    if (question.type === "fill_blank") return String(answer);
+    if (question.type === "matching")
+      return question.pairs
+        .map((pair, index) => {
+          const rightIndex = Array.isArray(answer) ? answer[index] : null;
+          const right = question.shuffledRight[rightIndex];
+          return `${pair.left} → ${right || "No match"}`;
+        })
+        .join(" · ");
+    return String(answer);
+  }
+
+  function renderLeaderboard(final = false) {
+    const rows = final ? leaderboard : progressLeaderboardForView();
+    if (!rows.length)
+      return `<p class="text-xs text-muted-theme text-center py-4">Waiting for players to join…</p>`;
+    const fastest = final
+      ? rows
+          .filter((player) => Number.isFinite(player.completionMs))
+          .sort((a, b) => a.completionMs - b.completionMs)[0]
+      : null;
+    return `<div class="space-y-2">${rows
+      .map((player, index) => `
+        <div class="flex items-center justify-between gap-3 p-3 rounded-lg surface-subtle">
+          <div class="min-w-0 flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-mono font-semibold ${final && index === 0 ? "bg-amber-500/15 text-amber-400" : "bg-zinc-500/10 text-muted-theme"}">${final ? player.rank : index + 1}</span>
+            <span class="truncate text-sm font-medium">${Utils.escapeHTML(player.name)}${player.isHost ? ' <span class="text-[10px] text-muted-theme">(host)</span>' : ""}</span>
+            ${final && fastest?.id === player.id ? '<span class="text-[10px] font-semibold text-amber-400">Fastest</span>' : ""}
+            ${!final && player.isComplete ? '<span class="text-[10px] text-emerald-400">Complete</span>' : ""}
+            ${!final && !player.connected ? '<span class="text-[10px] text-amber-400">Offline</span>' : ""}
+          </div>
+          <div class="shrink-0 text-right">
+            <span class="block text-xs font-mono ${final ? "font-semibold text-indigo-400" : "text-muted-theme"}">${final ? `${player.score}% score · ${player.accuracy}% accuracy` : `${player.answered}/${publicQuiz?.questions.length || canonicalQuiz?.questions.length || 0} answered`}</span>
+            ${final ? `<span class="block text-[10px] text-muted-theme mt-1">${player.correct} correct · ${player.incorrect} incorrect · ${player.unattempted} skipped · ${Number.isFinite(player.completionMs) ? Utils.formatDuration(Math.ceil(player.completionMs / 1000)) : "No completion time"}</span>` : ""}
+          </div>
+        </div>
+      `)
+      .join("")}</div>`;
+  }
+
+  function progressLeaderboardForView() {
+    return role === "host" ? progressLeaderboard() : leaderboard;
+  }
+
+  function renderView() {
+    if (status === "playing" && publicQuiz) return renderGame();
+    if (status === "ended" && canonicalQuiz) return renderResults();
+    if (role && status === "closed") {
+      return `<div class="max-w-xl mx-auto surface-card rounded-xl p-8 text-center space-y-4">
+        <i data-lucide="wifi-off" class="w-8 h-8 text-rose-400 mx-auto"></i>
+        <h2 class="text-lg font-semibold">Room has ended</h2>
+        <p class="text-sm text-muted-theme">The host closed this room or disconnected.</p>
+        <button onclick="Multiplayer.leaveRoom()" class="px-4 py-2.5 rounded-lg text-xs font-medium bg-indigo-600 text-white">Back to Multiplayer</button>
+      </div>`;
+    }
+    if (role && (status === "lobby" || status === "connecting")) {
+      return `<div class="max-w-3xl mx-auto space-y-5">
+        <div class="surface-card rounded-xl p-5 sm:p-7 space-y-5">
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p class="text-[11px] uppercase tracking-wider text-muted-theme">Room ${role === "host" ? "created" : "joining"}</p>
+              <h2 class="font-mono text-3xl sm:text-4xl font-semibold tracking-[0.18em] mt-1">${Utils.escapeHTML(roomCode)}</h2>
+              <p class="text-xs text-muted-theme mt-2">${networkState === "reconnecting" ? "Reconnecting to the room…" : role === "host" ? "Share this code with friends to invite them." : "Waiting for the host to start the quiz."}</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              ${role === "host" ? `<button onclick="Multiplayer.copyRoomCode()" class="px-3 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5"><i data-lucide="copy" class="w-3.5 h-3.5"></i>Copy Code</button><button onclick="Multiplayer.copyInvite()" class="px-3 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5"><i data-lucide="link-2" class="w-3.5 h-3.5"></i>Copy Link</button><button onclick="Multiplayer.shareInvite()" class="px-3 py-2 rounded-lg text-xs font-medium bg-indigo-600 text-white hover:bg-indigo-500 inline-flex items-center gap-1.5"><i data-lucide="share-2" class="w-3.5 h-3.5"></i>Share</button>` : ""}
+              <button onclick="Multiplayer.leaveRoom()" class="px-3.5 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10">Leave</button>
+            </div>
+          </div>
+          <div class="p-4 rounded-lg surface-subtle flex flex-wrap items-center justify-between gap-3">
+            <div><p class="text-sm font-medium">${Utils.escapeHTML(canonicalQuiz?.title || publicQuiz?.title || "Quiz room")}</p><p class="text-xs text-muted-theme mt-1">${role === "host" ? `${canonicalQuiz?.questions.length || 0} questions · ${playerName}` : `${playerName} · ${networkState}`}</p></div>
+            ${role === "host" ? `<button onclick="Multiplayer.startQuiz()" ${networkState !== "connected" ? "disabled" : ""} class="px-4 py-2.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50">Start Quiz</button>` : `<span class="text-xs text-muted-theme">${networkState === "connected" ? "Connected" : "Connecting…"}</span>`}
+          </div>
+          <section><div class="flex items-center justify-between mb-3"><h3 class="text-xs font-semibold uppercase tracking-wider text-muted-theme">Players</h3><span class="text-xs text-muted-theme">${progressLeaderboardForView().length} joined</span></div>${renderLeaderboard()}</section>
+          ${role === "host" ? '<p class="text-[11px] text-muted-theme">The quiz starts with a synchronized timer. Scores and correct answers stay hidden until the room ends.</p>' : ""}
+        </div>
+      </div>`;
+    }
+
+    const quizzes = StorageService.getQuizzes();
+    const settings = StorageService.getSettings();
+    const showHostQuizGenerator =
+      !quizzes.length || hostQuizMode === "generate";
+    const queryCode = new URLSearchParams(window.location.search).get("room") || "";
+    return `<div class="max-w-4xl mx-auto space-y-6">
+      <div>
+        <span class="px-2.5 py-1 rounded-full bg-indigo-500/10 text-indigo-400 text-[11px] font-semibold uppercase tracking-wider">Live rooms</span>
+        <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight mt-3">Challenge your friends</h2>
+        <p class="text-sm text-muted-theme mt-2 max-w-2xl">Host from a saved quiz or generate one with AI, then invite friends with a 6-character code. Everyone answers privately while the host keeps time and shares the final leaderboard.</p>
+      </div>
+      <div class="grid lg:grid-cols-2 gap-5">
+        <section class="surface-card rounded-xl p-5 sm:p-6 space-y-4">
+          <div class="flex items-center gap-3"><span class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center"><i data-lucide="radio" class="w-5 h-5"></i></span><div><h3 class="font-semibold">Host a quiz</h3><p class="text-xs text-muted-theme">Use a saved quiz or generate one with AI</p></div></div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="Multiplayer.setHostQuizMode('saved')" ${quizzes.length ? "" : "disabled"} class="px-3 py-2 rounded-lg text-xs font-medium border ${!showHostQuizGenerator ? "border-indigo-500 bg-indigo-500/10 text-indigo-400" : "border-theme text-muted-theme"} disabled:opacity-50">Saved Quiz</button>
+            <button type="button" onclick="Multiplayer.setHostQuizMode('generate')" class="px-3 py-2 rounded-lg text-xs font-medium border ${showHostQuizGenerator ? "border-indigo-500 bg-indigo-500/10 text-indigo-400" : "border-theme text-muted-theme"}">Generate with AI</button>
+          </div>
+          ${showHostQuizGenerator ? `
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label class="block text-xs font-medium text-muted-theme sm:col-span-2">Subject<input id="multiplayer-gen-subject" type="text" required value="General Knowledge" placeholder="e.g. Biology, World History" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm" /></label>
+              <label class="block text-xs font-medium text-muted-theme sm:col-span-2">Topic (optional)<input id="multiplayer-gen-topic" type="text" placeholder="e.g. Cell structure" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm" /></label>
+              <label class="block text-xs font-medium text-muted-theme">Questions<select id="multiplayer-gen-count" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm">${[5, 10, 15, 20, 30, 50].map((count) => `<option value="${count}" ${Number(settings.defaultQuestionCount) === count ? "selected" : ""}>${count}</option>`).join("")}</select></label>
+              <label class="block text-xs font-medium text-muted-theme">Difficulty<select id="multiplayer-gen-difficulty" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm">${["Beginner", "Easy", "Medium", "Hard", "Expert", "Mixed"].map((difficulty) => `<option value="${difficulty}" ${settings.defaultDifficulty === difficulty ? "selected" : ""}>${difficulty}</option>`).join("")}</select></label>
+              <label class="block text-xs font-medium text-muted-theme">Language<select id="multiplayer-gen-language" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm">${["English", "Hindi", "Hinglish"].map((language) => `<option value="${language}" ${settings.defaultLanguage === language ? "selected" : ""}>${language}</option>`).join("")}</select></label>
+              <label class="block text-xs font-medium text-muted-theme">Question format<select id="multiplayer-gen-format" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm"><option value="single_select">Multiple choice</option><option value="mixed">Mixed types</option><option value="true_false">True / false</option></select></label>
+              <label class="block text-xs font-medium text-muted-theme sm:col-span-2">Timer (minutes)<input id="multiplayer-gen-timer" type="number" min="1" max="180" value="${Math.min(180, Math.max(1, Number(settings.defaultTimerMinutes) || 10))}" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm" /></label>
+              <p class="text-[11px] text-muted-theme sm:col-span-2">Uses the Gemini API key in Settings. The generated quiz is saved and a room opens automatically.</p>
+            </div>
+          ` : quizzes.length ? `<label class="block text-xs font-medium text-muted-theme">Quiz<select id="multiplayer-quiz" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm">${quizzes.map((quiz) => `<option value="${Utils.escapeHTML(quiz.id)}">${Utils.escapeHTML(quiz.title)} · ${quiz.questions.length} questions</option>`).join("")}</select></label>` : ""}
+          <label class="block text-xs font-medium text-muted-theme">Your name<input id="multiplayer-host-name" type="text" maxlength="40" value="${Utils.escapeHTML(hostNameDraft)}" oninput="Multiplayer.updateHostName(this.value)" placeholder="Host name" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm" /></label>
+          ${showHostQuizGenerator ? `<button id="multiplayer-generate-button" onclick="Multiplayer.generateHostQuiz()" ${isGeneratingHostQuiz ? "disabled" : ""} class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-50">${isGeneratingHostQuiz ? "Generating quiz…" : "Generate Quiz & Create Room"}</button>` : `<button onclick="Multiplayer.createRoom(document.getElementById('multiplayer-quiz')?.value, document.getElementById('multiplayer-host-name').value)" class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Create Room</button>`}
+        </section>
+        <section class="surface-card rounded-xl p-5 sm:p-6 space-y-4">
+          <div class="flex items-center gap-3"><span class="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center"><i data-lucide="log-in" class="w-5 h-5"></i></span><div><h3 class="font-semibold">Join a room</h3><p class="text-xs text-muted-theme">Enter the code shared by the host</p></div></div>
+          <label class="block text-xs font-medium text-muted-theme">Room code<input id="multiplayer-room-code" type="text" maxlength="6" value="${Utils.escapeHTML(queryCode)}" placeholder="ABC123" autocapitalize="characters" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle font-mono text-base tracking-[0.2em] uppercase" /></label>
+          <label class="block text-xs font-medium text-muted-theme">Your name<input id="multiplayer-join-name" type="text" maxlength="40" placeholder="Player name" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm" /></label>
+          <button onclick="Multiplayer.joinRoom(document.getElementById('multiplayer-room-code').value, document.getElementById('multiplayer-join-name').value)" class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold border border-theme hover:bg-zinc-500/10">Join Room</button>
+        </section>
+      </div>
+      <p class="text-[11px] text-muted-theme">Multiplayer uses PeerJS for signaling and WebRTC for direct peer connections. A stable internet connection is required.</p>
+    </div>`;
+  }
+
+  function renderGame() {
+    const quiz = publicQuiz;
+    const question = quiz.questions[gameIndex];
+    const answer = answers[gameIndex];
+    const answeredCount = countAnswered(answers, quiz.questions.length);
+    return `<div class="max-w-6xl mx-auto space-y-4">
+      <div class="surface-card rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0"><span class="px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-400 text-[11px]">${Utils.escapeHTML(quiz.subject || "Quiz")}</span><h2 class="text-sm sm:text-base font-semibold truncate mt-1">${Utils.escapeHTML(quiz.title)}</h2><p class="text-xs text-muted-theme mt-1">Question ${gameIndex + 1} of ${quiz.questions.length} · ${answeredCount} answered by you</p></div>
+        <div class="flex items-center gap-3"><div class="flex items-center gap-2 px-3 py-2 rounded-lg surface-subtle font-mono text-sm"><i data-lucide="timer" class="w-4 h-4 text-indigo-400"></i><span id="multiplayer-timer">${Utils.formatDuration(Math.max(0, Math.ceil((deadlineAt - Date.now()) / 1000)))}</span></div><span class="hidden sm:inline text-xs ${networkState === "connected" ? "text-emerald-400" : "text-amber-400"}">${networkState === "connected" ? "Connected" : "Reconnecting…"}</span>${role === "host" ? `<button onclick="Multiplayer.finishQuiz()" class="px-3 py-2 rounded-lg text-xs font-medium bg-emerald-600 text-white">End Quiz</button>` : ""}</div>
+      </div>
+      <div class="w-full h-1.5 rounded-full bg-zinc-500/20 overflow-hidden"><div class="h-full bg-indigo-600" style="width:${Math.round(((gameIndex + 1) / quiz.questions.length) * 100)}%"></div></div>
+      <div class="space-y-1" aria-live="polite">${reactionFeed.map((reaction) => `<div class="inline-flex items-center gap-2 px-3 py-2 mr-2 rounded-full surface-card border border-theme text-sm"><span aria-hidden="true">${reaction.emoji}</span><span>${Utils.escapeHTML(reaction.name)} reacted</span></div>`).join("")}</div>
+      <div class="grid lg:grid-cols-3 gap-5">
+        <section class="lg:col-span-2 surface-card rounded-xl p-5 sm:p-7 space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-2"><span class="px-2 py-1 rounded surface-subtle text-[11px] uppercase font-mono">${Utils.escapeHTML(question.type.replace("_", " "))}</span><span class="text-xs text-muted-theme">${Utils.escapeHTML(question.topic || "")}</span></div>
+          <h3 class="text-base sm:text-lg font-medium leading-relaxed"><span class="font-mono text-indigo-400 mr-2">Q${gameIndex + 1}.</span>${Utils.escapeHTML(question.question)}</h3>
+          <div class="space-y-2.5">${renderGameControls(question, answer)}</div>
+          <div class="pt-4 border-t border-theme flex justify-between gap-3"><button onclick="Multiplayer.goToQuestion(${gameIndex - 1})" ${gameIndex === 0 ? "disabled" : ""} class="px-3.5 py-2 rounded-lg text-xs border border-theme disabled:opacity-40">Previous</button><button onclick="Multiplayer.goToQuestion(${gameIndex + 1})" ${gameIndex >= quiz.questions.length - 1 ? "disabled" : ""} class="px-3.5 py-2 rounded-lg text-xs bg-indigo-600 text-white disabled:opacity-40">Next</button></div>
+        </section>
+        <aside class="surface-card rounded-xl p-4 sm:p-5 space-y-4 h-fit"><div><h3 class="text-xs font-semibold uppercase tracking-wider text-muted-theme">Live leaderboard</h3><p class="text-[11px] text-muted-theme mt-1">Progress only — scores unlock at the end.</p></div>${renderLeaderboard()}<div class="pt-3 border-t border-theme"><p class="text-[11px] font-medium text-muted-theme mb-2">Send a reaction</p><div class="flex items-center gap-2">${REACTIONS.map((emoji) => `<button type="button" onclick="Multiplayer.sendReaction('${emoji}')" aria-label="Send reaction ${emoji}" title="Send reaction" class="w-9 h-9 rounded-lg border border-theme hover:bg-zinc-500/10 text-lg">${emoji}</button>`).join("")}</div></div><div class="grid grid-cols-5 gap-2 pt-3 border-t border-theme">${quiz.questions.map((_, index) => `<button onclick="Multiplayer.goToQuestion(${index})" class="h-8 rounded-lg border text-xs font-mono ${index === gameIndex ? "border-indigo-500 bg-indigo-500/15 text-indigo-400" : answers[index] !== undefined ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400" : "border-theme text-muted-theme"}">${index + 1}</button>`).join("")}</div></aside>
+      </div>
+    </div>`;
+  }
+
+  function renderGameControls(question, answer) {
+    if (question.type === "single_select" || question.type === "true_false") {
+      return question.options.map((option, index) => `<button onclick="Multiplayer.setSingleAnswer(${index})" class="w-full text-left p-3.5 rounded-xl border flex items-center gap-3 ${Number(answer) === index ? "border-indigo-500 bg-indigo-500/10 ring-1 ring-indigo-500" : "border-theme surface-subtle hover:border-indigo-500/40"}"><span class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-mono ${Number(answer) === index ? "bg-indigo-600 text-white" : "border border-theme text-muted-theme"}">${String.fromCharCode(65 + index)}</span><span class="text-sm">${Utils.escapeHTML(option)}</span></button>`).join("");
+    }
+    if (question.type === "multi_select") {
+      const selected = Array.isArray(answer) ? answer : [];
+      return `<p class="text-xs text-muted-theme">Select all that apply</p>${question.options.map((option, index) => `<button onclick="Multiplayer.toggleMultiAnswer(${index})" class="w-full text-left p-3.5 rounded-xl border flex items-center gap-3 ${selected.includes(index) ? "border-indigo-500 bg-indigo-500/10" : "border-theme surface-subtle"}"><span class="w-5 h-5 rounded border flex items-center justify-center ${selected.includes(index) ? "bg-indigo-600 border-indigo-600 text-white" : "border-theme"}">${selected.includes(index) ? "✓" : ""}</span><span class="text-sm">${Utils.escapeHTML(option)}</span></button>`).join("")}`;
+    }
+    if (question.type === "fill_blank") {
+      return `<label class="block text-xs text-muted-theme">Your answer<input type="text" value="${Utils.escapeHTML(answer || "")}" oninput="Multiplayer.setTextAnswer(this.value)" placeholder="Type your answer…" class="mt-2 w-full px-4 py-3 rounded-xl surface-subtle border border-theme text-sm" /></label>`;
+    }
+    if (question.type === "matching") {
+      const current = Array.isArray(answer) ? answer : [];
+      return `<div class="space-y-2">${question.pairs.map((pair, leftIndex) => `<label class="grid sm:grid-cols-2 gap-2 items-center p-3 rounded-xl border border-theme surface-subtle"><span class="text-sm">${leftIndex + 1}. ${Utils.escapeHTML(pair.left)}</span><select onchange="Multiplayer.setMatchingAnswer(${leftIndex}, this.value)" class="w-full px-3 py-2 rounded-lg surface-card border border-theme text-xs sm:text-sm"><option value="">-- Select Match --</option>${question.shuffledRight.map((item, rightIndex) => `<option value="${rightIndex}" ${Number(current[leftIndex]) === rightIndex && current[leftIndex] !== null ? "selected" : ""}>${Utils.escapeHTML(item)}</option>`).join("")}</select></label>`).join("")}</div>`;
+    }
+    return `<p class="text-sm text-muted-theme">This question type is not supported in a multiplayer room.</p>`;
+  }
+
+  function renderResults() {
+    const personalResult = ResultsEngine.evaluateAttempt(
+      {
+        quiz: canonicalQuiz,
+        answers: safeAnswers(answers),
+        timeSpentPerQuestion: {},
+        negativeMarking: false,
+        negativeMarkValue: 0.25,
+      },
+      true,
+    );
+    const personalReview = canonicalQuiz.questions
+      .map((question, index) => {
+        const answer = answers[index];
+        const attempted = hasResponse(question, answer);
+        const correct =
+          attempted && ResultsEngine.isQuestionCorrect(question, answer);
+        const resultLabel = !attempted
+          ? "Unanswered"
+          : correct
+            ? "Correct"
+            : "Incorrect";
+        const resultClass = !attempted
+          ? "text-muted-theme"
+          : correct
+            ? "text-emerald-400"
+            : "text-rose-400";
+        return `<article class="p-4 sm:p-5 rounded-xl surface-subtle space-y-3">
+          <div class="flex flex-wrap items-start justify-between gap-2"><p class="text-sm font-medium"><span class="font-mono text-indigo-400 mr-2">${index + 1}.</span>${Utils.escapeHTML(question.question)}</p><span class="text-[11px] font-semibold ${resultClass}">${resultLabel}</span></div>
+          <div class="grid sm:grid-cols-2 gap-3 text-xs"><p><span class="block text-muted-theme mb-1">Your response</span><span>${Utils.escapeHTML(responseLabel(question, answer))}</span></p><p><span class="block text-muted-theme mb-1">Correct answer</span><span class="text-emerald-400">${Utils.escapeHTML(answerLabel(question))}</span></p></div>
+          ${question.explanation ? `<p class="pt-3 border-t border-theme text-xs text-muted-theme leading-relaxed"><strong class="text-indigo-400">Explanation:</strong> ${Utils.escapeHTML(question.explanation)}</p>` : ""}
+        </article>`;
+      })
+      .join("");
+    return `<div class="max-w-4xl mx-auto space-y-5">
+      <section class="surface-card rounded-xl p-5 sm:p-7 text-center space-y-3"><span class="mx-auto w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center"><i data-lucide="trophy" class="w-6 h-6"></i></span><p class="text-[11px] uppercase tracking-wider text-muted-theme">Quiz complete</p><h2 class="text-2xl font-semibold">${Utils.escapeHTML(canonicalQuiz.title)}</h2><p class="text-sm text-muted-theme">The final leaderboard and answer key are now available.</p></section>
+      <section class="surface-card rounded-xl p-5 sm:p-6"><h3 class="font-semibold mb-4">Your performance</h3><div class="grid grid-cols-2 sm:grid-cols-4 gap-3"><div class="p-3 rounded-lg surface-subtle"><span class="text-[11px] text-muted-theme">Score</span><strong class="block text-lg text-indigo-400 mt-1">${personalResult.scorePercentage}%</strong></div><div class="p-3 rounded-lg surface-subtle"><span class="text-[11px] text-muted-theme">Accuracy</span><strong class="block text-lg text-emerald-400 mt-1">${personalResult.accuracy}%</strong></div><div class="p-3 rounded-lg surface-subtle"><span class="text-[11px] text-muted-theme">Correct</span><strong class="block text-lg mt-1">${personalResult.correctCount}/${personalResult.totalQuestions}</strong></div><div class="p-3 rounded-lg surface-subtle"><span class="text-[11px] text-muted-theme">Completion time</span><strong class="block text-lg font-mono mt-1">${completionMs === null ? "—" : Utils.formatDuration(Math.ceil(completionMs / 1000))}</strong></div></div></section>
+      <section class="surface-card rounded-xl p-5 sm:p-6"><h3 class="font-semibold mb-4">Final leaderboard</h3>${renderLeaderboard(true)}</section>
+      <section class="surface-card rounded-xl p-5 sm:p-6 space-y-4"><div><h3 class="font-semibold">Your answer review</h3><p class="text-xs text-muted-theme mt-1">Only your own responses are shown here.</p></div>${personalReview}</section>
+      <div class="flex justify-end"><button onclick="Multiplayer.leaveRoom()" class="px-4 py-2.5 rounded-lg text-xs font-medium bg-indigo-600 text-white">Back to Multiplayer</button></div>
+    </div>`;
+  }
+
+  return {
+    createRoom,
+    setHostQuizMode,
+    updateHostName,
+    generateHostQuiz,
+    joinRoom,
+    startQuiz,
+    finishQuiz,
+    setSingleAnswer,
+    toggleMultiAnswer,
+    setTextAnswer,
+    setMatchingAnswer,
+    goToQuestion,
+    sendReaction,
+    copyRoomCode,
+    copyInvite,
+    shareInvite,
+    leaveRoom,
+    renderView,
   };
 })();
 
@@ -1804,6 +3173,7 @@ const App = (() => {
   let isGenerating = false;
   let savedFilter = { search: "", subject: "ALL" };
   let bankFilter = { search: "", subject: "ALL", difficulty: "ALL" };
+  let mistakesFilter = { search: "", subject: "ALL" };
 
   const SUBJECTS = [
     "General Knowledge",
@@ -1836,6 +3206,10 @@ const App = (() => {
       title: "Practice Session",
       subtitle: "Distraction-free interactive assessment mode",
     },
+    multiplayer: {
+      title: "Multiplayer Quiz",
+      subtitle: "Host a live quiz or join friends in a room",
+    },
     saved: {
       title: "Saved Quizzes",
       subtitle: "Manage, retake, export, or import your generated quizzes",
@@ -1844,6 +3218,10 @@ const App = (() => {
       title: "Question Bank",
       subtitle:
         "Bookmarked questions, personal study notes, and targeted drills",
+    },
+    mistakes: {
+      title: "Mistake Notebook",
+      subtitle: "Review missed questions, retry them, and keep personal notes",
     },
     history: {
       title: "Quiz History",
@@ -1867,8 +3245,12 @@ const App = (() => {
     const settings = StorageService.getSettings();
     SettingsManager.applyTheme(settings.theme);
     SettingsManager.updateApiStatusBadge();
+    StorageService.migrateMistakesFromHistory();
     updateSidebarBadges();
-    navigate("dashboard");
+    const hasRoomInvite = new URLSearchParams(window.location.search).has(
+      "room",
+    );
+    navigate(hasRoomInvite ? "multiplayer" : "dashboard");
   }
 
   function getCurrentRoute() {
@@ -1890,9 +3272,12 @@ const App = (() => {
   function updateSidebarBadges() {
     const savedCount = document.getElementById("nav-saved-count");
     const bankCount = document.getElementById("nav-bank-count");
+    const mistakeCount = document.getElementById("nav-mistake-count");
     const liveBadge = document.getElementById("nav-active-badge");
     if (savedCount) savedCount.textContent = StorageService.getQuizzes().length;
     if (bankCount) bankCount.textContent = StorageService.getBank().length;
+    if (mistakeCount)
+      mistakeCount.textContent = StorageService.getMistakes().length;
     if (liveBadge) {
       const hasLive = !!(
         QuizEngine.getState() || StorageService.getActiveSession()
@@ -1943,11 +3328,17 @@ const App = (() => {
       case "practice":
         main.innerHTML = renderPracticeView();
         break;
+      case "multiplayer":
+        main.innerHTML = Multiplayer.renderView();
+        break;
       case "saved":
         main.innerHTML = renderSavedQuizzesView();
         break;
       case "bank":
         main.innerHTML = renderQuestionBankView();
+        break;
+      case "mistakes":
+        main.innerHTML = renderMistakeNotebookView();
         break;
       case "history":
         main.innerHTML = renderHistoryView();
@@ -2575,7 +3966,7 @@ const App = (() => {
 
                         <!-- Answer Input Controls by Question Type -->
                         <div class="space-y-2.5">
-                          ${renderQuestionControls(q, userAns)}
+                          ${renderQuestionControls(q, userAns, showInstant)}
                         </div>
 
                         <!-- Instant Feedback Box -->
@@ -2675,22 +4066,36 @@ const App = (() => {
         `;
   }
 
-  function renderQuestionControls(q, userAns) {
+  function renderQuestionControls(q, userAns, showInstant = false) {
     if (q.type === "single_select" || q.type === "true_false") {
       return q.options
         .map((opt, idx) => {
           const selected = Number(userAns) === idx;
+          const isCorrectOption = idx === Number(q.correctAnswer);
+          const answerStateClass = showInstant
+            ? selected
+              ? isCorrectOption
+                ? "border-emerald-500 bg-emerald-500/15 ring-1 ring-emerald-500"
+                : "border-rose-500 bg-rose-500/15 ring-1 ring-rose-500"
+              : isCorrectOption
+                ? "border-emerald-500/70 bg-emerald-500/10"
+                : "border-theme surface-subtle"
+            : selected
+              ? "border-indigo-500 bg-indigo-500/10 ring-1 ring-indigo-500"
+              : "border-theme surface-subtle hover:border-indigo-500/40";
           const letter = String.fromCharCode(65 + idx);
           return `
-                <button type="button" onclick="QuizEngine.selectSingleAnswer(${idx})" class="w-full text-left p-3.5 rounded-xl border transition-all flex items-center gap-3 ${
-                  selected
-                    ? "border-indigo-500 bg-indigo-500/10 ring-1 ring-indigo-500"
-                    : "border-theme surface-subtle hover:border-indigo-500/40"
-                }">
+                <button type="button" onclick="QuizEngine.selectSingleAnswer(${idx})" class="w-full text-left p-3.5 rounded-xl border transition-all flex items-center gap-3 ${answerStateClass}">
                   <span class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-mono font-semibold shrink-0 ${
-                    selected
-                      ? "bg-indigo-600 text-white"
-                      : "border border-theme text-muted-theme"
+                    showInstant && selected
+                      ? isCorrectOption
+                        ? "bg-emerald-600 text-white"
+                        : "bg-rose-600 text-white"
+                      : showInstant && isCorrectOption
+                        ? "bg-emerald-600 text-white"
+                        : selected
+                          ? "bg-indigo-600 text-white"
+                          : "border border-theme text-muted-theme"
                   }">${letter}</span>
                   <span class="text-sm">${Utils.escapeHTML(opt)}</span>
                 </button>
@@ -2701,21 +4106,36 @@ const App = (() => {
 
     if (q.type === "multi_select") {
       const selectedSet = Array.isArray(userAns) ? userAns : [];
+      const correctSet = Array.isArray(q.correctAnswers) ? q.correctAnswers : [];
       return `
             <p class="text-xs text-muted-theme mb-1">Select all options that apply:</p>
             ${q.options
               .map((opt, idx) => {
                 const selected = selectedSet.includes(idx);
+                const isCorrectOption = correctSet.includes(idx);
+                const answerStateClass = showInstant
+                  ? selected
+                    ? isCorrectOption
+                      ? "border-emerald-500 bg-emerald-500/15 ring-1 ring-emerald-500"
+                      : "border-rose-500 bg-rose-500/15 ring-1 ring-rose-500"
+                    : isCorrectOption
+                      ? "border-emerald-500/70 bg-emerald-500/10"
+                      : "border-theme surface-subtle"
+                  : selected
+                    ? "border-indigo-500 bg-indigo-500/10 ring-1 ring-indigo-500"
+                    : "border-theme surface-subtle hover:border-indigo-500/40";
                 return `
-                  <button type="button" onclick="QuizEngine.toggleMultiAnswer(${idx})" class="w-full text-left p-3.5 rounded-xl border transition-all flex items-center gap-3 ${
-                    selected
-                      ? "border-indigo-500 bg-indigo-500/10 ring-1 ring-indigo-500"
-                      : "border-theme surface-subtle hover:border-indigo-500/40"
-                  }">
+                  <button type="button" onclick="QuizEngine.toggleMultiAnswer(${idx})" class="w-full text-left p-3.5 rounded-xl border transition-all flex items-center gap-3 ${answerStateClass}">
                     <span class="w-5 h-5 rounded flex items-center justify-center border shrink-0 ${
-                      selected
-                        ? "bg-indigo-600 border-indigo-600 text-white"
-                        : "border-theme"
+                      showInstant && selected
+                        ? isCorrectOption
+                          ? "bg-emerald-600 border-emerald-600 text-white"
+                          : "bg-rose-600 border-rose-600 text-white"
+                        : showInstant && isCorrectOption
+                          ? "bg-emerald-600 border-emerald-600 text-white"
+                          : selected
+                            ? "bg-indigo-600 border-indigo-600 text-white"
+                            : "border-theme"
                     }">
                       ${selected ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : ""}
                     </span>
@@ -2728,6 +4148,12 @@ const App = (() => {
     }
 
     if (q.type === "fill_blank") {
+      const answerCorrect = showInstant && ResultsEngine.isQuestionCorrect(q, userAns);
+      const answerStateClass = showInstant
+        ? answerCorrect
+          ? "border-emerald-500 ring-1 ring-emerald-500"
+          : "border-rose-500 ring-1 ring-rose-500"
+        : "border-theme focus:ring-2 focus:ring-indigo-500";
       return `
             <div class="space-y-2">
               <label class="block text-xs text-muted-theme">Type your exact answer below:</label>
@@ -2737,7 +4163,7 @@ const App = (() => {
                 oninput="QuizEngine.setFillBlankAnswer(this.value)"
                 onchange="QuizEngine.checkInstantFeedback()"
                 placeholder="Enter missing word or phrase..."
-                class="w-full px-4 py-3 rounded-xl surface-subtle border border-theme text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                class="w-full px-4 py-3 rounded-xl surface-subtle border ${answerStateClass} text-sm focus:outline-none"
               />
             </div>
           `;
@@ -2750,8 +4176,23 @@ const App = (() => {
               <p class="text-xs text-muted-theme">Match each item on the left with its corresponding option on the right:</p>
               ${q.pairs
                 .map(
-                  (pair, leftIdx) => `
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-center p-3 rounded-xl surface-subtle border border-theme">
+                  (pair, leftIdx) => {
+                    const selectedRight = Number(currentMatches[leftIdx]);
+                    const isCorrectMatch =
+                      showInstant &&
+                      currentMatches[leftIdx] !== null &&
+                      selectedRight === Number(q.correctMapping[leftIdx]);
+                    const isIncorrectMatch =
+                      showInstant &&
+                      currentMatches[leftIdx] !== null &&
+                      selectedRight !== Number(q.correctMapping[leftIdx]);
+                    const matchStateClass = isCorrectMatch
+                      ? "border-emerald-500 bg-emerald-500/10"
+                      : isIncorrectMatch
+                        ? "border-rose-500 bg-rose-500/10"
+                        : "border-theme surface-subtle";
+                    return `
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-center p-3 rounded-xl border ${matchStateClass}">
                   <div class="text-sm font-medium">${leftIdx + 1}. ${Utils.escapeHTML(pair.left)}</div>
                   <select onchange="QuizEngine.setMatchingAnswer(${leftIdx}, this.value)" class="w-full px-3 py-2 rounded-lg surface-card border border-theme text-xs sm:text-sm">
                     <option value="">-- Select Match --</option>
@@ -2763,7 +4204,8 @@ const App = (() => {
                       .join("")}
                   </select>
                 </div>
-              `,
+              `;
+                  },
                 )
                 .join("")}
             </div>
@@ -2904,6 +4346,10 @@ const App = (() => {
             <!-- Question-Wise Detailed Review -->
             <section class="question-review-section w-full space-y-4">
               <h3 class="block w-full border-b border-theme pb-3 text-base font-semibold">Question-Wise Solutions & Review</h3>
+              <div class="review-print-meta">
+                <strong>${Utils.escapeHTML(attempt.quizTitle)}</strong>
+                <span>${Utils.escapeHTML(attempt.subject)} · ${Utils.formatDate(attempt.completedAt)} · Score ${attempt.scorePercentage}%</span>
+              </div>
               ${attempt.breakdown
                 .map((item, idx) => {
                   const q = item.question;
@@ -3226,7 +4672,113 @@ const App = (() => {
   }
 
   // ------------------------------------------------------------------------
-  // VIEW 7: QUIZ HISTORY
+  // VIEW 7: MISTAKE NOTEBOOK
+  // ------------------------------------------------------------------------
+  function renderMistakeNotebookView() {
+    const mistakes = StorageService.getMistakes();
+    const subjects = ["ALL", ...new Set(mistakes.map((item) => item.subject))];
+    const search = mistakesFilter.search.trim().toLowerCase();
+    const filtered = mistakes.filter((item) => {
+      const questionText = item.question.question || "";
+      const matchesSubject =
+        mistakesFilter.subject === "ALL" ||
+        item.subject === mistakesFilter.subject;
+      const matchesSearch =
+        !search ||
+        questionText.toLowerCase().includes(search) ||
+        (item.note || "").toLowerCase().includes(search) ||
+        (item.quizTitle || "").toLowerCase().includes(search);
+      return matchesSubject && matchesSearch;
+    });
+
+    return `
+          <div class="space-y-5">
+            <div class="surface-card rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div>
+                <h2 class="text-sm font-semibold">Questions to revisit</h2>
+                <p class="text-xs text-muted-theme mt-1">${mistakes.length} saved ${mistakes.length === 1 ? "mistake" : "mistakes"} · Add notes and retry whenever you're ready.</p>
+              </div>
+              <div class="flex flex-col sm:flex-row gap-2.5">
+                <input
+                  id="mistakes-search"
+                  type="search"
+                  value="${Utils.escapeHTML(mistakesFilter.search)}"
+                  oninput="App.setMistakeFilter('search', this.value)"
+                  placeholder="Search questions or notes..."
+                  aria-label="Search mistakes"
+                  class="px-3 py-2 rounded-lg surface-subtle text-xs sm:text-sm"
+                />
+                <select onchange="App.setMistakeFilter('subject', this.value)" aria-label="Filter mistakes by subject" class="px-3 py-2 rounded-lg surface-subtle text-xs sm:text-sm">
+                  ${subjects.map((subject) => `<option value="${Utils.escapeHTML(subject)}" ${mistakesFilter.subject === subject ? "selected" : ""}>${subject === "ALL" ? "All Subjects" : Utils.escapeHTML(subject)}</option>`).join("")}
+                </select>
+                ${
+                  mistakes.length > 0
+                    ? `<button onclick="App.practiceMistakes()" class="px-4 py-2 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white">
+                        Retry All (${mistakes.length})
+                      </button>`
+                    : ""
+                }
+              </div>
+            </div>
+
+            ${
+              filtered.length === 0
+                ? `<div class="surface-card rounded-xl p-12 text-center space-y-2">
+                    <i data-lucide="${mistakes.length ? "search-x" : "notebook-pen"}" class="w-8 h-8 mx-auto text-muted-theme"></i>
+                    <h3 class="text-base font-semibold">${mistakes.length ? "No Matching Mistakes" : "Your Notebook Is Empty"}</h3>
+                    <p class="text-xs text-muted-theme">${mistakes.length ? "Try another search or subject filter." : "Incorrectly answered questions will appear here automatically after feedback or quiz submission."}</p>
+                  </div>`
+                : `<div class="space-y-3">
+                    ${filtered
+                      .map((item) => {
+                        const mistakeId = Utils.escapeHTML(item.mistakeId);
+                        const mistakeIdArg = Utils.escapeHTML(
+                          JSON.stringify(item.mistakeId),
+                        );
+                        return `
+                      <article class="surface-card rounded-xl p-4 sm:p-5 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                          <div class="flex flex-wrap items-center gap-2 text-xs">
+                            <span class="px-2 py-0.5 rounded bg-rose-500/10 text-rose-400 font-medium">${Utils.escapeHTML(item.subject)}</span>
+                            <span class="px-2 py-0.5 rounded surface-subtle">${Utils.escapeHTML(item.question.difficulty || "Mixed")}</span>
+                            <span class="text-muted-theme">Missed ${item.wrongCount} ${item.wrongCount === 1 ? "time" : "times"} · ${Utils.formatDate(item.lastWrongAt)}</span>
+                          </div>
+                          <div class="flex items-center gap-3">
+                            <button onclick="App.practiceMistake(${mistakeIdArg})" class="text-xs font-medium text-indigo-400 hover:text-indigo-300">Retry</button>
+                            <button onclick="App.removeMistake(${mistakeIdArg})" class="text-xs text-rose-400 hover:underline">Remove</button>
+                          </div>
+                        </div>
+
+                        <p class="text-sm font-medium">${Utils.escapeHTML(item.question.question)}</p>
+                        ${renderReviewAnswerComparison(item.question, item.lastWrongAnswer)}
+                        ${
+                          item.question.explanation
+                            ? `<p class="p-3 rounded-lg surface-subtle text-xs leading-relaxed"><strong class="text-indigo-400">Explanation:</strong> ${Utils.escapeHTML(item.question.explanation)}</p>`
+                            : ""
+                        }
+
+                        <div>
+                          <label for="mistake-note-${mistakeId}" class="block text-[11px] text-muted-theme mb-1">Personal note</label>
+                          <textarea
+                            id="mistake-note-${mistakeId}"
+                            rows="2"
+                            onchange="App.updateMistakeNote(${mistakeIdArg}, this.value)"
+                            placeholder="Add a reminder, mnemonic, or what to review..."
+                            class="w-full px-3 py-2 rounded-lg surface-subtle text-xs border border-theme resize-y"
+                          >${Utils.escapeHTML(item.note || "")}</textarea>
+                        </div>
+                      </article>
+                    `;
+                      })
+                      .join("")}
+                  </div>`
+            }
+          </div>
+        `;
+  }
+
+  // ------------------------------------------------------------------------
+  // VIEW 8: QUIZ HISTORY
   // ------------------------------------------------------------------------
   function renderHistoryView() {
     const attempts = StorageService.getAttempts();
@@ -3284,7 +4836,7 @@ const App = (() => {
   }
 
   // ------------------------------------------------------------------------
-  // VIEW 8: PERFORMANCE ANALYTICS
+  // VIEW 9: PERFORMANCE ANALYTICS
   // ------------------------------------------------------------------------
   function renderAnalyticsView() {
     const stats = AnalyticsEngine.computeSummary();
@@ -3392,7 +4944,7 @@ const App = (() => {
   }
 
   // ------------------------------------------------------------------------
-  // VIEW 9: SETTINGS & API CONFIGURATION
+  // VIEW 10: SETTINGS & API CONFIGURATION
   // ------------------------------------------------------------------------
   function renderSettingsView() {
     const s = StorageService.getSettings();
@@ -3722,6 +5274,34 @@ const App = (() => {
     renderCurrentView();
   }
 
+  function setMistakeFilter(key, val) {
+    const searchInput = document.getElementById("mistakes-search");
+    const cursorPosition =
+      key === "search" && searchInput ? searchInput.selectionStart : null;
+    mistakesFilter[key] = val;
+    renderCurrentView();
+    if (key === "search") {
+      const updatedInput = document.getElementById("mistakes-search");
+      if (updatedInput) {
+        updatedInput.focus();
+        const cursor = Math.min(cursorPosition ?? val.length, val.length);
+        updatedInput.setSelectionRange(cursor, cursor);
+      }
+    }
+  }
+
+  function updateMistakeNote(mistakeId, note) {
+    if (!StorageService.updateMistakeNote(mistakeId, note)) return;
+    Utils.toast("Notebook note saved.", "success");
+    renderCurrentView();
+  }
+
+  function removeMistake(mistakeId) {
+    const removed = StorageService.removeMistake(mistakeId);
+    renderCurrentView();
+    if (removed) Utils.toast("Question removed from Mistake Notebook.", "info");
+  }
+
   function bookmarkQuestionFromPractice(qIndex) {
     const state = QuizEngine.getState();
     if (!state) return;
@@ -3789,6 +5369,43 @@ const App = (() => {
       createdAt: new Date().toISOString(),
     };
     QuizEngine.startQuiz(retryQuiz, { timerMinutes: 0 });
+  }
+
+  function practiceMistake(mistakeId) {
+    const mistake = StorageService.getMistakes().find(
+      (item) => item.mistakeId === mistakeId,
+    );
+    if (!mistake) {
+      Utils.toast("That notebook question could not be found.", "warning");
+      return;
+    }
+    startMistakeQuiz([mistake], `Notebook Retry: ${mistake.subject}`);
+  }
+
+  function practiceMistakes() {
+    const mistakes = StorageService.getMistakes();
+    if (mistakes.length === 0) {
+      Utils.toast("Your Mistake Notebook is empty.", "info");
+      return;
+    }
+    startMistakeQuiz(mistakes, "Mistake Notebook Revision");
+  }
+
+  function startMistakeQuiz(mistakes, title) {
+    const subjects = [...new Set(mistakes.map((item) => item.subject))];
+    const quiz = {
+      id: Utils.generateId("mistake_drill"),
+      title,
+      subject: subjects.length === 1 ? subjects[0] : "Mixed Revision",
+      difficulty: "Mixed",
+      language: mistakes[0].language || "English",
+      questions: Utils.shuffleArray(mistakes).map((item, index) => ({
+        ...item.question,
+        id: index + 1,
+      })),
+      createdAt: new Date().toISOString(),
+    };
+    QuizEngine.startQuiz(quiz, { timerMinutes: 0 });
   }
 
   async function regenerateQuestionInQuiz(qIndex) {
@@ -3918,11 +5535,16 @@ const App = (() => {
     setSavedSearch,
     setSavedSubject,
     setBankFilter,
+    setMistakeFilter,
+    updateMistakeNote,
+    removeMistake,
     bookmarkQuestionFromPractice,
     bookmarkFromResult,
     removeBankItem,
     practiceQuestionBank,
     practiceIncorrect,
+    practiceMistake,
+    practiceMistakes,
     regenerateQuestionInQuiz,
     startDailyChallenge,
     generateWeakTopicDrill,
@@ -3932,6 +5554,61 @@ const App = (() => {
   };
 })();
 
+const PWA = (() => {
+  let installPromptEvent = null;
+
+  function init() {
+    const installButton = document.getElementById("install-app-button");
+    window.addEventListener("beforeinstallprompt", (event) => {
+      event.preventDefault();
+      installPromptEvent = event;
+      installButton?.classList.remove("hidden");
+      installButton?.classList.add("inline-flex");
+    });
+    window.addEventListener("appinstalled", () => {
+      installPromptEvent = null;
+      installButton?.classList.add("hidden");
+      installButton?.classList.remove("inline-flex");
+    });
+
+    if ("serviceWorker" in navigator && window.location.protocol !== "file:") {
+      window.addEventListener(
+        "load",
+        () => {
+          navigator.serviceWorker
+            .register("./service-worker.js", { scope: "./" })
+            .catch((error) =>
+              console.error("QuizForge service worker registration failed:", error),
+            );
+        },
+        { once: true },
+      );
+    }
+  }
+
+  async function install() {
+    if (!installPromptEvent) return;
+    const promptEvent = installPromptEvent;
+    const installButton = document.getElementById("install-app-button");
+    try {
+      await promptEvent.prompt();
+      const { outcome } = await promptEvent.userChoice;
+      if (outcome === "accepted")
+        Utils.toast("QuizForge was installed successfully.", "success");
+    } catch (error) {
+      console.error("QuizForge installation prompt failed:", error);
+      Utils.toast("Could not start the QuizForge installation.", "error");
+    } finally {
+      installPromptEvent = null;
+      installButton?.classList.add("hidden");
+      installButton?.classList.remove("inline-flex");
+    }
+  }
+
+  return { init, install };
+})();
+
 window.addEventListener("DOMContentLoaded", () => {
   App.init();
+  PWA.init();
 });
