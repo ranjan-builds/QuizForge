@@ -1928,6 +1928,7 @@ const Multiplayer = (() => {
   let hostQuizMode = "saved";
   let hostNameDraft = "";
   let isGeneratingHostQuiz = false;
+  let rematchDialogOpen = false;
 
   function makePlayerId(code) {
     const key = `quizforge-player-${code}`;
@@ -2044,6 +2045,7 @@ const Multiplayer = (() => {
     endBroadcastTimer = null;
     endBroadcastAttempts = 0;
     endedAcknowledgements = new Set();
+    rematchDialogOpen = false;
   }
 
   function setNetworkState(value) {
@@ -2174,6 +2176,18 @@ const Multiplayer = (() => {
     App.renderCurrentView();
   }
 
+  function openRematchDialog() {
+    if (role !== "host" || status !== "ended") return;
+    hostQuizMode = StorageService.getQuizzes().length ? "saved" : "generate";
+    rematchDialogOpen = true;
+    App.renderCurrentView();
+  }
+
+  function closeRematchDialog() {
+    rematchDialogOpen = false;
+    App.renderCurrentView();
+  }
+
   function updateHostName(name) {
     hostNameDraft = String(name || "").slice(0, 40);
   }
@@ -2268,6 +2282,131 @@ const Multiplayer = (() => {
           }
         }
       }
+    }
+  }
+
+  function beginCurrentQuiz() {
+    const configuredMinutes = Number(
+      canonicalQuiz.config?.timerMinutes ||
+        StorageService.getSettings().defaultTimerMinutes ||
+        10,
+    );
+    const durationMinutes = Math.min(180, Math.max(1, configuredMinutes));
+    startAt = Date.now();
+    const durationMs = durationMinutes * 60 * 1000;
+    deadlineAt = startAt + durationMs;
+    status = "playing";
+    leaderboard = progressLeaderboard();
+    hostConnections.forEach((id, conn) => {
+      if (id && conn.open) {
+        conn.send({
+          type: "start",
+          quiz: publicQuiz,
+          remainingMs: deadlineAt - Date.now(),
+          durationMs,
+          leaderboard,
+        });
+      }
+    });
+    startTimerDisplay();
+    App.renderCurrentView();
+  }
+
+  function startRematch(quiz) {
+    if (role !== "host" || status !== "ended" || !quiz?.questions?.length) {
+      Utils.toast("Choose a valid quiz to start a rematch.", "warning");
+      return;
+    }
+    clearInterval(endBroadcastTimer);
+    endBroadcastTimer = null;
+    endedAcknowledgements = new Set();
+    canonicalQuiz = JSON.parse(JSON.stringify(quiz));
+    publicQuiz = stripAnswers(canonicalQuiz);
+    answers = {};
+    completionMs = null;
+    gameIndex = 0;
+    reactionFeed = [];
+    players.forEach((player) => {
+      player.answers = {};
+      player.completionMs = null;
+      player.lastReactionAt = 0;
+    });
+    rematchDialogOpen = false;
+    beginCurrentQuiz();
+    Utils.toast("Rematch started with the same connected players.", "success");
+  }
+
+  function startSavedRematch() {
+    const quizId = document.getElementById("multiplayer-rematch-quiz")?.value;
+    const quiz = StorageService.getQuizzes().find((item) => item.id === quizId);
+    if (!quiz) {
+      Utils.toast("Choose a saved quiz for the rematch.", "warning");
+      return;
+    }
+    startRematch(quiz);
+  }
+
+  async function generateRematchQuiz() {
+    if (isGeneratingHostQuiz) return;
+    const subject = document
+      .getElementById("multiplayer-rematch-subject")
+      ?.value.trim();
+    if (!subject) {
+      Utils.toast("Enter a subject for the rematch.", "warning");
+      return;
+    }
+    const questionCount = Number(
+      document.getElementById("multiplayer-rematch-count")?.value,
+    );
+    const timerMinutes = Number(
+      document.getElementById("multiplayer-rematch-timer")?.value,
+    );
+    if (
+      !Number.isInteger(questionCount) ||
+      questionCount < 1 ||
+      questionCount > 50 ||
+      !Number.isFinite(timerMinutes) ||
+      timerMinutes < 1 ||
+      timerMinutes > 180
+    ) {
+      Utils.toast("Choose a valid question count and timer.", "warning");
+      return;
+    }
+    const settings = StorageService.getSettings();
+    const config = {
+      subject,
+      customSubject: "",
+      topic:
+        document.getElementById("multiplayer-rematch-topic")?.value.trim() || "",
+      subtopic: "",
+      language: document.getElementById("multiplayer-rematch-language").value,
+      questionCount,
+      difficulty:
+        document.getElementById("multiplayer-rematch-difficulty").value,
+      format: document.getElementById("multiplayer-rematch-format").value,
+      timerMinutes,
+      includeExplanations: true,
+      includeHints: true,
+      includeLabels: true,
+      includeReferences: false,
+      negativeMarking: settings.negativeMarking,
+      shuffleQuestions: true,
+      shuffleOptions: true,
+      instantFeedback: false,
+      customInstructions: "",
+    };
+    isGeneratingHostQuiz = true;
+    App.renderCurrentView();
+    try {
+      const quiz = await QuizGenerator.generateQuiz(config);
+      startRematch(quiz);
+    } catch (error) {
+      console.error("Could not generate a rematch quiz:", error);
+      Utils.toast(error.message || "Could not generate the rematch.", "error");
+    } finally {
+      isGeneratingHostQuiz = false;
+      if (App.getCurrentRoute() === "multiplayer" && status === "ended")
+        App.renderCurrentView();
     }
   }
 
@@ -2486,6 +2625,15 @@ const Multiplayer = (() => {
     } else if (message.type === "start") {
       publicQuiz = message.quiz || publicQuiz;
       status = "playing";
+      answers = {};
+      completionMs = null;
+      gameIndex = 0;
+      try {
+        sessionStorage.removeItem(`quizforge-answers-${roomCode}`);
+        sessionStorage.removeItem(`quizforge-completion-${roomCode}`);
+      } catch (error) {
+        console.warn("Could not clear multiplayer answers:", error);
+      }
       const remainingMs = Math.max(0, Number(message.remainingMs) || 0);
       const durationMs = Math.max(
         1000,
@@ -2632,30 +2780,7 @@ const Multiplayer = (() => {
 
   function startQuiz() {
     if (role !== "host" || status !== "lobby") return;
-    const configuredMinutes = Number(
-      canonicalQuiz.config?.timerMinutes ||
-        StorageService.getSettings().defaultTimerMinutes ||
-        10,
-    );
-    const durationMinutes = Math.min(180, Math.max(1, configuredMinutes));
-    startAt = Date.now();
-    const durationMs = durationMinutes * 60 * 1000;
-    deadlineAt = startAt + durationMs;
-    status = "playing";
-    leaderboard = progressLeaderboard();
-    hostConnections.forEach((id, conn) => {
-      if (id && conn.open) {
-        conn.send({
-          type: "start",
-          quiz: publicQuiz,
-          remainingMs: deadlineAt - Date.now(),
-          durationMs,
-          leaderboard,
-        });
-      }
-    });
-    startTimerDisplay();
-    App.renderCurrentView();
+    beginCurrentQuiz();
   }
 
   function startTimerDisplay() {
@@ -2985,7 +3110,8 @@ const Multiplayer = (() => {
 
   function renderView() {
     if (status === "playing" && publicQuiz) return renderGame();
-    if (status === "ended" && canonicalQuiz) return renderResults();
+    if (status === "ended" && canonicalQuiz)
+      return `${renderResults()}${renderRematchDialog()}`;
     if (role && status === "closed") {
       return `<div class="max-w-xl mx-auto surface-card rounded-xl p-8 text-center space-y-4">
         <i data-lucide="wifi-off" class="w-8 h-8 text-rose-400 mx-auto"></i>
@@ -3150,13 +3276,58 @@ const Multiplayer = (() => {
       <section class="surface-card rounded-xl p-5 sm:p-6"><h3 class="font-semibold mb-4">Your performance</h3><div class="grid grid-cols-2 sm:grid-cols-4 gap-3"><div class="p-3 rounded-lg surface-subtle"><span class="text-[11px] text-muted-theme">Score</span><strong class="block text-lg text-indigo-400 mt-1">${personalResult.scorePercentage}%</strong></div><div class="p-3 rounded-lg surface-subtle"><span class="text-[11px] text-muted-theme">Accuracy</span><strong class="block text-lg text-emerald-400 mt-1">${personalResult.accuracy}%</strong></div><div class="p-3 rounded-lg surface-subtle"><span class="text-[11px] text-muted-theme">Correct</span><strong class="block text-lg mt-1">${personalResult.correctCount}/${personalResult.totalQuestions}</strong></div><div class="p-3 rounded-lg surface-subtle"><span class="text-[11px] text-muted-theme">Completion time</span><strong class="block text-lg font-mono mt-1">${completionMs === null ? "—" : Utils.formatDuration(Math.ceil(completionMs / 1000))}</strong></div></div></section>
       <section class="surface-card rounded-xl p-5 sm:p-6"><h3 class="font-semibold mb-4">Final leaderboard</h3>${renderLeaderboard(true)}</section>
       <section class="surface-card rounded-xl p-5 sm:p-6 space-y-4"><div><h3 class="font-semibold">Your answer review</h3><p class="text-xs text-muted-theme mt-1">Only your own responses are shown here.</p></div>${personalReview}</section>
-      <div class="flex justify-end"><button onclick="Multiplayer.leaveRoom()" class="px-4 py-2.5 rounded-lg text-xs font-medium bg-indigo-600 text-white">Back to Multiplayer</button></div>
+      <div class="flex flex-wrap justify-end gap-2">
+        ${role === "host" ? `<button onclick="Multiplayer.openRematchDialog()" class="px-4 py-2.5 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-500 text-white inline-flex items-center gap-2"><i data-lucide="refresh-cw" class="w-4 h-4"></i>Rematch with Same Players</button>` : ""}
+        <button onclick="Multiplayer.leaveRoom()" class="px-4 py-2.5 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10">Back to Multiplayer</button>
+      </div>
+    </div>`;
+  }
+
+  function renderRematchDialog() {
+    if (!rematchDialogOpen || role !== "host") return "";
+    const quizzes = StorageService.getQuizzes();
+    const settings = StorageService.getSettings();
+    const showGenerator = hostQuizMode === "generate";
+    return `<div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="rematch-dialog-title">
+      <div class="surface-card rounded-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto p-5 sm:p-6 space-y-5 shadow-2xl border border-emerald-500/25">
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <p class="text-[11px] uppercase tracking-wider font-semibold text-emerald-400">Same room · Same players</p>
+            <h2 id="rematch-dialog-title" class="text-xl font-semibold mt-1">Host a Rematch</h2>
+            <p class="text-xs text-muted-theme mt-1">Choose a saved quiz or generate a fresh one. Your friends will join the next round automatically.</p>
+          </div>
+          <button type="button" onclick="Multiplayer.closeRematchDialog()" aria-label="Close rematch dialog" class="p-2 rounded-lg border border-theme hover:bg-zinc-500/10"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="Multiplayer.setHostQuizMode('saved')" ${quizzes.length ? "" : "disabled"} class="px-3 py-2 rounded-lg text-xs font-medium border ${!showGenerator ? "border-emerald-500 bg-emerald-500/10 text-emerald-400" : "border-theme text-muted-theme"} disabled:opacity-50">Choose Saved Quiz</button>
+          <button type="button" onclick="Multiplayer.setHostQuizMode('generate')" class="px-3 py-2 rounded-lg text-xs font-medium border ${showGenerator ? "border-emerald-500 bg-emerald-500/10 text-emerald-400" : "border-theme text-muted-theme"}">Generate with AI</button>
+        </div>
+        ${showGenerator ? `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="block text-xs font-medium text-muted-theme sm:col-span-2">Subject<input id="multiplayer-rematch-subject" type="text" required value="General Knowledge" placeholder="e.g. Biology, World History" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm" /></label>
+            <label class="block text-xs font-medium text-muted-theme sm:col-span-2">Topic (optional)<input id="multiplayer-rematch-topic" type="text" placeholder="e.g. Cell structure" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm" /></label>
+            <label class="block text-xs font-medium text-muted-theme">Questions<select id="multiplayer-rematch-count" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm">${[5, 10, 15, 20, 30, 50].map((count) => `<option value="${count}" ${Number(settings.defaultQuestionCount) === count ? "selected" : ""}>${count}</option>`).join("")}</select></label>
+            <label class="block text-xs font-medium text-muted-theme">Difficulty<select id="multiplayer-rematch-difficulty" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm">${["Beginner", "Easy", "Medium", "Hard", "Expert", "Mixed"].map((difficulty) => `<option value="${difficulty}" ${settings.defaultDifficulty === difficulty ? "selected" : ""}>${difficulty}</option>`).join("")}</select></label>
+            <label class="block text-xs font-medium text-muted-theme">Language<select id="multiplayer-rematch-language" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm">${["English", "Hindi", "Hinglish"].map((language) => `<option value="${language}" ${settings.defaultLanguage === language ? "selected" : ""}>${language}</option>`).join("")}</select></label>
+            <label class="block text-xs font-medium text-muted-theme">Question format<select id="multiplayer-rematch-format" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm"><option value="single_select">Multiple choice</option><option value="mixed">Mixed types</option><option value="true_false">True / false</option></select></label>
+            <label class="block text-xs font-medium text-muted-theme sm:col-span-2">Timer (minutes)<input id="multiplayer-rematch-timer" type="number" min="1" max="180" value="${Math.min(180, Math.max(1, Number(settings.defaultTimerMinutes) || 10))}" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm" /></label>
+          </div>
+          <button type="button" onclick="Multiplayer.generateRematchQuiz()" ${isGeneratingHostQuiz ? "disabled" : ""} class="w-full px-4 py-3 rounded-lg text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white">${isGeneratingHostQuiz ? "Generating rematch…" : "Generate & Start Rematch"}</button>
+        ` : quizzes.length ? `
+          <label class="block text-xs font-medium text-muted-theme">Saved quiz<select id="multiplayer-rematch-quiz" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm">${quizzes.map((quiz) => `<option value="${Utils.escapeHTML(quiz.id)}">${Utils.escapeHTML(quiz.title)} · ${quiz.questions.length} questions</option>`).join("")}</select></label>
+          <button type="button" onclick="Multiplayer.startSavedRematch()" class="w-full px-4 py-3 rounded-lg text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Start Rematch</button>
+        ` : `<p class="text-sm text-muted-theme">Save a quiz first, or switch to Generate with AI.</p>`}
+      </div>
     </div>`;
   }
 
   return {
     createRoom,
     setHostQuizMode,
+    openRematchDialog,
+    closeRematchDialog,
+    startSavedRematch,
+    generateRematchQuiz,
     updateHostName,
     generateHostQuiz,
     joinRoom,
