@@ -201,10 +201,17 @@ const Utils = (() => {
 
 /**
  * ============================================================================
- * MODULE 2: storage.js — LocalStorage Persistence Layer
+ * MODULE 2: storage.js — IndexedDB Persistence Layer
  * ============================================================================
  */
 const StorageService = (() => {
+  const DB_NAME = "quizforge-data";
+  const DB_VERSION = 1;
+  const STORE_NAME = "key-value";
+  let database = null;
+  let cache = new Map();
+  let usingFallbackStorage = false;
+
   const KEYS = {
     SETTINGS: "quizforge_settings_v1",
     QUIZZES: "quizforge_saved_quizzes_v1",
@@ -230,26 +237,143 @@ const StorageService = (() => {
     instantFeedback: false,
   };
 
-  function read(key, fallback) {
+  function openDatabase() {
+    return new Promise((resolve, reject) => {
+      if (!("indexedDB" in window)) {
+        reject(new Error("IndexedDB is unavailable."));
+        return;
+      }
+      const request = indexedDB.open(DB_NAME, DB_VERSION);
+      request.onupgradeneeded = () => {
+        if (!request.result.objectStoreNames.contains(STORE_NAME)) {
+          request.result.createObjectStore(STORE_NAME);
+        }
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+      request.onblocked = () =>
+        reject(new Error("IndexedDB upgrade was blocked by another tab."));
+    });
+  }
+
+  function requestToPromise(request) {
+    return new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  async function loadDatabaseValues() {
+    const transaction = database.transaction(STORE_NAME, "readonly");
+    const store = transaction.objectStore(STORE_NAME);
+    const [keys, values] = await Promise.all([
+      requestToPromise(store.getAllKeys()),
+      requestToPromise(store.getAll()),
+    ]);
+    keys.forEach((key, index) => cache.set(key, values[index]));
+  }
+
+  function persist(key, value) {
+    if (usingFallbackStorage) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+        return true;
+      } catch (error) {
+        console.error("Storage write error:", error);
+        Utils.toast("Local storage is full. Export and clear old data.", "error");
+        return false;
+      }
+    }
+
     try {
-      const raw = localStorage.getItem(key);
-      return raw ? JSON.parse(raw) : fallback;
-    } catch (err) {
-      console.error("Storage read error:", err);
-      return fallback;
+      const transaction = database.transaction(STORE_NAME, "readwrite");
+      transaction.objectStore(STORE_NAME).put(value, key);
+      transaction.onerror = () => {
+        console.error("IndexedDB write error:", transaction.error);
+        Utils.toast("Could not save data. Check browser storage permissions.", "error");
+      };
+      return true;
+    } catch (error) {
+      console.error("IndexedDB write error:", error);
+      Utils.toast("Could not save data. Check browser storage permissions.", "error");
+      return false;
     }
   }
 
-  function write(key, value) {
+  function removePersisted(key) {
+    if (usingFallbackStorage) {
+      localStorage.removeItem(key);
+      return;
+    }
     try {
-      localStorage.setItem(key, JSON.stringify(value));
-      return true;
-    } catch (err) {
+      const transaction = database.transaction(STORE_NAME, "readwrite");
+      transaction.objectStore(STORE_NAME).delete(key);
+      transaction.onerror = () =>
+        console.error("IndexedDB delete error:", transaction.error);
+    } catch (error) {
+      console.error("IndexedDB delete error:", error);
+    }
+  }
+
+  function read(key, fallback) {
+    if (!cache.has(key)) return fallback;
+    return cache.get(key);
+  }
+
+  function write(key, value) {
+    cache.set(key, value);
+    return persist(key, value);
+  }
+
+  async function migrateLegacyStorage() {
+    const legacyKeys = Object.values(KEYS);
+    const migration = legacyKeys
+      .filter((key) => !cache.has(key) && localStorage.getItem(key) !== null)
+      .map((key) => {
+        try {
+          const value = JSON.parse(localStorage.getItem(key));
+          cache.set(key, value);
+          return { key, value };
+        } catch (error) {
+          console.error(`Could not migrate ${key}:`, error);
+          return null;
+        }
+      })
+      .filter(Boolean);
+
+    if (!migration.length) return;
+    const transaction = database.transaction(STORE_NAME, "readwrite");
+    const store = transaction.objectStore(STORE_NAME);
+    migration.forEach(({ key, value }) => store.put(value, key));
+    await new Promise((resolve, reject) => {
+      transaction.oncomplete = resolve;
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+    });
+    migration.forEach(({ key }) => localStorage.removeItem(key));
+  }
+
+  async function init() {
+    try {
+      database = await openDatabase();
+      await loadDatabaseValues();
+      await migrateLegacyStorage();
+    } catch (error) {
+      console.error("IndexedDB initialization failed:", error);
+      usingFallbackStorage = true;
+      Object.values(KEYS).forEach((key) => {
+        const raw = localStorage.getItem(key);
+        if (raw === null) return;
+        try {
+          cache.set(key, JSON.parse(raw));
+        } catch (parseError) {
+          console.error(`Could not read ${key}:`, parseError);
+        }
+      });
       Utils.toast(
-        "LocalStorage quota exceeded. Export and clear old data.",
-        "error",
+        "IndexedDB is unavailable. Using local storage as a fallback.",
+        "warning",
       );
-      return false;
     }
   }
 
@@ -356,7 +480,7 @@ const StorageService = (() => {
   }
 
   function migrateMistakesFromHistory() {
-    if (localStorage.getItem(KEYS.MISTAKE_HISTORY_MIGRATED) === "true") return;
+    if (read(KEYS.MISTAKE_HISTORY_MIGRATED, false) === true) return;
     let migrationSucceeded = true;
     getAttempts()
       .slice()
@@ -375,7 +499,7 @@ const StorageService = (() => {
           });
       });
     if (migrationSucceeded)
-      localStorage.setItem(KEYS.MISTAKE_HISTORY_MIGRATED, "true");
+      write(KEYS.MISTAKE_HISTORY_MIGRATED, true);
   }
 
   function recordMistake(question, userAnswer, meta = {}) {
@@ -448,7 +572,8 @@ const StorageService = (() => {
   }
 
   function clearActiveSession() {
-    localStorage.removeItem(KEYS.ACTIVE_SESSION);
+    cache.delete(KEYS.ACTIVE_SESSION);
+    removePersisted(KEYS.ACTIVE_SESSION);
     App.updateSidebarBadges();
   }
 
@@ -488,11 +613,14 @@ const StorageService = (() => {
   }
 
   function resetAll() {
-    Object.values(KEYS).forEach((k) => localStorage.removeItem(k));
+    cache.clear();
+    Object.values(KEYS).forEach(removePersisted);
+    DuplicateDetector.clearHistory();
     App.updateSidebarBadges();
   }
 
   return {
+    init,
     getSettings,
     saveSettings,
     getQuizzes,
@@ -525,6 +653,27 @@ const StorageService = (() => {
  * ============================================================================
  */
 const GeminiService = (() => {
+  let activeRequests = 0;
+
+  function showLoadingDialog() {
+    activeRequests += 1;
+    const dialog = document.getElementById("ai-loading-dialog");
+    if (!dialog) return;
+    dialog.classList.remove("hidden");
+    dialog.classList.add("flex");
+    document.body.setAttribute("aria-busy", "true");
+  }
+
+  function hideLoadingDialog() {
+    activeRequests = Math.max(0, activeRequests - 1);
+    if (activeRequests > 0) return;
+    const dialog = document.getElementById("ai-loading-dialog");
+    if (!dialog) return;
+    dialog.classList.add("hidden");
+    dialog.classList.remove("flex");
+    document.body.removeAttribute("aria-busy");
+  }
+
   const AVAILABLE_MODELS = [
     {
       id: "gemini-3-flash-preview",
@@ -562,6 +711,8 @@ const GeminiService = (() => {
       );
     }
 
+    showLoadingDialog();
+
     const endpoint = proxyUrl
       ? proxyUrl
       : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -583,52 +734,56 @@ const GeminiService = (() => {
     }
 
     let attempt = 0;
-    while (attempt <= maxRetries) {
-      try {
-        const response = await fetch(endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
+    try {
+      while (attempt <= maxRetries) {
+        try {
+          const response = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
 
-        if (response.status === 429) {
-          if (attempt === maxRetries) {
+          if (response.status === 429) {
+            if (attempt === maxRetries) {
+              throw new Error(
+                "Gemini API rate limit exceeded (429). Please wait a moment and try again.",
+              );
+            }
+            await sleep(Math.pow(2, attempt) * 1200);
+            attempt++;
+            continue;
+          }
+
+          if (!response.ok) {
+            const errData = await response.json().catch(() => ({}));
+            const msg =
+              errData?.error?.message ||
+              `API request failed with HTTP ${response.status}`;
+            throw new Error(msg);
+          }
+
+          const data = await response.json();
+          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!text) {
             throw new Error(
-              "Gemini API rate limit exceeded (429). Please wait a moment and try again.",
+              "Gemini returned an empty response. Try adjusting your prompt or model.",
             );
           }
-          await sleep(Math.pow(2, attempt) * 1200);
+          return text;
+        } catch (err) {
+          if (
+            attempt >= maxRetries ||
+            err.message.includes("Missing Gemini API Key") ||
+            err.message.includes("API key not valid")
+          ) {
+            throw err;
+          }
+          await sleep(Math.pow(2, attempt) * 1000);
           attempt++;
-          continue;
         }
-
-        if (!response.ok) {
-          const errData = await response.json().catch(() => ({}));
-          const msg =
-            errData?.error?.message ||
-            `API request failed with HTTP ${response.status}`;
-          throw new Error(msg);
-        }
-
-        const data = await response.json();
-        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!text) {
-          throw new Error(
-            "Gemini returned an empty response. Try adjusting your prompt or model.",
-          );
-        }
-        return text;
-      } catch (err) {
-        if (
-          attempt >= maxRetries ||
-          err.message.includes("Missing Gemini API Key") ||
-          err.message.includes("API key not valid")
-        ) {
-          throw err;
-        }
-        await sleep(Math.pow(2, attempt) * 1000);
-        attempt++;
       }
+    } finally {
+      hideLoadingDialog();
     }
   }
 
@@ -684,6 +839,13 @@ const PromptBuilder = (() => {
         ? "Use a balanced mix of single_select, multi_select, true_false, fill_blank, and matching questions."
         : `All questions MUST use the exact type "${config.format}".`;
 
+    const excludedQuestions = Array.isArray(config.excludedQuestions)
+      ? config.excludedQuestions.slice(-150)
+      : [];
+    const exclusionInstruction = excludedQuestions.length
+      ? `\nDo NOT repeat any of these previously generated questions. Avoid exact duplicates, close paraphrases, and questions that test the same fact or concept:\n${excludedQuestions.map((question) => `- ${question}`).join("\n")}\n`
+      : "";
+
     return `Create a ${config.questionCount}-question assessment on Subject: "${subject}"${
       config.topic ? `, Topic: "${config.topic}"` : ""
     }${config.subtopic ? `, Subtopic/Chapter: "${config.subtopic}"` : ""}.
@@ -694,7 +856,7 @@ ${config.includeHints ? 'Include a helpful non-spoiler "hint" for every question
 ${config.includeExplanations ? 'Include a concise, accurate "explanation" for every question.' : 'Set "explanation" to "".'}
 ${config.includeReferences ? 'Include a real, verifiable textbook/standard reference in "reference" only if certain; otherwise "".' : ""}
 ${config.customInstructions ? `Additional Educator Instructions: ${config.customInstructions}` : ""}
-
+${exclusionInstruction}
 Return a single JSON object with keys:
 {
   "title": "Descriptive Quiz Title",
@@ -748,7 +910,210 @@ Return ONLY a single valid JSON object representing the question with keys: id, 
 
 /**
  * ============================================================================
- * MODULE 5: quiz-generator.js — JSON Recovery, Validation & Normalization
+ * MODULE 5: duplicate-detector.js — Persistent Question History & Similarity
+ * ============================================================================
+ */
+const DuplicateDetector = (() => {
+  const HISTORY_KEY = "quizforge_question_history_v1";
+  const MAX_HISTORY_PER_TOPIC = 500;
+  const EXACT_THRESHOLD = 0.92;
+  const SIMILAR_THRESHOLD = 0.72;
+  const STOP_WORDS = new Set([
+    "a",
+    "an",
+    "and",
+    "are",
+    "as",
+    "at",
+    "be",
+    "by",
+    "for",
+    "from",
+    "how",
+    "in",
+    "is",
+    "it",
+    "of",
+    "on",
+    "or",
+    "that",
+    "the",
+    "to",
+    "what",
+    "when",
+    "which",
+    "who",
+    "why",
+    "with",
+  ]);
+
+  function normalizeText(text) {
+    return String(text || "")
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, " ")
+      .replace(/\b(\w{3,})s\b/g, "$1")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function tokenSet(text) {
+    return new Set(
+      normalizeText(text)
+        .split(" ")
+        .filter((token) => token.length > 2 && !STOP_WORDS.has(token)),
+    );
+  }
+
+  function getTopicKey(configOrQuiz) {
+    return normalizeText(
+      [
+        configOrQuiz.subject || configOrQuiz.customSubject,
+        configOrQuiz.topic,
+        configOrQuiz.subtopic,
+      ]
+        .filter(Boolean)
+        .join(" "),
+    );
+  }
+
+  function getFingerprint(text) {
+    return normalizeText(text);
+  }
+
+  function readHistory() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(HISTORY_KEY) || "{}");
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch (error) {
+      console.error("Could not read question history:", error);
+      return {};
+    }
+  }
+
+  function writeHistory(history) {
+    try {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+      return true;
+    } catch (error) {
+      console.error("Could not save question history:", error);
+      Utils.toast("Question history could not be saved.", "error");
+      return false;
+    }
+  }
+
+  function jaccardSimilarity(left, right) {
+    const leftTokens = tokenSet(left);
+    const rightTokens = tokenSet(right);
+    if (!leftTokens.size || !rightTokens.size) return 0;
+    let intersection = 0;
+    leftTokens.forEach((token) => {
+      if (rightTokens.has(token)) intersection++;
+    });
+    return intersection / new Set([...leftTokens, ...rightTokens]).size;
+  }
+
+  function sequenceSimilarity(left, right) {
+    const a = normalizeText(left).split(" ");
+    const b = normalizeText(right).split(" ");
+    if (!a.length || !b.length) return 0;
+    const matrix = Array.from({ length: a.length + 1 }, () =>
+      new Array(b.length + 1).fill(0),
+    );
+    let longest = 0;
+    for (let i = 1; i <= a.length; i++) {
+      for (let j = 1; j <= b.length; j++) {
+        if (a[i - 1] === b[j - 1]) {
+          matrix[i][j] = matrix[i - 1][j - 1] + 1;
+          longest = Math.max(longest, matrix[i][j]);
+        }
+      }
+    }
+    return longest / Math.max(a.length, b.length);
+  }
+
+  function similarity(left, right) {
+    const leftFingerprint = getFingerprint(left);
+    const rightFingerprint = getFingerprint(right);
+    if (!leftFingerprint || !rightFingerprint) return 0;
+    if (leftFingerprint === rightFingerprint) return 1;
+    const tokenSimilarity = jaccardSimilarity(leftFingerprint, rightFingerprint);
+    const sequence = sequenceSimilarity(leftFingerprint, rightFingerprint);
+    return Math.max(tokenSimilarity, sequence);
+  }
+
+  function getTopicHistory(configOrQuiz) {
+    const topicKey = getTopicKey(configOrQuiz);
+    return readHistory()[topicKey] || [];
+  }
+
+  function getAllHistory() {
+    return Object.values(readHistory()).flat().slice(-1500);
+  }
+
+  function isDuplicate(questionText, candidates) {
+    const fingerprint = getFingerprint(questionText);
+    if (!fingerprint) return true;
+    return candidates.some((candidate) => {
+      const candidateText =
+        typeof candidate === "string" ? candidate : candidate.question;
+      const candidateFingerprint = getFingerprint(candidateText);
+      if (fingerprint === candidateFingerprint) return true;
+      const score = similarity(fingerprint, candidateFingerprint);
+      return score >= EXACT_THRESHOLD || score >= SIMILAR_THRESHOLD;
+    });
+  }
+
+  function filterUniqueQuestions(questions, configOrQuiz) {
+    const history = getAllHistory();
+    const accepted = [];
+    questions.forEach((question) => {
+      if (isDuplicate(question.question, [...history, ...accepted])) return;
+      accepted.push(question);
+    });
+    return accepted;
+  }
+
+  function recordQuestions(questions, configOrQuiz) {
+    if (!questions.length) return;
+    const history = readHistory();
+    const topicKey = getTopicKey(configOrQuiz);
+    const existing = Array.isArray(history[topicKey]) ? history[topicKey] : [];
+    const combined = [...existing];
+    questions.forEach((question) => {
+      const text = String(question.question || "").trim();
+      if (!text || isDuplicate(text, combined)) return;
+      combined.push({
+        question: text,
+        fingerprint: getFingerprint(text),
+        createdAt: new Date().toISOString(),
+      });
+    });
+    history[topicKey] = combined.slice(-MAX_HISTORY_PER_TOPIC);
+    writeHistory(history);
+  }
+
+  function clearHistory() {
+    try {
+      localStorage.removeItem(HISTORY_KEY);
+    } catch (error) {
+      console.error("Could not clear question history:", error);
+    }
+  }
+
+  return {
+    getTopicKey,
+    getTopicHistory,
+    getAllHistory,
+    isDuplicate,
+    filterUniqueQuestions,
+    recordQuestions,
+    clearHistory,
+  };
+})();
+
+/**
+ * ============================================================================
+ * MODULE 6: quiz-generator.js — JSON Recovery, Validation & Normalization
  * ============================================================================
  */
 const QuizGenerator = (() => {
@@ -901,49 +1266,79 @@ const QuizGenerator = (() => {
     return base;
   }
 
-  async function generateQuiz(config) {
-    const subject =
-      config.subject === "Custom Subject"
-        ? config.customSubject
-        : config.subject;
-    const sys = PromptBuilder.buildSystemInstruction(config.language);
-    const prompt = PromptBuilder.buildQuizPrompt(config);
+  async function generateUniqueQuestions(config, requestedCount) {
+    const history = DuplicateDetector.getTopicHistory(config);
+    const excludedQuestions = history.map((item) =>
+      typeof item === "string" ? item : item.question,
+    );
+    const accepted = [];
+    let generatedTitle = "";
+    const maxAttempts = 3;
 
-    const raw = await GeminiService.generateContent({
-      prompt,
-      systemInstruction: sys,
-      temperature: 0.35,
-    });
-
-    const parsed = extractAndParseJSON(raw);
-    if (
-      !parsed ||
-      !Array.isArray(parsed.questions) ||
-      parsed.questions.length === 0
+    for (
+      let attempt = 0;
+      attempt < maxAttempts && accepted.length < requestedCount;
+      attempt++
     ) {
-      throw new Error(
-        "Generated quiz contained zero valid questions. Please try again.",
+      const remaining = requestedCount - accepted.length;
+      const batchSize = Math.min(
+        50,
+        Math.max(remaining + 3, Math.ceil(remaining * 1.35)),
       );
+      const batchConfig = {
+        ...config,
+        questionCount: batchSize,
+        excludedQuestions,
+      };
+      const raw = await GeminiService.generateContent({
+        prompt: PromptBuilder.buildQuizPrompt(batchConfig),
+        systemInstruction: PromptBuilder.buildSystemInstruction(
+          config.language,
+        ),
+        temperature: 0.35 + attempt * 0.08,
+      });
+      const parsed = extractAndParseJSON(raw);
+      if (!Array.isArray(parsed?.questions)) {
+        throw new Error("Generated quiz contained no valid questions.");
+      }
+      if (!generatedTitle && typeof parsed.title === "string") {
+        generatedTitle = parsed.title.trim();
+      }
+      const normalized = parsed.questions.map((q, idx) =>
+        normalizeAndValidateQuestion(q, idx, {
+          subject:
+            config.subject === "Custom Subject"
+              ? config.customSubject
+              : config.subject,
+          topic: config.topic,
+          difficulty: config.difficulty,
+        }),
+      );
+      const unique = DuplicateDetector.filterUniqueQuestions(
+        normalized,
+        config,
+      ).filter(
+        (question) =>
+          !DuplicateDetector.isDuplicate(question.question, accepted),
+      );
+      accepted.push(...unique.slice(0, remaining));
     }
 
-    let questions = parsed.questions.map((q, idx) =>
-      normalizeAndValidateQuestion(q, idx, {
-        subject,
-        topic: config.topic,
-        difficulty: config.difficulty,
-      }),
-    );
+    DuplicateDetector.recordQuestions(accepted, config);
+    return { questions: accepted, title: generatedTitle };
+  }
 
-    // Optional shuffling
+  function prepareQuestions(questions, config) {
+    let prepared = [...questions];
     if (config.shuffleQuestions) {
-      questions = Utils.shuffleArray(questions).map((q, i) => ({
+      prepared = Utils.shuffleArray(prepared).map((q, i) => ({
         ...q,
         id: i + 1,
       }));
     }
 
     if (config.shuffleOptions) {
-      questions = questions.map((q) => {
+      prepared = prepared.map((q) => {
         if (q.type === "single_select") {
           const correctVal = q.options[q.correctAnswer];
           const newOpts = Utils.shuffleArray(q.options);
@@ -964,11 +1359,31 @@ const QuizGenerator = (() => {
         return q;
       });
     }
+    return prepared;
+  }
+
+  async function generateQuiz(config) {
+    const subject =
+      config.subject === "Custom Subject"
+        ? config.customSubject
+        : config.subject;
+    const generated = await generateUniqueQuestions(
+      config,
+      config.questionCount,
+    );
+    let questions = generated.questions;
+    if (!questions.length) {
+      throw new Error(
+        "Generated quiz contained zero valid questions. Please try again.",
+      );
+    }
+
+    questions = prepareQuestions(questions, config);
 
     const quizObj = {
       id: Utils.generateId("quiz"),
       title:
-        parsed.title ||
+        generated.title ||
         `${subject}${config.topic ? `: ${config.topic}` : ""} Quiz`,
       subject,
       topic: config.topic || "",
@@ -1015,6 +1430,8 @@ const QuizGenerator = (() => {
 
   return {
     generateQuiz,
+    generateUniqueQuestions,
+    prepareQuestions,
     regenerateSingleQuestion,
   };
 })();
@@ -1062,6 +1479,7 @@ const QuizEngine = (() => {
           : settings.instantFeedback,
       startedAt: new Date().toISOString(),
       isSubmitting: false,
+      isGeneratingMore: false,
     };
 
     questionStartTimestamp = Date.now();
@@ -1081,6 +1499,7 @@ const QuizEngine = (() => {
       sessionId: saved.sessionId || Utils.generateId("quiz_attempt"),
       isPaused: false,
       isSubmitting: false,
+      isGeneratingMore: false,
     };
     questionStartTimestamp = Date.now();
     startTimer();
@@ -1340,6 +1759,61 @@ const QuizEngine = (() => {
     App.viewResult(result.id);
   }
 
+  async function generateMoreQuestions(requestedCount) {
+    if (!state || state.isGeneratingMore) return;
+    const count = Number(requestedCount);
+    if (!Number.isInteger(count) || count < 1 || count > 100) {
+      Utils.toast("Choose between 1 and 100 questions.", "warning");
+      return;
+    }
+    if (!state.quiz.config) {
+      Utils.toast("This quiz cannot generate additional questions.", "warning");
+      return;
+    }
+
+    state.isGeneratingMore = true;
+    App.renderCurrentView();
+    try {
+      const generated = await QuizGenerator.generateUniqueQuestions(
+        state.quiz.config,
+        count,
+      );
+      const prepared = QuizGenerator.prepareQuestions(
+        generated.questions,
+        state.quiz.config,
+      ).map((question, index) => ({
+        ...question,
+        id: state.quiz.questions.length + index + 1,
+      }));
+
+      if (!prepared.length) {
+        Utils.toast(
+          "No fresh questions were available. Try again with a different topic.",
+          "warning",
+        );
+        return;
+      }
+
+      state.quiz.questions.push(...prepared);
+      state.quiz.config.questionCount = state.quiz.questions.length;
+      StorageService.saveQuiz(state.quiz);
+      StorageService.saveActiveSession(state);
+      Utils.toast(
+        `Added ${prepared.length} fresh ${prepared.length === 1 ? "question" : "questions"}${prepared.length < count ? ` (requested ${count})` : ""}.`,
+        "success",
+      );
+      state.currentIndex += 1;
+      state.visited[state.currentIndex] = true;
+      StorageService.saveActiveSession(state);
+    } catch (error) {
+      console.error("Could not generate more questions:", error);
+      Utils.toast(error.message || "Could not generate more questions.", "error");
+    } finally {
+      state.isGeneratingMore = false;
+      App.renderCurrentView();
+    }
+  }
+
   function getPaletteStatus(index) {
     const visited = !!state.visited[index];
     const answered = isAnswered(index);
@@ -1401,6 +1875,7 @@ const QuizEngine = (() => {
     checkInstantFeedback,
     confirmSubmit,
     submitQuiz,
+    generateMoreQuestions,
     getPaletteStatus,
     getState,
   };
@@ -1444,6 +1919,9 @@ const Multiplayer = (() => {
   let reactionTimers = new Map();
   let lastReactionAt = 0;
   let timerInterval = null;
+  let endBroadcastTimer = null;
+  let endBroadcastAttempts = 0;
+  let endedAcknowledgements = new Set();
   let reconnectTimer = null;
   let textAnswerTimer = null;
   let pendingTextAnswer = null;
@@ -1536,6 +2014,7 @@ const Multiplayer = (() => {
 
   function reset() {
     clearInterval(timerInterval);
+    clearInterval(endBroadcastTimer);
     clearTimeout(reconnectTimer);
     clearTimeout(textAnswerTimer);
     pendingTextAnswer = null;
@@ -1562,6 +2041,9 @@ const Multiplayer = (() => {
     reactionFeed = [];
     reactionTimers = new Map();
     lastReactionAt = 0;
+    endBroadcastTimer = null;
+    endBroadcastAttempts = 0;
+    endedAcknowledgements = new Set();
   }
 
   function setNetworkState(value) {
@@ -1926,6 +2408,7 @@ const Multiplayer = (() => {
       }
       hostConnections.set(conn, id);
       sendSnapshot(conn);
+      if (status === "ended") scheduleEndBroadcast();
       publishProgress();
       if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
       return;
@@ -1933,6 +2416,11 @@ const Multiplayer = (() => {
 
     const id = hostConnections.get(conn);
     const player = id && players.get(id);
+    if (message.type === "ended_ack" && id) {
+      endedAcknowledgements.add(id);
+      if (status === "ended") scheduleEndBroadcast();
+      return;
+    }
     if (!player || !player.connected || status !== "playing") return;
     if (message.type === "reaction") {
       if (!REACTIONS.includes(message.emoji)) return;
@@ -1992,6 +2480,8 @@ const Multiplayer = (() => {
         answers = { ...safeAnswers(message.answers), ...answers };
         completionMs =
           normalizeCompletion(message.completionMs) ?? completionMs;
+        if (connection?.open)
+          connection.send({ type: "ended_ack" });
       }
     } else if (message.type === "start") {
       publicQuiz = message.quiz || publicQuiz;
@@ -2013,6 +2503,11 @@ const Multiplayer = (() => {
         ? message.leaderboard
         : [];
     } else if (message.type === "ended") {
+      if (status === "ended") {
+        if (connection?.open)
+          connection.send({ type: "ended_ack" });
+        return;
+      }
       canonicalQuiz = message.quiz || canonicalQuiz;
       publicQuiz = canonicalQuiz ? stripAnswers(canonicalQuiz) : publicQuiz;
       flushTextAnswer();
@@ -2024,6 +2519,8 @@ const Multiplayer = (() => {
         : [];
       status = "ended";
       clearInterval(timerInterval);
+      if (connection?.open)
+        connection.send({ type: "ended_ack" });
       Utils.toast("The quiz has ended. Scores and answers are now revealed.", "success");
     } else if (message.type === "reaction") {
       if (REACTIONS.includes(message.emoji))
@@ -2057,6 +2554,47 @@ const Multiplayer = (() => {
       durationMs: deadlineAt - startAt,
       leaderboard: progressLeaderboard(),
     });
+  }
+
+  function sendEndedToConnection(conn) {
+    if (!conn.open) return;
+    const player = players.get(hostConnections.get(conn));
+    conn.send({
+      type: "ended",
+      quiz: canonicalQuiz,
+      leaderboard,
+      answers: player?.answers || {},
+      completionMs: player?.completionMs ?? null,
+    });
+  }
+
+  function scheduleEndBroadcast() {
+    if (role !== "host" || status !== "ended") return;
+    const pendingConnections = [...hostConnections].filter(
+      ([conn, id]) =>
+        id && conn.open && !endedAcknowledgements.has(id),
+    );
+    if (!pendingConnections.length) {
+      clearInterval(endBroadcastTimer);
+      endBroadcastTimer = null;
+      return;
+    }
+    pendingConnections.forEach(([conn]) => sendEndedToConnection(conn));
+    if (endBroadcastTimer) return;
+    endBroadcastAttempts = 0;
+    endBroadcastTimer = setInterval(() => {
+      endBroadcastAttempts += 1;
+      const pending = [...hostConnections].filter(
+        ([conn, id]) =>
+          id && conn.open && !endedAcknowledgements.has(id),
+      );
+      if (!pending.length || endBroadcastAttempts >= 20) {
+        clearInterval(endBroadcastTimer);
+        endBroadcastTimer = null;
+        return;
+      }
+      pending.forEach(([conn]) => sendEndedToConnection(conn));
+    }, 1000);
   }
 
   function progressLeaderboard() {
@@ -2167,18 +2705,8 @@ const Multiplayer = (() => {
     );
     leaderboard = results.map((item, index) => ({ ...item, rank: index + 1 }));
     status = "ended";
-    hostConnections.forEach((id, conn) => {
-      if (id && conn.open) {
-        const player = players.get(id);
-        conn.send({
-          type: "ended",
-          quiz: canonicalQuiz,
-          leaderboard,
-          answers: player?.answers || {},
-          completionMs: player?.completionMs ?? null,
-        });
-      }
-    });
+    endedAcknowledgements = new Set();
+    scheduleEndBroadcast();
     App.renderCurrentView();
   }
 
@@ -2502,6 +3030,19 @@ const Multiplayer = (() => {
         <p class="text-sm text-muted-theme mt-2 max-w-2xl">Host from a saved quiz or generate one with AI, then invite friends with a 6-character code. Everyone answers privately while the host keeps time and shares the final leaderboard.</p>
       </div>
       <div class="grid lg:grid-cols-2 gap-5">
+        <section class="surface-card rounded-xl p-5 sm:p-6 space-y-5 border border-indigo-500/35 ring-1 ring-indigo-500/10">
+          <div class="flex items-center gap-3">
+            <span class="w-11 h-11 rounded-xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center"><i data-lucide="log-in" class="w-5 h-5"></i></span>
+            <div><p class="text-[11px] uppercase tracking-wider font-semibold text-indigo-400">Have an invite?</p><h3 class="text-lg font-semibold">Join a room</h3><p class="text-xs text-muted-theme">Enter the 6-character code from your host</p></div>
+          </div>
+          <form onsubmit="event.preventDefault(); Multiplayer.joinRoom(document.getElementById('multiplayer-room-code').value, document.getElementById('multiplayer-join-name').value)" class="space-y-4">
+            <label for="multiplayer-room-code" class="block text-xs font-semibold text-muted-theme">Room code</label>
+            <input id="multiplayer-room-code" name="roomCode" type="text" maxlength="6" value="${Utils.escapeHTML(queryCode)}" placeholder="ABC123" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" autofocus oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6)" aria-describedby="multiplayer-room-code-help" class="w-full px-4 py-4 rounded-xl surface-subtle border-2 border-indigo-500/40 focus:border-indigo-500 focus:outline-none font-mono text-2xl sm:text-3xl text-center font-semibold tracking-[0.28em] uppercase placeholder:text-zinc-600" />
+            <p id="multiplayer-room-code-help" class="text-[11px] text-muted-theme text-center">Ask the host to share their room code</p>
+            <label for="multiplayer-join-name" class="block text-xs font-medium text-muted-theme">Your name<input id="multiplayer-join-name" name="playerName" type="text" maxlength="40" placeholder="Enter your name" autocomplete="name" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle border border-theme focus:border-indigo-500 focus:outline-none text-sm" /></label>
+            <button type="submit" class="w-full px-4 py-3 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white inline-flex items-center justify-center gap-2"><i data-lucide="log-in" class="w-4 h-4"></i>Join Quiz Room</button>
+          </form>
+        </section>
         <section class="surface-card rounded-xl p-5 sm:p-6 space-y-4">
           <div class="flex items-center gap-3"><span class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center"><i data-lucide="radio" class="w-5 h-5"></i></span><div><h3 class="font-semibold">Host a quiz</h3><p class="text-xs text-muted-theme">Use a saved quiz or generate one with AI</p></div></div>
           <div class="grid grid-cols-2 gap-2">
@@ -2522,12 +3063,6 @@ const Multiplayer = (() => {
           ` : quizzes.length ? `<label class="block text-xs font-medium text-muted-theme">Quiz<select id="multiplayer-quiz" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm">${quizzes.map((quiz) => `<option value="${Utils.escapeHTML(quiz.id)}">${Utils.escapeHTML(quiz.title)} · ${quiz.questions.length} questions</option>`).join("")}</select></label>` : ""}
           <label class="block text-xs font-medium text-muted-theme">Your name<input id="multiplayer-host-name" type="text" maxlength="40" value="${Utils.escapeHTML(hostNameDraft)}" oninput="Multiplayer.updateHostName(this.value)" placeholder="Host name" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm" /></label>
           ${showHostQuizGenerator ? `<button id="multiplayer-generate-button" onclick="Multiplayer.generateHostQuiz()" ${isGeneratingHostQuiz ? "disabled" : ""} class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-50">${isGeneratingHostQuiz ? "Generating quiz…" : "Generate Quiz & Create Room"}</button>` : `<button onclick="Multiplayer.createRoom(document.getElementById('multiplayer-quiz')?.value, document.getElementById('multiplayer-host-name').value)" class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Create Room</button>`}
-        </section>
-        <section class="surface-card rounded-xl p-5 sm:p-6 space-y-4">
-          <div class="flex items-center gap-3"><span class="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center"><i data-lucide="log-in" class="w-5 h-5"></i></span><div><h3 class="font-semibold">Join a room</h3><p class="text-xs text-muted-theme">Enter the code shared by the host</p></div></div>
-          <label class="block text-xs font-medium text-muted-theme">Room code<input id="multiplayer-room-code" type="text" maxlength="6" value="${Utils.escapeHTML(queryCode)}" placeholder="ABC123" autocapitalize="characters" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle font-mono text-base tracking-[0.2em] uppercase" /></label>
-          <label class="block text-xs font-medium text-muted-theme">Your name<input id="multiplayer-join-name" type="text" maxlength="40" placeholder="Player name" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm" /></label>
-          <button onclick="Multiplayer.joinRoom(document.getElementById('multiplayer-room-code').value, document.getElementById('multiplayer-join-name').value)" class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold border border-theme hover:bg-zinc-500/10">Join Room</button>
         </section>
       </div>
       <p class="text-[11px] text-muted-theme">Multiplayer uses PeerJS for signaling and WebRTC for direct peer connections. A stable internet connection is required.</p>
@@ -3859,6 +4394,7 @@ const App = (() => {
       isPaused,
       hasTimer,
       remainingSeconds,
+      isGeneratingMore,
     } = state;
     const q = quiz.questions[currentIndex];
     const total = quiz.questions.length;
@@ -4027,6 +4563,31 @@ const App = (() => {
                           }
                         </div>
                       </div>
+
+                      ${
+                        quiz.config && currentIndex === total - 1
+                          ? `<div class="p-4 rounded-xl border border-indigo-500/25 bg-indigo-500/5 space-y-3">
+                              <div>
+                                <h3 class="text-sm font-semibold">You reached the last question</h3>
+                                <p class="text-xs text-muted-theme mt-1">Generate fresh questions for this topic without restarting or losing your progress.</p>
+                              </div>
+                              <div class="flex flex-wrap items-center gap-2">
+                                <button onclick="QuizEngine.generateMoreQuestions(10)" ${isGeneratingMore ? "disabled" : ""} class="px-3.5 py-2 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white">
+                                  ${isGeneratingMore ? "Generating..." : "Generate 10 More"}
+                                </button>
+                                <button onclick="QuizEngine.generateMoreQuestions(20)" ${isGeneratingMore ? "disabled" : ""} class="px-3.5 py-2 rounded-lg text-xs font-medium border border-indigo-500/40 text-indigo-400 hover:bg-indigo-500/10 disabled:opacity-50">
+                                  Generate 20 More
+                                </button>
+                                <div class="flex items-center gap-2">
+                                  <input id="more-question-count" type="number" min="1" max="100" value="15" aria-label="Custom number of questions" class="w-20 px-3 py-2 rounded-lg surface-subtle border border-theme text-xs" />
+                                  <button onclick="QuizEngine.generateMoreQuestions(document.getElementById('more-question-count').value)" ${isGeneratingMore ? "disabled" : ""} class="px-3.5 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 disabled:opacity-50">
+                                    Generate Custom
+                                  </button>
+                                </div>
+                              </div>
+                            </div>`
+                          : ""
+                      }
                     </div>
 
                     <!-- Question Palette Sidebar (1 Col) -->
@@ -5011,7 +5572,7 @@ const App = (() => {
                   <span>Security Architecture Note</span>
                 </div>
                 <p class="text-muted-theme leading-relaxed">
-                  In a static browser application, <code>localStorage</code> is convenient for personal local usage (e.g., VS Code Live Server) but is not secure against XSS or shared-device inspection. For public production SaaS deployment, configure the <strong>Backend Proxy Endpoint</strong> above so your Gemini API key remains safely inside server-side environment variables.
+                  In a static browser application, IndexedDB is convenient for personal local usage (e.g., VS Code Live Server) but is not secure against XSS or shared-device inspection. For public production SaaS deployment, configure the <strong>Backend Proxy Endpoint</strong> above so your Gemini API key remains safely inside server-side environment variables.
                 </p>
               </div>
             </div>
@@ -5500,7 +6061,7 @@ const App = (() => {
     Utils.openModal({
       title: "Factory Reset QuizForge AI?",
       bodyHTML:
-        "<p>This will erase all saved quizzes, attempts, bookmarked questions, and settings from LocalStorage.</p>",
+        "<p>This will erase all saved quizzes, attempts, bookmarked questions, and settings from browser storage.</p>",
       confirmText: "Reset Everything",
       danger: true,
       onConfirm: () => {
@@ -5608,7 +6169,8 @@ const PWA = (() => {
   return { init, install };
 })();
 
-window.addEventListener("DOMContentLoaded", () => {
+window.addEventListener("DOMContentLoaded", async () => {
+  await StorageService.init();
   App.init();
   PWA.init();
 });

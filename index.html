@@ -1,791 +1,1268 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en" class="dark">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>QuizForge AI — Smart Quiz Generation & Assessment Platform</title>
-  <meta name="description" content="QuizForge AI is a smart quiz generation and assessment platform for creating, practicing, saving, and analyzing AI-powered quizzes." />
-  <meta name="keywords" content="QuizForge AI, AI quiz generator, smart quizzes, online assessment, quiz practice, learning analytics, question bank" />
-  <meta name="author" content="Ranjan Kashyap" />
-  <meta name="robots" content="index, follow" />
-  <meta name="theme-color" content="#09090b" />
-  <meta name="color-scheme" content="dark light" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="QuizForge" />
-  <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="icon" href="./quizforge-icon.svg" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="./quizforge-icon-180.png" />
-  <link rel="canonical" href="https://ranjan-builds.github.io/QuizForge/" />
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>QuizForge AI — Smart Quiz Generation & Assessment Platform</title>
+    <meta
+      name="description"
+      content="QuizForge AI is a smart quiz generation and assessment platform for creating, practicing, saving, and analyzing AI-powered quizzes."
+    />
+    <meta
+      name="keywords"
+      content="QuizForge AI, AI quiz generator, smart quizzes, online assessment, quiz practice, learning analytics, question bank"
+    />
+    <meta name="author" content="Ranjan Kashyap" />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#09090b" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
+    <meta name="apple-mobile-web-app-title" content="QuizForge" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./quizforge-icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./quizforge-icon-180.png" />
+    <link rel="canonical" href="https://ranjan-builds.github.io/QuizForge/" />
 
-  <!-- Open Graph -->
-  <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="QuizForge AI" />
-  <meta property="og:title" content="QuizForge AI — Smart Quiz Generation & Assessment Platform" />
-  <meta property="og:description" content="Create AI-powered quizzes, practice with confidence, and track your learning progress with QuizForge AI." />
-  <meta property="og:url" content="https://ranjan-builds.github.io/QuizForge/" />
-  <meta property="og:image" content="https://ranjan-builds.github.io/QuizForge/og-image.jpg" />
-  <meta property="og:image:secure_url" content="https://ranjan-builds.github.io/QuizForge/og-image.jpg" />
-  <meta property="og:image:type" content="image/jpeg" />
-  <meta property="og:image:width" content="1200" />
-  <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="QuizForge AI smart quiz generation and assessment platform preview" />
-  <meta property="og:locale" content="en_US" />
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="QuizForge AI" />
+    <meta
+      property="og:title"
+      content="QuizForge AI — Smart Quiz Generation & Assessment Platform"
+    />
+    <meta
+      property="og:description"
+      content="Create AI-powered quizzes, practice with confidence, and track your learning progress with QuizForge AI."
+    />
+    <meta
+      property="og:url"
+      content="https://ranjan-builds.github.io/QuizForge/"
+    />
+    <meta
+      property="og:image"
+      content="https://ranjan-builds.github.io/QuizForge/og-image.jpg"
+    />
+    <meta
+      property="og:image:secure_url"
+      content="https://ranjan-builds.github.io/QuizForge/og-image.jpg"
+    />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="QuizForge AI smart quiz generation and assessment platform preview"
+    />
+    <meta property="og:locale" content="en_US" />
 
-  <!-- Twitter Card -->
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="QuizForge AI — Smart Quiz Generation & Assessment Platform" />
-  <meta name="twitter:description" content="Create AI-powered quizzes, practice with confidence, and track your learning progress with QuizForge AI." />
-  <meta name="twitter:image" content="https://ranjan-builds.github.io/QuizForge/og-image.jpg" />
-  <meta name="twitter:image:alt" content="QuizForge AI smart quiz generation and assessment platform preview" />
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="QuizForge AI — Smart Quiz Generation & Assessment Platform"
+    />
+    <meta
+      name="twitter:description"
+      content="Create AI-powered quizzes, practice with confidence, and track your learning progress with QuizForge AI."
+    />
+    <meta
+      name="twitter:image"
+      content="https://ranjan-builds.github.io/QuizForge/og-image.jpg"
+    />
+    <meta
+      name="twitter:image:alt"
+      content="QuizForge AI smart quiz generation and assessment platform preview"
+    />
 
-  <!-- Structured Data -->
-  <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "WebApplication",
-      "name": "QuizForge AI",
-      "description": "A smart quiz generation and assessment platform powered by AI.",
-      "url": "https://ranjan-builds.github.io/QuizForge/",
-      "image": "https://ranjan-builds.github.io/QuizForge/og-image.jpg",
-      "applicationCategory": "EducationalApplication",
-      "operatingSystem": "Web",
-      "author": {
-        "@type": "Person",
-        "name": "Ranjan Kashyap",
-        "url": "https://github.com/ranjan-builds"
-      }
-    }
-  </script>
-
-  <!-- Fonts: Inter & JetBrains Mono -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace'],
-          },
-          colors: {
-            brand: {
-              50: '#ecfdf5',
-              100: '#d1fae5',
-              400: '#34d399',
-              500: '#10b981',
-              600: '#059669',
-              700: '#047857',
-            },
-            indigo: {
-              50: '#ecfdf5',
-              100: '#d1fae5',
-              200: '#a7f3d0',
-              300: '#6ee7b7',
-              400: '#34d399',
-              500: '#10b981',
-              600: '#059669',
-              700: '#047857',
-              800: '#065f46',
-              900: '#064e3b',
-            }
-          }
+    <!-- Structured Data -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "QuizForge AI",
+        "description": "A smart quiz generation and assessment platform powered by AI.",
+        "url": "https://ranjan-builds.github.io/QuizForge/",
+        "image": "https://ranjan-builds.github.io/QuizForge/og-image.jpg",
+        "applicationCategory": "EducationalApplication",
+        "operatingSystem": "Web",
+        "author": {
+          "@type": "Person",
+          "name": "Ranjan Kashyap",
+          "url": "https://github.com/ranjan-builds"
         }
       }
-    };
-  </script>
+    </script>
 
-  <!-- Lucide Icons -->
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <!-- Chart.js for Real Analytics -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <!-- PeerJS uses its public signaling service; quiz traffic is sent peer-to-peer over WebRTC. -->
-  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
-  <style>
-    :root {
-      --bg-app: #fafafa;
-      --bg-card: #ffffff;
-      --bg-subtle: #f4f4f5;
-      --border-color: #e4e4e7;
-      --text-primary: #09090b;
-      --text-muted: #71717a;
-      --accent: #059669;
-    }
+    <!-- Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
 
-    html.dark {
-      --bg-app: #09090b;
-      --bg-card: #111113;
-      --bg-subtle: #18181b;
-      --border-color: #27272a;
-      --text-primary: #fafafa;
-      --text-muted: #a1a1aa;
-      --accent: #10b981;
-    }
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ["Inter", "system-ui", "sans-serif"],
+              mono: ["JetBrains Mono", "monospace"],
+            },
+            colors: {
+              brand: {
+                50: "#ecfdf5",
+                100: "#d1fae5",
+                400: "#34d399",
+                500: "#10b981",
+                600: "#059669",
+                700: "#047857",
+              },
+              indigo: {
+                50: "#ecfdf5",
+                100: "#d1fae5",
+                200: "#a7f3d0",
+                300: "#6ee7b7",
+                400: "#34d399",
+                500: "#10b981",
+                600: "#059669",
+                700: "#047857",
+                800: "#065f46",
+                900: "#064e3b",
+              },
+            },
+          },
+        },
+      };
+    </script>
 
-    body {
-      background-color: var(--bg-app);
-      color: var(--text-primary);
-      font-family: 'Inter', sans-serif;
-      transition: background-color 0.2s ease, color 0.2s ease;
-    }
-
-    .surface-card {
-      background-color: var(--bg-card);
-      border: 1px solid var(--border-color);
-    }
-
-    .surface-subtle {
-      background-color: var(--bg-subtle);
-      border: 1px solid var(--border-color);
-    }
-
-    .border-theme {
-      border-color: var(--border-color);
-    }
-
-    .text-muted-theme {
-      color: var(--text-muted);
-    }
-
-    #certificate-modal .certificate-frame {
-      background: #fff;
-      color: #111;
-      border: 8px double #059669;
-    }
-
-    #certificate-modal .certificate-frame .text-muted-theme {
-      color: #555;
-    }
-
-    #certificate-modal .certificate-watermark {
-      position: absolute;
-      inset: 0;
-      z-index: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-      pointer-events: none;
-      user-select: none;
-    }
-
-    #certificate-modal .certificate-watermark span {
-      color: rgba(5, 150, 105, 0.1);
-      font-size: clamp(2rem, 8vw, 6rem);
-      font-weight: 700;
-      letter-spacing: 0.12em;
-      white-space: nowrap;
-    }
-
-    .question-review-section {
-      position: relative;
-      isolation: isolate;
-    }
-
-    .question-review-section::after {
-      content: "Ranjan Kashyap || 6266245085";
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      z-index: 2;
-      color: rgba(5, 150, 105, 0.1);
-      font-size: clamp(1.25rem, 5vw, 3rem);
-      font-weight: 700;
-      letter-spacing: 0.12em;
-      white-space: nowrap;
-      pointer-events: none;
-      transform: translate(-50%, -50%);
-    }
-
-    .question-review-section > * {
-      position: relative;
-      z-index: 1;
-    }
-
-    .review-print-meta {
-      display: none;
-    }
-
-    /* Custom Scrollbar */
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-    ::-webkit-scrollbar-track {
-      background: transparent;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: rgba(113, 113, 122, 0.35);
-      border-radius: 9999px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: rgba(113, 113, 122, 0.55);
-    }
-
-    /* Print Styling for Results */
-    @media print {
-      @page {
-        size: A4 portrait;
-        margin: 9mm;
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chart.js for Real Analytics -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- PeerJS uses its public signaling service; quiz traffic is sent peer-to-peer over WebRTC. -->
+    <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+    <style>
+      :root {
+        --bg-app: #fafafa;
+        --bg-card: #ffffff;
+        --bg-subtle: #f4f4f5;
+        --border-color: #e4e4e7;
+        --text-primary: #09090b;
+        --text-muted: #71717a;
+        --accent: #059669;
       }
 
-      html,
+      html.dark {
+        --bg-app: #09090b;
+        --bg-card: #111113;
+        --bg-subtle: #18181b;
+        --border-color: #27272a;
+        --text-primary: #fafafa;
+        --text-muted: #a1a1aa;
+        --accent: #10b981;
+      }
+
       body {
-        background: #fff !important;
-        color: #111 !important;
-        color-scheme: light;
+        background-color: var(--bg-app);
+        color: var(--text-primary);
+        font-family: "Inter", sans-serif;
+        transition:
+          background-color 0.2s ease,
+          color 0.2s ease;
       }
 
-      body * {
-        color: #111 !important;
-        background-color: transparent !important;
-        background-image: none !important;
-        box-shadow: none !important;
-        text-shadow: none !important;
-        transition: none !important;
-        animation: none !important;
+      .surface-card {
+        background-color: var(--bg-card);
+        border: 1px solid var(--border-color);
       }
 
-      html,
-      body {
-        transition: none !important;
+      .surface-subtle {
+        background-color: var(--bg-subtle);
+        border: 1px solid var(--border-color);
       }
 
-      .no-print,
-      button {
-        display: none !important;
+      .border-theme {
+        border-color: var(--border-color);
       }
 
-      #app-main {
-        width: 100% !important;
-        max-width: none !important;
-        margin: 0 !important;
-        padding: 0 !important;
+      .text-muted-theme {
+        color: var(--text-muted);
       }
 
-      #app-main .surface-card,
-      #app-main .surface-subtle {
-        background: #fff !important;
-        border: 1px solid #ccc !important;
-        break-inside: avoid;
+      .ai-loader {
+        --color-one: #10b981;
+        --color-two: #059669;
+        --color-three: #10b98180;
+        --color-four: #05966980;
+        --color-five: #10b98140;
+        --time-animation: 2s;
+        position: relative;
+        width: 100px;
+        height: 100px;
+        border-radius: 50%;
+        box-shadow:
+          0 0 25px 0 var(--color-three),
+          0 20px 50px 0 var(--color-four);
+        animation: ai-loader-colorize calc(var(--time-animation) * 3)
+          ease-in-out infinite;
       }
 
-      body:has(.question-review-section) #app-main > div > .surface-card {
-        display: none !important;
+      .ai-loader::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        border-top: solid 1px var(--color-one);
+        border-bottom: solid 1px var(--color-two);
+        background: linear-gradient(
+          180deg,
+          var(--color-five),
+          var(--color-four)
+        );
+        box-shadow:
+          inset 0 10px 10px 0 var(--color-three),
+          inset 0 -10px 10px 0 var(--color-four);
       }
 
-      body:has(.question-review-section) #app-main {
-        padding: 0 !important;
+      .ai-loader .ai-loader-box {
+        width: 100px;
+        height: 100px;
+        background: linear-gradient(
+          180deg,
+          var(--color-one) 30%,
+          var(--color-two) 70%
+        );
+        mask: url(#ai-loader-clipping);
+        -webkit-mask: url(#ai-loader-clipping);
       }
 
-      .question-review-section {
-        display: grid !important;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 3mm 4mm !important;
-        width: 100% !important;
-        isolation: auto !important;
+      .ai-loader svg {
+        position: absolute;
+        inset: 0;
       }
 
-      .question-review-section > * {
-        position: static !important;
-        z-index: auto !important;
-        margin: 0 !important;
+      .ai-loader svg #ai-loader-clipping {
+        filter: contrast(15);
+        animation: ai-loader-roundness calc(var(--time-animation) / 2) linear
+          infinite;
       }
 
-      .question-review-section > h3,
-      .question-review-section > .review-print-meta {
-        grid-column: 1 / -1;
+      .ai-loader svg #ai-loader-clipping polygon {
+        filter: blur(7px);
       }
 
-      .question-review-section > h3 {
-        padding: 0 0 2mm !important;
-        margin: 0 !important;
-        border-color: #777 !important;
-        font-size: 15pt !important;
+      .ai-loader svg #ai-loader-clipping polygon:nth-child(1) {
+        transform-origin: 75% 25%;
+        transform: rotate(90deg);
       }
 
-      .review-print-meta {
-        display: flex !important;
-        justify-content: space-between;
-        gap: 3mm;
-        padding-bottom: 2mm;
-        border-bottom: 0.25mm solid #bbb;
-        font-size: 9pt;
+      .ai-loader svg #ai-loader-clipping polygon:nth-child(2) {
+        transform-origin: 50% 50%;
+        animation: ai-loader-rotation var(--time-animation) linear infinite
+          reverse;
       }
 
-      .question-review-section > .surface-card {
-        display: block !important;
-        min-width: 0;
-        padding: 2.5mm !important;
-        border: 0.25mm solid #aaa !important;
-        border-radius: 2mm !important;
-        break-inside: avoid;
-        page-break-inside: avoid;
-        font-size: 9pt;
+      .ai-loader svg #ai-loader-clipping polygon:nth-child(3) {
+        transform-origin: 50% 60%;
+        animation: ai-loader-rotation var(--time-animation) linear infinite;
+        animation-delay: calc(var(--time-animation) / -3);
       }
 
-      .question-review-section > .surface-card > * + * {
-        margin-top: 1.5mm !important;
+      .ai-loader svg #ai-loader-clipping polygon:nth-child(4),
+      .ai-loader svg #ai-loader-clipping polygon:nth-child(5) {
+        transform-origin: 40% 40%;
+        animation: ai-loader-rotation var(--time-animation) linear infinite
+          reverse;
       }
 
-      .question-review-section > .surface-card > p {
-        font-size: 10pt !important;
-        line-height: 1.3 !important;
+      .ai-loader svg #ai-loader-clipping polygon:nth-child(5) {
+        animation-delay: calc(var(--time-animation) / -2);
       }
 
-      .question-review-section > .surface-card .grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-        gap: 1mm !important;
+      .ai-loader svg #ai-loader-clipping polygon:nth-child(6),
+      .ai-loader svg #ai-loader-clipping polygon:nth-child(7) {
+        transform-origin: 60% 40%;
+        animation: ai-loader-rotation var(--time-animation) linear infinite;
       }
 
-      .question-review-section > .surface-card .grid > div,
-      .question-review-section > .surface-card .space-y-1 > div {
-        padding: 1.2mm !important;
-        border-color: #bbb !important;
-        border-radius: 1mm !important;
-        font-size: 8.5pt !important;
-        line-height: 1.25 !important;
+      .ai-loader svg #ai-loader-clipping polygon:nth-child(7) {
+        animation-delay: calc(var(--time-animation) / -1.5);
       }
 
-      .question-review-section > .surface-card .text-\[10px\] {
-        font-size: 7.5pt !important;
+      @keyframes ai-loader-rotation {
+        to {
+          transform: rotate(360deg);
+        }
       }
 
-      .question-review-section > .surface-card .text-xs {
-        font-size: 8.5pt !important;
+      @keyframes ai-loader-roundness {
+        0%,
+        60%,
+        100% {
+          filter: contrast(15);
+        }
+        20%,
+        40% {
+          filter: contrast(3);
+        }
       }
 
-      .question-review-section > .surface-card .leading-relaxed {
-        line-height: 1.3 !important;
-      }
-
-      body:has(.question-review-section)::before,
-      body:has(.question-review-section)::after {
-        display: none !important;
-      }
-
-      html.printing-certificate body > :not(#certificate-modal) {
-        display: none !important;
-      }
-
-      html.printing-certificate #certificate-modal {
-        position: static !important;
-        display: block !important;
-        width: 100% !important;
-        padding: 0 !important;
-        background: #fff !important;
-      }
-
-      html.printing-certificate #certificate-modal > div {
-        max-width: none !important;
-        max-height: none !important;
-        overflow: visible !important;
+      @keyframes ai-loader-colorize {
+        0% {
+          filter: hue-rotate(0deg);
+        }
+        20% {
+          filter: hue-rotate(-30deg);
+        }
+        40% {
+          filter: hue-rotate(-60deg);
+        }
+        60% {
+          filter: hue-rotate(-90deg);
+        }
+        80% {
+          filter: hue-rotate(-45deg);
+        }
+        100% {
+          filter: hue-rotate(0deg);
+        }
       }
 
       #certificate-modal .certificate-frame {
-        min-height: 165mm;
-        background: #fff !important;
-        border: 8px double #059669 !important;
-        break-inside: avoid;
+        background: #fff;
+        color: #111;
+        border: 8px double #059669;
       }
 
-      html.printing-certificate #certificate-modal .certificate-watermark span {
-        color: rgba(5, 150, 105, 0.1) !important;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
+      #certificate-modal .certificate-frame .text-muted-theme {
+        color: #555;
+      }
+
+      #certificate-modal .certificate-watermark {
+        position: absolute;
+        inset: 0;
+        z-index: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        pointer-events: none;
+        user-select: none;
+      }
+
+      #certificate-modal .certificate-watermark span {
+        color: rgba(5, 150, 105, 0.1);
+        font-size: clamp(2rem, 8vw, 6rem);
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        white-space: nowrap;
+      }
+
+      .question-review-section {
+        position: relative;
+        isolation: isolate;
       }
 
       .question-review-section::after {
-        display: none !important;
+        content: "Ranjan Kashyap || 6266245085";
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        z-index: 2;
+        color: rgba(5, 150, 105, 0.1);
+        font-size: clamp(1.25rem, 5vw, 3rem);
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        white-space: nowrap;
+        pointer-events: none;
+        transform: translate(-50%, -50%);
       }
 
-      html.printing-certificate body::before,
-      html.printing-certificate body::after {
-        display: none !important;
+      .question-review-section > * {
+        position: relative;
+        z-index: 1;
       }
 
-    }
-  </style>
-</head>
-<body class="antialiased selection:bg-indigo-500/20 selection:text-indigo-400">
+      .review-print-meta {
+        display: none;
+      }
 
-  <!-- Mobile Drawer Overlay -->
-  <div id="mobile-overlay" class="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs hidden lg:hidden no-print" onclick="App.toggleSidebar(false)"></div>
+      /* Custom Scrollbar */
+      ::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
+      ::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: rgba(113, 113, 122, 0.35);
+        border-radius: 9999px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: rgba(113, 113, 122, 0.55);
+      }
 
-  <div class="min-h-screen flex flex-col lg:flex-row">
-    <!-- Sidebar Navigation -->
-    <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-64 surface-card border-r border-theme transform -translate-x-full lg:translate-x-0 lg:static lg:inset-auto transition-transform duration-200 ease-out flex flex-col justify-between no-print">
-      <div>
-        <!-- Brand Logo -->
-        <div class="h-16 px-5 flex items-center justify-between border-b border-theme">
-          <div class="flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-lg overflow-hidden shadow-sm shrink-0">
-              <img src="./quizforge-icon.svg" alt="" aria-hidden="true" class="w-full h-full" />
+      /* Print Styling for Results */
+      @media print {
+        @page {
+          size: A4 portrait;
+          margin: 9mm;
+        }
+
+        html,
+        body {
+          background: #fff !important;
+          color: #111 !important;
+          color-scheme: light;
+        }
+
+        body * {
+          color: #111 !important;
+          background-color: transparent !important;
+          background-image: none !important;
+          box-shadow: none !important;
+          text-shadow: none !important;
+          transition: none !important;
+          animation: none !important;
+        }
+
+        html,
+        body {
+          transition: none !important;
+        }
+
+        .no-print,
+        button {
+          display: none !important;
+        }
+
+        #app-main {
+          width: 100% !important;
+          max-width: none !important;
+          margin: 0 !important;
+          padding: 0 !important;
+        }
+
+        #app-main .surface-card,
+        #app-main .surface-subtle {
+          background: #fff !important;
+          border: 1px solid #ccc !important;
+          break-inside: avoid;
+        }
+
+        body:has(.question-review-section) #app-main > div > .surface-card {
+          display: none !important;
+        }
+
+        body:has(.question-review-section) #app-main {
+          padding: 0 !important;
+        }
+
+        .question-review-section {
+          display: grid !important;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 3mm 4mm !important;
+          width: 100% !important;
+          isolation: auto !important;
+        }
+
+        .question-review-section > * {
+          position: static !important;
+          z-index: auto !important;
+          margin: 0 !important;
+        }
+
+        .question-review-section > h3,
+        .question-review-section > .review-print-meta {
+          grid-column: 1 / -1;
+        }
+
+        .question-review-section > h3 {
+          padding: 0 0 2mm !important;
+          margin: 0 !important;
+          border-color: #777 !important;
+          font-size: 15pt !important;
+        }
+
+        .review-print-meta {
+          display: flex !important;
+          justify-content: space-between;
+          gap: 3mm;
+          padding-bottom: 2mm;
+          border-bottom: 0.25mm solid #bbb;
+          font-size: 9pt;
+        }
+
+        .question-review-section > .surface-card {
+          display: block !important;
+          min-width: 0;
+          padding: 2.5mm !important;
+          border: 0.25mm solid #aaa !important;
+          border-radius: 2mm !important;
+          break-inside: avoid;
+          page-break-inside: avoid;
+          font-size: 9pt;
+        }
+
+        .question-review-section > .surface-card > * + * {
+          margin-top: 1.5mm !important;
+        }
+
+        .question-review-section > .surface-card > p {
+          font-size: 10pt !important;
+          line-height: 1.3 !important;
+        }
+
+        .question-review-section > .surface-card .grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+          gap: 1mm !important;
+        }
+
+        .question-review-section > .surface-card .grid > div,
+        .question-review-section > .surface-card .space-y-1 > div {
+          padding: 1.2mm !important;
+          border-color: #bbb !important;
+          border-radius: 1mm !important;
+          font-size: 8.5pt !important;
+          line-height: 1.25 !important;
+        }
+
+        .question-review-section > .surface-card .text-\[10px\] {
+          font-size: 7.5pt !important;
+        }
+
+        .question-review-section > .surface-card .text-xs {
+          font-size: 8.5pt !important;
+        }
+
+        .question-review-section > .surface-card .leading-relaxed {
+          line-height: 1.3 !important;
+        }
+
+        body:has(.question-review-section)::before,
+        body:has(.question-review-section)::after {
+          display: none !important;
+        }
+
+        html.printing-certificate body > :not(#certificate-modal) {
+          display: none !important;
+        }
+
+        html.printing-certificate #certificate-modal {
+          position: static !important;
+          display: block !important;
+          width: 100% !important;
+          padding: 0 !important;
+          background: #fff !important;
+        }
+
+        html.printing-certificate #certificate-modal > div {
+          max-width: none !important;
+          max-height: none !important;
+          overflow: visible !important;
+        }
+
+        #certificate-modal .certificate-frame {
+          min-height: 165mm;
+          background: #fff !important;
+          border: 8px double #059669 !important;
+          break-inside: avoid;
+        }
+
+        html.printing-certificate
+          #certificate-modal
+          .certificate-watermark
+          span {
+          color: rgba(5, 150, 105, 0.1) !important;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+
+        .question-review-section::after {
+          display: none !important;
+        }
+
+        html.printing-certificate body::before,
+        html.printing-certificate body::after {
+          display: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body
+    class="antialiased selection:bg-indigo-500/20 selection:text-indigo-400"
+  >
+    <!-- Mobile Drawer Overlay -->
+    <div
+      id="mobile-overlay"
+      class="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs hidden lg:hidden no-print"
+      onclick="App.toggleSidebar(false)"
+    ></div>
+
+    <div class="min-h-screen flex flex-col lg:flex-row">
+      <!-- Sidebar Navigation -->
+      <aside
+        id="sidebar"
+        class="fixed inset-y-0 left-0 z-50 w-64 surface-card border-r border-theme transform -translate-x-full lg:translate-x-0 lg:static lg:inset-auto transition-transform duration-200 ease-out flex flex-col justify-between no-print"
+      >
+        <div>
+          <!-- Brand Logo -->
+          <div
+            class="h-16 px-5 flex items-center justify-between border-b border-theme"
+          >
+            <div class="flex items-center gap-2.5">
+              <div
+                class="w-8 h-8 rounded-lg overflow-hidden shadow-sm shrink-0"
+              >
+                <img
+                  src="./quizforge-icon.svg"
+                  alt=""
+                  aria-hidden="true"
+                  class="w-full h-full"
+                />
+              </div>
+              <div>
+                <span
+                  class="font-semibold text-sm tracking-tight block leading-none"
+                  >QuizForge AI</span
+                >
+                <span class="text-[11px] text-muted-theme font-mono"
+                  >v2.4 Studio</span
+                >
+              </div>
             </div>
+            <button
+              class="lg:hidden p-1.5 rounded-lg hover:bg-zinc-500/10"
+              onclick="App.toggleSidebar(false)"
+              aria-label="Close sidebar"
+            >
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <!-- Nav Links -->
+          <nav class="p-3 space-y-1" aria-label="Main Navigation">
+            <button
+              data-nav="dashboard"
+              onclick="App.navigate('dashboard')"
+              class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
+            >
+              <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i>
+              <span>Dashboard</span>
+            </button>
+            <button
+              data-nav="generate"
+              onclick="App.navigate('generate')"
+              class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
+            >
+              <i data-lucide="wand-2" class="w-4 h-4 shrink-0"></i>
+              <span>Generate Quiz</span>
+            </button>
+            <button
+              data-nav="practice"
+              onclick="App.navigate('practice')"
+              class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
+            >
+              <i data-lucide="play-circle" class="w-4 h-4 shrink-0"></i>
+              <span>Practice Quiz</span>
+              <span
+                id="nav-active-badge"
+                class="ml-auto hidden text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-500"
+                >LIVE</span
+              >
+            </button>
+            <button
+              data-nav="multiplayer"
+              onclick="App.navigate('multiplayer')"
+              class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
+            >
+              <i data-lucide="users-round" class="w-4 h-4 shrink-0"></i>
+              <span>Multiplayer Quiz</span>
+            </button>
+            <button
+              data-nav="saved"
+              onclick="App.navigate('saved')"
+              class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
+            >
+              <i data-lucide="folder-kanban" class="w-4 h-4 shrink-0"></i>
+              <span>Saved Quizzes</span>
+              <span
+                id="nav-saved-count"
+                class="ml-auto text-xs text-muted-theme font-mono"
+                >0</span
+              >
+            </button>
+            <button
+              data-nav="bank"
+              onclick="App.navigate('bank')"
+              class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
+            >
+              <i data-lucide="bookmark" class="w-4 h-4 shrink-0"></i>
+              <span>Question Bank</span>
+              <span
+                id="nav-bank-count"
+                class="ml-auto text-xs text-muted-theme font-mono"
+                >0</span
+              >
+            </button>
+            <button
+              data-nav="mistakes"
+              onclick="App.navigate('mistakes')"
+              class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
+            >
+              <i data-lucide="notebook-pen" class="w-4 h-4 shrink-0"></i>
+              <span>Mistake Notebook</span>
+              <span
+                id="nav-mistake-count"
+                class="ml-auto text-xs text-muted-theme font-mono"
+                >0</span
+              >
+            </button>
+            <button
+              data-nav="history"
+              onclick="App.navigate('history')"
+              class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
+            >
+              <i data-lucide="history" class="w-4 h-4 shrink-0"></i>
+              <span>Quiz History</span>
+            </button>
+            <button
+              data-nav="analytics"
+              onclick="App.navigate('analytics')"
+              class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
+            >
+              <i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0"></i>
+              <span>Performance Analytics</span>
+            </button>
+            <button
+              data-nav="settings"
+              onclick="App.navigate('settings')"
+              class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
+            >
+              <i data-lucide="settings" class="w-4 h-4 shrink-0"></i>
+              <span>Settings</span>
+            </button>
+          </nav>
+        </div>
+
+        <!-- Sidebar Footer: API Status & Quick Actions -->
+        <div class="p-4 border-t border-theme space-y-3">
+          <div
+            onclick="App.navigate('settings')"
+            class="cursor-pointer p-3 rounded-xl surface-subtle hover:border-indigo-500/40 transition-colors"
+          >
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-medium text-muted-theme"
+                >Gemini API</span
+              >
+              <span
+                id="sidebar-api-dot"
+                class="w-2 h-2 rounded-full bg-amber-500"
+              ></span>
+            </div>
+            <p id="sidebar-api-status" class="text-xs font-medium truncate">
+              Not Configured
+            </p>
+            <p
+              id="sidebar-model-name"
+              class="text-[11px] font-mono text-muted-theme truncate mt-0.5"
+            >
+              gemini-3-flash-preview
+            </p>
+          </div>
+          <div
+            class="flex items-center justify-between text-xs text-muted-theme px-1"
+          >
+            <span>Theme</span>
+            <button
+              onclick="SettingsManager.toggleTheme()"
+              class="p-1.5 rounded-lg border border-theme hover:bg-zinc-500/10 transition-colors flex items-center gap-1.5"
+              title="Toggle Dark/Light Mode"
+            >
+              <i id="theme-icon" data-lucide="sun" class="w-3.5 h-3.5"></i>
+              <span id="theme-label" class="text-[11px]">Light</span>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Workspace -->
+      <div class="flex-1 flex flex-col min-w-0">
+        <!-- Top Bar -->
+        <header
+          class="h-16 px-4 sm:px-6 surface-card border-b border-theme flex items-center justify-between sticky top-0 z-30 no-print"
+        >
+          <div class="flex items-center gap-3">
+            <button
+              onclick="App.toggleSidebar(true)"
+              class="lg:hidden p-2 rounded-lg border border-theme hover:bg-zinc-500/10"
+              aria-label="Open menu"
+            >
+              <i data-lucide="menu" class="w-4 h-4"></i>
+            </button>
             <div>
-              <span class="font-semibold text-sm tracking-tight block leading-none">QuizForge AI</span>
-              <span class="text-[11px] text-muted-theme font-mono">v2.4 Studio</span>
+              <h1
+                id="page-title"
+                class="text-base sm:text-lg font-semibold tracking-tight"
+              >
+                Dashboard
+              </h1>
+              <p
+                id="page-subtitle"
+                class="text-xs text-muted-theme hidden sm:block"
+              >
+                Overview of your AI quiz studio and learning metrics
+              </p>
             </div>
           </div>
-          <button class="lg:hidden p-1.5 rounded-lg hover:bg-zinc-500/10" onclick="App.toggleSidebar(false)" aria-label="Close sidebar">
+
+          <div class="flex items-center gap-2 sm:gap-3">
+            <button
+              id="install-app-button"
+              onclick="PWA.install()"
+              class="hidden items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 transition-colors"
+              aria-label="Install QuizForge"
+            >
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>Install</span>
+            </button>
+            <button
+              onclick="App.startDailyChallenge()"
+              class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 transition-colors"
+              title="Generate a 5-question Daily Challenge"
+            >
+              <i data-lucide="flame" class="w-3.5 h-3.5 text-amber-500"></i>
+              <span>Daily Challenge</span>
+            </button>
+            <button
+              onclick="App.navigate('generate')"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium bg-indigo-600 hover:bg-indigo-500 text-white shadow-xs transition-colors"
+            >
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>New Quiz</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Dynamic View Container -->
+        <main
+          id="app-main"
+          class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto"
+        >
+          <!-- Content rendered dynamically by App.renderView() -->
+        </main>
+
+        <footer class="border-t border-theme no-print bg-theme">
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <!-- Main Footer -->
+            <div
+              class="py-9 sm:py-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8"
+            >
+              <!-- Brand -->
+              <div class="flex items-center gap-3">
+                <div
+                  class="w-11 h-11 rounded-xl overflow-hidden border border-emerald-500/20 shrink-0 shadow-sm"
+                >
+                  <img
+                    src="./quizforge-icon.svg"
+                    alt="QuizForge AI"
+                    class="w-full h-full object-cover"
+                  />
+                </div>
+                <div>
+                  <p class="text-base font-bold tracking-tight">QuizForge AI</p>
+                  <p class="text-xs text-muted-theme mt-1">
+                    Smarter practice. Better preparation.
+                  </p>
+                </div>
+              </div>
+
+              <!-- Navigation & Social -->
+              <div
+                class="flex flex-col sm:flex-row sm:items-center gap-6 sm:gap-10"
+              >
+                <!-- Product Links -->
+                <nav
+                  class="flex flex-wrap items-center gap-x-6 gap-y-3 text-xs font-medium"
+                  aria-label="Product navigation"
+                >
+                  <button
+                    onclick="App.navigate('dashboard')"
+                    class="text-muted-theme hover:text-emerald-500 transition-colors"
+                  >
+                    Dashboard
+                  </button>
+                  <button
+                    onclick="App.navigate('generate')"
+                    class="text-muted-theme hover:text-emerald-500 transition-colors"
+                  >
+                    Create Quiz
+                  </button>
+                  <button
+                    onclick="App.navigate('history')"
+                    class="text-muted-theme hover:text-emerald-500 transition-colors"
+                  >
+                    Quiz History
+                  </button>
+                </nav>
+
+                <!-- Social Links -->
+                <div class="flex items-center gap-2">
+                  <a
+                    href="https://github.com/ranjan-builds"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="GitHub"
+                    class="w-9 h-9 rounded-lg border border-theme flex items-center justify-center text-muted-theme hover:text-emerald-500 hover:border-emerald-500/40 hover:bg-emerald-500/5 transition-all"
+                  >
+                    <i data-lucide="git-branch" class="w-4 h-4"></i>
+                  </a>
+
+                  <a
+                    href="https://wa.me/916266245085"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="WhatsApp"
+                    title="Chat on WhatsApp"
+                    class="w-9 h-9 rounded-lg border border-theme flex items-center justify-center text-muted-theme hover:text-emerald-500 hover:border-emerald-500/40 hover:bg-emerald-500/5 transition-all"
+                  >
+                    <i data-lucide="message-circle" class="w-4 h-4"></i>
+                  </a>
+
+                  <a
+                    href="mailto:ranjan.sandbox@gmail.com"
+                    aria-label="Email"
+                    class="w-9 h-9 rounded-lg border border-theme flex items-center justify-center text-muted-theme hover:text-emerald-500 hover:border-emerald-500/40 hover:bg-emerald-500/5 transition-all"
+                  >
+                    <i data-lucide="mail" class="w-4 h-4"></i>
+                  </a>
+
+                  <a
+                    href="tel:+916266245085"
+                    aria-label="Phone"
+                    class="w-9 h-9 rounded-lg border border-theme flex items-center justify-center text-muted-theme hover:text-emerald-500 hover:border-emerald-500/40 hover:bg-emerald-500/5 transition-all"
+                  >
+                    <i data-lucide="phone" class="w-4 h-4"></i>
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            <!-- Bottom Bar -->
+            <div
+              class="border-t border-theme py-5 flex flex-col sm:flex-row items-center justify-between gap-3"
+            >
+              <p class="text-[11px] text-muted-theme text-center sm:text-left">
+                &copy; 2026 QuizForge AI. All rights reserved.
+              </p>
+
+              <a
+                href="https://github.com/ranjan-builds"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="group inline-flex items-center gap-1.5 text-[11px] text-muted-theme hover:text-emerald-500 transition-colors"
+              >
+                Crafted with
+                <i
+                  data-lucide="heart"
+                  class="w-3 h-3 text-rose-500 fill-rose-500"
+                ></i>
+                by
+                <span
+                  class="font-semibold text-theme group-hover:text-emerald-500 transition-colors"
+                >
+                  Ranjan
+                </span>
+                <i data-lucide="external-link" class="w-3 h-3 opacity-50"></i>
+              </a>
+            </div>
+          </div>
+        </footer>
+      </div>
+    </div>
+
+    <div
+      id="certificate-modal"
+      class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-hidden="true"
+      aria-labelledby="certificate-title"
+      onclick="if (event.target === this) CertificateManager.close();"
+    >
+      <div class="w-full max-w-5xl max-h-[95vh] overflow-y-auto">
+        <!-- Modal Header -->
+        <div class="flex items-center justify-between mb-4 no-print">
+          <div>
+            <h2 class="text-lg font-semibold text-white">Your Achievement</h2>
+            <p class="text-sm text-gray-400">
+              Preview your certificate before printing
+            </p>
+          </div>
+
+          <button
+            onclick="CertificateManager.close()"
+            class="px-4 py-2 rounded-xl border border-white/20 text-white hover:bg-white/10 transition"
+          >
+            ✕ Close
+          </button>
+        </div>
+
+        <!-- Certificate -->
+        <section
+          id="certificate-print"
+          class="relative overflow-hidden bg-[#fffdf7] text-[#252525] text-center p-5 sm:p-10 md:p-14 shadow-2xl"
+          style="font-family: Georgia, &quot;Times New Roman&quot;, serif"
+        >
+          <!-- Decorative Background -->
+          <div
+            class="absolute inset-2 sm:inset-3 border-[3px] border-[#b99750] pointer-events-none"
+          ></div>
+          <div
+            class="absolute inset-3 sm:inset-5 border border-[#d8c18b] pointer-events-none"
+          ></div>
+
+          <div class="certificate-watermark" aria-hidden="true">
+            <span>github.com/ranjan-builds</span>
+          </div>
+
+          <!-- Corner Decorations -->
+          <div
+            class="absolute top-4 left-4 sm:top-7 sm:left-7 text-[#b99750] text-3xl"
+          >
+            ❧
+          </div>
+
+          <!-- Content -->
+          <div
+            class="relative z-10 flex flex-col items-center gap-4 sm:gap-5 py-5 sm:py-7"
+          >
+            <!-- Brand -->
+            <div class="flex items-center gap-3">
+              <div
+                class="w-11 h-11 rounded-full border-2 border-[#b99750] flex items-center justify-center text-[#a7833c] text-xl font-bold"
+              >
+                Q
+              </div>
+              <div class="text-left">
+                <p
+                  class="text-sm sm:text-base font-bold tracking-[0.18em] text-[#8b713b] uppercase"
+                >
+                  QuizForge AI
+                </p>
+                <p class="text-[9px] tracking-[0.25em] uppercase text-gray-500">
+                  Learn · Practice · Achieve
+                </p>
+              </div>
+            </div>
+
+            <!-- Divider -->
+            <div class="flex items-center gap-3 w-full max-w-xs">
+              <div class="h-px bg-[#c6a45b] flex-1"></div>
+              <span class="text-[#b99750]">✦</span>
+              <div class="h-px bg-[#c6a45b] flex-1"></div>
+            </div>
+
+            <!-- Certificate Title -->
+            <div class="space-y-2 mt-2">
+              <p
+                class="text-[10px] sm:text-xs tracking-[0.4em] uppercase text-[#a7833c] font-semibold"
+              >
+                Certificate of Achievement
+              </p>
+
+              <h2
+                id="certificate-title"
+                class="text-3xl sm:text-5xl font-bold tracking-wide text-[#292929]"
+              >
+                Certificate of Completion
+              </h2>
+
+              <p class="text-sm italic text-gray-500">
+                This certificate is proudly presented to
+              </p>
+            </div>
+
+            <!-- Recipient -->
+            <div class="w-full max-w-2xl py-2">
+              <p
+                id="certificate-recipient"
+                class="text-3xl sm:text-5xl font-semibold italic text-[#9a7939] break-words"
+              >
+                QuizForge AI Learner
+              </p>
+              <div class="w-3/4 mx-auto h-px bg-[#c6a45b] mt-4"></div>
+            </div>
+
+            <!-- Description -->
+            <p
+              class="text-sm sm:text-base text-gray-600 max-w-xl leading-relaxed"
+            >
+              In recognition of successfully completing the assessment and
+              demonstrating dedication to continuous learning and knowledge
+              development.
+            </p>
+
+            <!-- Achievement Details -->
+            <div
+              id="certificate-details"
+              class="w-full max-w-lg bg-[#f8f3e8] border border-[#e5d5b0] rounded-lg p-4 sm:p-5 space-y-2 text-sm"
+            >
+              <strong class="block text-lg text-[#715a30]"> Quiz Title </strong>
+              <span class="block text-gray-600"> Subject · 0% Score </span>
+              <span class="block text-gray-500 text-xs"> Completed </span>
+            </div>
+
+            <!-- Footer -->
+            <div class="w-full max-w-2xl grid grid-cols-2 gap-8 mt-5 sm:mt-8">
+              <div class="flex flex-col items-center justify-end">
+                <p class="text-lg italic text-[#8b713b]">QuizForge AI</p>
+                <div
+                  class="w-full max-w-40 border-t border-[#b99750] mt-2 pt-2"
+                >
+                  <p class="text-[10px] uppercase tracking-wider text-gray-500">
+                    Issuing Authority
+                  </p>
+                </div>
+              </div>
+
+              <div class="flex flex-col items-center justify-end">
+                <p class="text-lg italic text-[#8b713b]">Achievement</p>
+                <div
+                  class="w-full max-w-40 border-t border-[#b99750] mt-2 pt-2"
+                >
+                  <p class="text-[10px] uppercase tracking-wider text-gray-500">
+                    Recognition
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Bottom Note -->
+            <p class="text-[9px] tracking-widest uppercase text-gray-400 mt-3">
+              Keep Learning · Keep Growing · Keep Achieving
+            </p>
+          </div>
+        </section>
+
+        <!-- Controls -->
+        <div
+          class="no-print mt-4 bg-[#18181b] border border-white/10 rounded-xl p-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4"
+        >
+          <label class="flex-1 text-sm font-medium text-gray-200">
+            Learner Name
+            <input
+              id="certificate-name"
+              type="text"
+              maxlength="80"
+              oninput="CertificateManager.setRecipient(this.value)"
+              placeholder="Enter learner's full name"
+              class="mt-2 w-full px-4 py-3 rounded-lg bg-[#27272a] border border-white/10 text-white placeholder:text-gray-500 focus:outline-none focus:border-indigo-500"
+            />
+          </label>
+
+          <button
+            onclick="CertificateManager.print()"
+            class="px-6 py-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold transition shadow-lg shadow-indigo-600/20"
+          >
+            Print / Save as PDF
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Reusable Confirmation / Custom Modal -->
+    <div
+      id="custom-modal"
+      class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/60 backdrop-blur-xs no-print"
+      role="dialog"
+      aria-modal="true"
+    >
+      <div
+        class="surface-card rounded-xl max-w-md w-full p-6 shadow-xl border border-theme transform transition-all"
+      >
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <h3 id="modal-title" class="text-base font-semibold">
+            Confirm Action
+          </h3>
+          <button
+            onclick="Utils.closeModal()"
+            class="p-1 rounded-lg hover:bg-zinc-500/10 text-muted-theme"
+          >
             <i data-lucide="x" class="w-4 h-4"></i>
           </button>
         </div>
-
-        <!-- Nav Links -->
-        <nav class="p-3 space-y-1" aria-label="Main Navigation">
-          <button data-nav="dashboard" onclick="App.navigate('dashboard')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
-            <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i>
-            <span>Dashboard</span>
-          </button>
-          <button data-nav="generate" onclick="App.navigate('generate')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
-            <i data-lucide="wand-2" class="w-4 h-4 shrink-0"></i>
-            <span>Generate Quiz</span>
-          </button>
-          <button data-nav="practice" onclick="App.navigate('practice')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
-            <i data-lucide="play-circle" class="w-4 h-4 shrink-0"></i>
-            <span>Practice Quiz</span>
-            <span id="nav-active-badge" class="ml-auto hidden text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-500">LIVE</span>
-          </button>
-          <button data-nav="multiplayer" onclick="App.navigate('multiplayer')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
-            <i data-lucide="users-round" class="w-4 h-4 shrink-0"></i>
-            <span>Multiplayer Quiz</span>
-          </button>
-          <button data-nav="saved" onclick="App.navigate('saved')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
-            <i data-lucide="folder-kanban" class="w-4 h-4 shrink-0"></i>
-            <span>Saved Quizzes</span>
-            <span id="nav-saved-count" class="ml-auto text-xs text-muted-theme font-mono">0</span>
-          </button>
-          <button data-nav="bank" onclick="App.navigate('bank')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
-            <i data-lucide="bookmark" class="w-4 h-4 shrink-0"></i>
-            <span>Question Bank</span>
-            <span id="nav-bank-count" class="ml-auto text-xs text-muted-theme font-mono">0</span>
-          </button>
-          <button data-nav="mistakes" onclick="App.navigate('mistakes')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
-            <i data-lucide="notebook-pen" class="w-4 h-4 shrink-0"></i>
-            <span>Mistake Notebook</span>
-            <span id="nav-mistake-count" class="ml-auto text-xs text-muted-theme font-mono">0</span>
-          </button>
-          <button data-nav="history" onclick="App.navigate('history')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
-            <i data-lucide="history" class="w-4 h-4 shrink-0"></i>
-            <span>Quiz History</span>
-          </button>
-          <button data-nav="analytics" onclick="App.navigate('analytics')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
-            <i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0"></i>
-            <span>Performance Analytics</span>
-          </button>
-          <button data-nav="settings" onclick="App.navigate('settings')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
-            <i data-lucide="settings" class="w-4 h-4 shrink-0"></i>
-            <span>Settings</span>
-          </button>
-        </nav>
-      </div>
-
-      <!-- Sidebar Footer: API Status & Quick Actions -->
-      <div class="p-4 border-t border-theme space-y-3">
-        <div onclick="App.navigate('settings')" class="cursor-pointer p-3 rounded-xl surface-subtle hover:border-indigo-500/40 transition-colors">
-          <div class="flex items-center justify-between mb-1">
-            <span class="text-xs font-medium text-muted-theme">Gemini API</span>
-            <span id="sidebar-api-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
-          </div>
-          <p id="sidebar-api-status" class="text-xs font-medium truncate">Not Configured</p>
-          <p id="sidebar-model-name" class="text-[11px] font-mono text-muted-theme truncate mt-0.5">gemini-3-flash-preview</p>
-        </div>
-        <div class="flex items-center justify-between text-xs text-muted-theme px-1">
-          <span>Theme</span>
-          <button onclick="SettingsManager.toggleTheme()" class="p-1.5 rounded-lg border border-theme hover:bg-zinc-500/10 transition-colors flex items-center gap-1.5" title="Toggle Dark/Light Mode">
-            <i id="theme-icon" data-lucide="sun" class="w-3.5 h-3.5"></i>
-            <span id="theme-label" class="text-[11px]">Light</span>
-          </button>
-        </div>
-      </div>
-    </aside>
-
-    <!-- Main Workspace -->
-    <div class="flex-1 flex flex-col min-w-0">
-      <!-- Top Bar -->
-      <header class="h-16 px-4 sm:px-6 surface-card border-b border-theme flex items-center justify-between sticky top-0 z-30 no-print">
-        <div class="flex items-center gap-3">
-          <button onclick="App.toggleSidebar(true)" class="lg:hidden p-2 rounded-lg border border-theme hover:bg-zinc-500/10" aria-label="Open menu">
-            <i data-lucide="menu" class="w-4 h-4"></i>
-          </button>
-          <div>
-            <h1 id="page-title" class="text-base sm:text-lg font-semibold tracking-tight">Dashboard</h1>
-            <p id="page-subtitle" class="text-xs text-muted-theme hidden sm:block">Overview of your AI quiz studio and learning metrics</p>
-          </div>
-        </div>
-
-        <div class="flex items-center gap-2 sm:gap-3">
-          <button id="install-app-button" onclick="PWA.install()" class="hidden items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 transition-colors" aria-label="Install QuizForge">
-            <i data-lucide="download" class="w-3.5 h-3.5"></i>
-            <span>Install</span>
-          </button>
-          <button onclick="App.startDailyChallenge()" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 transition-colors" title="Generate a 5-question Daily Challenge">
-            <i data-lucide="flame" class="w-3.5 h-3.5 text-amber-500"></i>
-            <span>Daily Challenge</span>
-          </button>
-          <button onclick="App.navigate('generate')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium bg-indigo-600 hover:bg-indigo-500 text-white shadow-xs transition-colors">
-            <i data-lucide="plus" class="w-4 h-4"></i>
-            <span>New Quiz</span>
-          </button>
-        </div>
-      </header>
-
-      <!-- Dynamic View Container -->
-      <main id="app-main" class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
-        <!-- Content rendered dynamically by App.renderView() -->
-      </main>
-      <footer class="border-t border-theme no-print">
-        <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
-          <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-            <div class="flex items-center gap-3">
-              <div class="w-9 h-9 rounded-xl overflow-hidden border border-emerald-500/20 shrink-0">
-                <img src="./quizforge-icon.svg" alt="" aria-hidden="true" class="w-full h-full" />
-              </div>
-              <div>
-                <p class="text-sm font-semibold tracking-tight">QuizForge AI</p>
-                <p class="text-[11px] text-muted-theme mt-0.5">Built for smarter learning</p>
-              </div>
-            </div>
-
-            <nav class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-medium" aria-label="Contact">
-              <a href="tel:+916266245085" aria-label="Call" class="inline-flex items-center justify-center w-9 h-9 rounded-lg text-muted-theme hover:text-emerald-500 hover:bg-zinc-500/10 transition-colors">
-                <i data-lucide="phone" class="w-3.5 h-3.5" aria-hidden="true"></i>
-              </a>
-              <a href="mailto:ranjan.sandbox@gmail.com" aria-label="Send email" class="inline-flex items-center justify-center w-9 h-9 rounded-lg text-muted-theme hover:text-emerald-500 hover:bg-zinc-500/10 transition-colors">
-                <i data-lucide="mail" class="w-3.5 h-3.5" aria-hidden="true"></i>
-              </a>
-              <a href="https://www.instagram.com/simply.ranjan/" target="_blank" rel="noopener noreferrer" aria-label="Open Instagram" class="inline-flex items-center justify-center w-9 h-9 rounded-lg text-muted-theme hover:text-emerald-500 hover:bg-zinc-500/10 transition-colors">
-                <i data-lucide="instagram" class="w-3.5 h-3.5" aria-hidden="true"></i>
-              </a>
-            </nav>
-
-            <nav class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium" aria-label="Footer Navigation">
-              <button onclick="App.navigate('dashboard')" class="text-muted-theme hover:text-emerald-500 transition-colors">Dashboard</button>
-              <button onclick="App.navigate('generate')" class="text-muted-theme hover:text-emerald-500 transition-colors">Create Quiz</button>
-              <button onclick="App.navigate('history')" class="text-muted-theme hover:text-emerald-500 transition-colors">History</button>
-              <a href="https://github.com/ranjan-builds" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-muted-theme hover:text-emerald-500 transition-colors">
-                <i data-lucide="github" class="w-3.5 h-3.5"></i>
-                GitHub
-              </a>
-            </nav>
-          </div>
-
-          <div class="mt-5 pt-4 border-t border-theme flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between text-[11px] text-muted-theme">
-            <p>&copy; 2026 QuizForge AI. All rights reserved.</p>
-            <p class="flex items-center gap-1.5">
-              Developed by
-              <a href="https://github.com/ranjan-builds" target="_blank" rel="noopener noreferrer" class="font-medium text-emerald-500 hover:text-emerald-400 transition-colors">@ranjan-builds</a>
-            </p>
-          </div>
-        </div>
-      </footer>
-    </div>
-  </div>
-
-
-<div
-  id="certificate-modal"
-  class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-sm"
-  role="dialog"
-  aria-modal="true"
-  aria-hidden="true"
-  aria-labelledby="certificate-title"
-  onclick="if (event.target === this) CertificateManager.close()"
->
-  <div class="w-full max-w-5xl max-h-[95vh] overflow-y-auto">
-
-    <!-- Modal Header -->
-    <div class="flex items-center justify-between mb-4 no-print">
-      <div>
-        <h2 class="text-lg font-semibold text-white">Your Achievement</h2>
-        <p class="text-sm text-gray-400">Preview your certificate before printing</p>
-      </div>
-
-      <button
-        onclick="CertificateManager.close()"
-        class="px-4 py-2 rounded-xl border border-white/20 text-white hover:bg-white/10 transition"
-      >
-        ✕ Close
-      </button>
-    </div>
-
-    <!-- Certificate -->
-    <section
-      id="certificate-print"
-      class="relative overflow-hidden bg-[#fffdf7] text-[#252525] text-center p-5 sm:p-10 md:p-14 shadow-2xl"
-      style="font-family: Georgia, 'Times New Roman', serif;"
-    >
-
-      <!-- Decorative Background -->
-      <div class="absolute inset-2 sm:inset-3 border-[3px] border-[#b99750] pointer-events-none"></div>
-      <div class="absolute inset-3 sm:inset-5 border border-[#d8c18b] pointer-events-none"></div>
-
-      <div class="certificate-watermark" aria-hidden="true">
-        <span>github.com/ranjan-builds</span>
-      </div>
-
-      <!-- Corner Decorations -->
-      <div class="absolute top-4 left-4 sm:top-7 sm:left-7 text-[#b99750] text-3xl">❧</div>
-
-      <!-- Content -->
-      <div class="relative z-10 flex flex-col items-center gap-4 sm:gap-5 py-5 sm:py-7">
-
-        <!-- Brand -->
-        <div class="flex items-center gap-3">
-          <div class="w-11 h-11 rounded-full border-2 border-[#b99750] flex items-center justify-center text-[#a7833c] text-xl font-bold">
-            Q
-          </div>
-          <div class="text-left">
-            <p class="text-sm sm:text-base font-bold tracking-[0.18em] text-[#8b713b] uppercase">
-              QuizForge AI
-            </p>
-            <p class="text-[9px] tracking-[0.25em] uppercase text-gray-500">
-              Learn · Practice · Achieve
-            </p>
-          </div>
-        </div>
-
-        <!-- Divider -->
-        <div class="flex items-center gap-3 w-full max-w-xs">
-          <div class="h-px bg-[#c6a45b] flex-1"></div>
-          <span class="text-[#b99750]">✦</span>
-          <div class="h-px bg-[#c6a45b] flex-1"></div>
-        </div>
-
-        <!-- Certificate Title -->
-        <div class="space-y-2 mt-2">
-          <p class="text-[10px] sm:text-xs tracking-[0.4em] uppercase text-[#a7833c] font-semibold">
-            Certificate of Achievement
-          </p>
-
-          <h2
-            id="certificate-title"
-            class="text-3xl sm:text-5xl font-bold tracking-wide text-[#292929]"
-          >
-            Certificate of Completion
-          </h2>
-
-          <p class="text-sm italic text-gray-500">
-            This certificate is proudly presented to
-          </p>
-        </div>
-
-        <!-- Recipient -->
-        <div class="w-full max-w-2xl py-2">
-          <p
-            id="certificate-recipient"
-            class="text-3xl sm:text-5xl font-semibold italic text-[#9a7939] break-words"
-          >
-            QuizForge AI Learner
-          </p>
-          <div class="w-3/4 mx-auto h-px bg-[#c6a45b] mt-4"></div>
-        </div>
-
-        <!-- Description -->
-        <p class="text-sm sm:text-base text-gray-600 max-w-xl leading-relaxed">
-          In recognition of successfully completing the assessment and demonstrating
-          dedication to continuous learning and knowledge development.
-        </p>
-
-        <!-- Achievement Details -->
         <div
-          id="certificate-details"
-          class="w-full max-w-lg bg-[#f8f3e8] border border-[#e5d5b0] rounded-lg p-4 sm:p-5 space-y-2 text-sm"
-        >
-          <strong class="block text-lg text-[#715a30]">
-            Quiz Title
-          </strong>
-          <span class="block text-gray-600">
-            Subject · 0% Score
-          </span>
-          <span class="block text-gray-500 text-xs">
-            Completed
-          </span>
-        </div>
-
-        <!-- Footer -->
-        <div class="w-full max-w-2xl grid grid-cols-2 gap-8 mt-5 sm:mt-8">
-
-          <div class="flex flex-col items-center justify-end">
-            <p class="text-lg italic text-[#8b713b]">QuizForge AI</p>
-            <div class="w-full max-w-40 border-t border-[#b99750] mt-2 pt-2">
-              <p class="text-[10px] uppercase tracking-wider text-gray-500">
-                Issuing Authority
-              </p>
-            </div>
-          </div>
-
-          <div class="flex flex-col items-center justify-end">
-            <p class="text-lg italic text-[#8b713b]">Achievement</p>
-            <div class="w-full max-w-40 border-t border-[#b99750] mt-2 pt-2">
-              <p class="text-[10px] uppercase tracking-wider text-gray-500">
-                Recognition
-              </p>
-            </div>
-          </div>
-
-        </div>
-
-        <!-- Bottom Note -->
-        <p class="text-[9px] tracking-widest uppercase text-gray-400 mt-3">
-          Keep Learning · Keep Growing · Keep Achieving
-        </p>
-
+          id="modal-body"
+          class="text-sm text-muted-theme mb-6 leading-relaxed"
+        ></div>
+        <div
+          id="modal-actions"
+          class="flex items-center justify-end gap-2.5"
+        ></div>
       </div>
-    </section>
+    </div>
 
-    <!-- Controls -->
-    <div class="no-print mt-4 bg-[#18181b] border border-white/10 rounded-xl p-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-
-      <label class="flex-1 text-sm font-medium text-gray-200">
-        Learner Name
-        <input
-          id="certificate-name"
-          type="text"
-          maxlength="80"
-          oninput="CertificateManager.setRecipient(this.value)"
-          placeholder="Enter learner's full name"
-          class="mt-2 w-full px-4 py-3 rounded-lg bg-[#27272a] border border-white/10 text-white placeholder:text-gray-500 focus:outline-none focus:border-indigo-500"
-        />
-      </label>
-
-      <button
-        onclick="CertificateManager.print()"
-        class="px-6 py-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold transition shadow-lg shadow-indigo-600/20"
+    <!-- AI Request Loading Dialog -->
+    <div
+      id="ai-loading-dialog"
+      class="fixed inset-0 z-[60] hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm no-print"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ai-loading-title"
+      aria-live="polite"
+    >
+      <div
+        class="surface-card rounded-2xl w-full max-w-sm p-7 sm:p-8 text-center shadow-2xl border border-emerald-500/25"
       >
-        Print / Save as PDF
-      </button>
-
-    </div>
-  </div>
-</div>
-
-
-  <!-- Reusable Confirmation / Custom Modal -->
-  <div id="custom-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/60 backdrop-blur-xs no-print" role="dialog" aria-modal="true">
-    <div class="surface-card rounded-xl max-w-md w-full p-6 shadow-xl border border-theme transform transition-all">
-      <div class="flex items-start justify-between gap-3 mb-3">
-        <h3 id="modal-title" class="text-base font-semibold">Confirm Action</h3>
-        <button onclick="Utils.closeModal()" class="p-1 rounded-lg hover:bg-zinc-500/10 text-muted-theme">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
+        <div class="flex justify-center mb-6">
+          <div class="ai-loader" aria-hidden="true">
+            <svg width="100" height="100" viewBox="0 0 100 100">
+              <defs>
+                <mask id="ai-loader-clipping">
+                  <polygon points="0,0 100,0 100,100 0,100" fill="black"></polygon>
+                  <polygon points="25,25 75,25 50,75" fill="white"></polygon>
+                  <polygon points="50,25 75,75 25,75" fill="white"></polygon>
+                  <polygon points="35,35 65,35 50,65" fill="white"></polygon>
+                  <polygon points="35,35 65,35 50,65" fill="white"></polygon>
+                  <polygon points="35,35 65,35 50,65" fill="white"></polygon>
+                  <polygon points="35,35 65,35 50,65" fill="white"></polygon>
+                </mask>
+              </defs>
+            </svg>
+            <div class="ai-loader-box"></div>
+          </div>
+        </div>
+        <h2 id="ai-loading-title" class="text-lg font-semibold">
+          Creating with AI
+        </h2>
+        <p class="text-sm text-muted-theme mt-2">
+          QuizForge is generating fresh questions. This may take a moment.
+        </p>
+        <div class="mt-5 flex items-center justify-center gap-1.5" aria-hidden="true">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse [animation-delay:150ms]"></span>
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse [animation-delay:300ms]"></span>
+        </div>
       </div>
-      <div id="modal-body" class="text-sm text-muted-theme mb-6 leading-relaxed"></div>
-      <div id="modal-actions" class="flex items-center justify-end gap-2.5"></div>
     </div>
-  </div>
 
-  <!-- Toast Notification Container -->
-  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0 no-print"></div>
+    <!-- Toast Notification Container -->
+    <div
+      id="toast-container"
+      class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0 no-print"
+    ></div>
 
-<script src="app.js"></script>
-</body>
+    <script src="app.js"></script>
+  </body>
 </html>
