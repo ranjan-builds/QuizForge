@@ -1935,6 +1935,7 @@ const Multiplayer = (() => {
   let pausedRemainingMs = 0;
   let showQuestionGrid = false;
   let isSpectator = false;
+  let isReady = false;
   let shuffleQuestions = false;
   let countdownTimer = null;
 
