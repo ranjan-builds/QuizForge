@@ -412,6 +412,88 @@
         background: rgba(113, 113, 122, 0.55);
       }
 
+
+      /* Mobile-first active quiz ergonomics */
+      @media (max-width: 640px) {
+        body:has(.quiz-action-bar) {
+          padding-bottom: env(safe-area-inset-bottom);
+        }
+
+        body:has(.quiz-action-bar) #app-main {
+          padding-bottom: calc(9.5rem + env(safe-area-inset-bottom)) !important;
+        }
+
+        .quiz-question-card {
+          padding: 1rem !important;
+          padding-bottom: 1rem !important;
+          gap: 1rem !important;
+        }
+
+        .quiz-answer-option {
+          min-height: 3.5rem;
+          padding: 0.9rem 0.85rem !important;
+          gap: 0.75rem !important;
+          -webkit-tap-highlight-color: transparent;
+          touch-action: manipulation;
+        }
+
+        .quiz-answer-option:active {
+          transform: scale(0.99);
+        }
+
+        .quiz-action-bar {
+          position: fixed;
+          z-index: 45;
+          left: 0;
+          right: 0;
+          bottom: 0;
+          display: grid !important;
+          grid-template-columns: minmax(0, 1fr);
+          gap: 0.65rem !important;
+          padding: 0.7rem 0.85rem calc(0.7rem + env(safe-area-inset-bottom)) !important;
+          margin: 0 !important;
+          border: 0 !important;
+          border-top: 1px solid var(--border-color) !important;
+          border-radius: 1rem 1rem 0 0;
+          background: color-mix(in srgb, var(--bg-card) 94%, transparent);
+          -webkit-backdrop-filter: blur(18px);
+          backdrop-filter: blur(18px);
+          box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.22);
+        }
+
+        .quiz-action-bar > div {
+          width: 100%;
+          min-width: 0;
+          display: flex;
+          align-items: center;
+          gap: 0.55rem !important;
+        }
+
+        .quiz-action-bar button {
+          min-height: 2.85rem;
+          justify-content: center;
+          touch-action: manipulation;
+        }
+
+        .quiz-action-bar > div:first-child button {
+          flex: 1 1 0;
+          padding-left: 0.65rem !important;
+          padding-right: 0.65rem !important;
+          font-size: 0.72rem !important;
+        }
+
+        .quiz-action-bar > div:last-child button {
+          flex: 1 1 0;
+          min-height: 3rem;
+          font-size: 0.82rem !important;
+        }
+
+        .quiz-action-bar > div:last-child button:last-child {
+          flex: 1.35 1 0;
+          font-weight: 700;
+        }
+      }
+
       /* Print Styling for Results */
       @media print {
         @page {
