@@ -3010,6 +3010,8 @@ const Multiplayer = (() => {
     App.renderCurrentView();
   }
 
+  function toggleQuestionGrid() { showQuestionGrid = !showQuestionGrid; App.renderCurrentView(); }
+
   function showReaction(name, emoji) {
     const item = {
       id: Utils.generateId("reaction"),
