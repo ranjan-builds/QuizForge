@@ -5035,7 +5035,7 @@ const App = (() => {
                     ? "border-indigo-500 bg-indigo-500/10 ring-1 ring-indigo-500"
                     : "border-theme surface-subtle hover:border-indigo-500/40";
                 return `
-                  <button type="button" onclick="QuizEngine.toggleMultiAnswer(${idx})" class="w-full text-left p-3.5 rounded-xl border transition-all flex items-center gap-3 ${answerStateClass}">
+                  <button type="button" onclick="QuizEngine.toggleMultiAnswer(${idx})" class="quiz-answer-option w-full text-left p-3.5 rounded-xl border transition-all flex items-center gap-3 ${answerStateClass}">
                     <span class="w-5 h-5 rounded flex items-center justify-center border shrink-0 ${
                       showInstant && selected
                         ? isCorrectOption
