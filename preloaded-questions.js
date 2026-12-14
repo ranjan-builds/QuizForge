@@ -5,7 +5,7 @@ const PreloadedQuestions = (() => {
   const BRANCH = "main";
   const API = `https://api.github.com/repos/${OWNER}/${REPO}/git/trees/${BRANCH}?recursive=1`;
   const RAW = `https://raw.githubusercontent.com/${OWNER}/${REPO}/${BRANCH}/`;
-  const CACHE_KEY = "quizforge_preloaded_bank_v1";
+  const CACHE_KEY = "quizforge_preloaded_bank_v2";
   let files = [];
   let selectedFolder = "ALL";
   let searchTerm = "";
@@ -27,6 +27,31 @@ const PreloadedQuestions = (() => {
     } catch (error) { console.warn("Question bank cache unavailable", error); }
   }
 
+  function saveCache() {
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ files, lastSync })); }
+    catch (error) { console.warn("Question bank cache could not be saved", error); }
+  }
+
+  function rawUrl(path) {
+    return RAW + path.split("/").map(encodeURIComponent).join("/");
+  }
+
+  async function loadMetadata(file) {
+    try {
+      const response = await fetch(rawUrl(file.path), { cache: "force-cache" });
+      if (!response.ok) throw new Error(`Metadata request failed (${response.status})`);
+      const quiz = await response.json();
+      if (!quiz || !Array.isArray(quiz.questions)) throw new Error("Invalid question JSON");
+      file.questionCount = quiz.questions.length;
+      const minutes = Number(quiz.config?.timerMinutes);
+      file.timerMinutes = Number.isFinite(minutes) && minutes > 0 ? minutes : 0;
+      file.metadataLoaded = true;
+    } catch (error) {
+      console.warn(`Could not read metadata for ${file.path}:`, error);
+      file.metadataLoaded = false;
+    }
+  }
+
   async function sync(force = false) {
     if (syncing) return;
     syncing = true;
@@ -37,11 +62,24 @@ const PreloadedQuestions = (() => {
       if (!response.ok) throw new Error(`GitHub returned ${response.status}`);
       const tree = await response.json();
       if (tree.truncated) throw new Error("Repository tree is too large to sync safely.");
+      const previous = new Map(files.map(file => [file.path, file]));
       files = (tree.tree || []).filter(item => item.type === "blob" && item.path.toLowerCase().endsWith(".json"))
-        .map(item => ({ path: item.path, sha: item.sha, size: item.size || 0, folder: item.path.includes("/") ? item.path.slice(0, item.path.lastIndexOf("/")) : "General", name: item.path.split("/").pop().replace(/\.json$/i, "") }))
+        .map(item => {
+          const old = previous.get(item.path);
+          const unchanged = old && old.sha === item.sha && old.metadataLoaded;
+          return {
+            path: item.path, sha: item.sha, size: item.size || 0,
+            folder: item.path.includes("/") ? item.path.slice(0, item.path.lastIndexOf("/")) : "General",
+            name: item.path.split("/").pop().replace(/\.json$/i, ""),
+            ...(unchanged ? { questionCount: old.questionCount, timerMinutes: old.timerMinutes, metadataLoaded: true } : { metadataLoaded: false })
+          };
+        })
         .sort((a,b) => a.path.localeCompare(b.path));
+      saveCache();
+      if (status) status.textContent = `Found ${files.length} sets · Reading quiz details…`;
+      await Promise.allSettled(files.filter(file => !file.metadataLoaded).map(loadMetadata));
       lastSync = new Date().toISOString();
-      localStorage.setItem(CACHE_KEY, JSON.stringify({ files, lastSync }));
+      saveCache();
       if (status) status.textContent = `Synced just now · ${files.length} question sets`;
     } catch (error) {
       console.error("Preloaded question sync failed:", error);
@@ -54,6 +92,14 @@ const PreloadedQuestions = (() => {
     return [...new Set(files.map(file => file.folder))].sort((a,b) => a.localeCompare(b));
   }
 
+  function formatTime(minutes) {
+    if (!minutes) return "No timer";
+    if (minutes < 60) return `${minutes} min`;
+    const hours = Math.floor(minutes / 60);
+    const remainder = minutes % 60;
+    return remainder ? `${hours}h ${remainder}m` : `${hours}h`;
+  }
+
   function renderView() {
     readCache();
     const folderOptions = folders().map(folder => `<option value="${esc(folder)}" ${selectedFolder === folder ? "selected" : ""}>${esc(folder)}</option>`).join("");
@@ -61,7 +107,11 @@ const PreloadedQuestions = (() => {
       (selectedFolder === "ALL" || file.folder === selectedFolder) &&
       (file.name + " " + file.folder + " " + file.path).toLowerCase().includes(searchTerm.toLowerCase())
     );
-    const cards = filtered.map(file => `
+    const cards = filtered.map(file => {
+      const details = file.metadataLoaded
+        ? `<span class="inline-flex items-center gap-1"><i data-lucide="list-checks" class="w-3.5 h-3.5"></i>${file.questionCount} Questions</span><span class="inline-flex items-center gap-1"><i data-lucide="clock-3" class="w-3.5 h-3.5"></i>${esc(formatTime(file.timerMinutes))}</span>`
+        : `<span class="text-muted-theme">Loading quiz details…</span>`;
+      return `
       <article class="surface-card rounded-xl p-4 flex flex-col gap-3">
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
@@ -71,8 +121,10 @@ const PreloadedQuestions = (() => {
           </div>
           <i data-lucide="file-question" class="w-5 h-5 text-emerald-500 shrink-0"></i>
         </div>
+        <div class="flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-theme border-t border-theme pt-3">${details}</div>
         <button type="button" data-preloaded-start="${esc(file.path)}" class="w-full rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold py-2.5">Start Quiz</button>
-      </article>`).join("");
+      </article>`;
+    }).join("");
     return `
       <section class="space-y-6">
         <div class="surface-card rounded-2xl p-5 sm:p-6">
@@ -98,7 +150,7 @@ const PreloadedQuestions = (() => {
     const button = document.querySelector(`[data-preloaded-start="${CSS.escape(path)}"]`);
     if (button) { button.disabled = true; button.textContent = "Loading…"; }
     try {
-      const response = await fetch(RAW + path.split("/").map(encodeURIComponent).join("/"), { cache: "no-cache" });
+      const response = await fetch(rawUrl(path), { cache: "no-cache" });
       if (!response.ok) throw new Error(`Could not load question set (${response.status})`);
       const quiz = await response.json();
       if (!quiz || !Array.isArray(quiz.questions) || !quiz.questions.length) throw new Error("Invalid question JSON: questions array is missing or empty.");
