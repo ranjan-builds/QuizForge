@@ -2241,7 +2241,7 @@ const Multiplayer = (() => {
   }
   function openRematchDialog() {
     if (role !== "host" || status !== "ended") return;
-    hostQuizMode = StorageService.getQuizzes().length ? "saved" : "generate";
+    hostQuizMode = StorageService.getQuizzes().length ? "saved" : (PreloadedQuestions.getQuizSets().length ? "preloaded" : "generate");
     rematchDialogOpen = true;
     App.renderCurrentView();
   }
@@ -2400,6 +2400,13 @@ const Multiplayer = (() => {
     rematchDialogOpen = false;
     beginCurrentQuiz();
     Utils.toast("Rematch started with the same connected players.", "success");
+  }
+
+  async function startPreloadedRematch() {
+    const path = document.getElementById("multiplayer-rematch-preloaded")?.value;
+    if (!path) { Utils.toast("Choose a preloaded question set for the rematch.", "warning"); return; }
+    try { const quiz = await PreloadedQuestions.loadQuiz(path); startRematch(quiz); }
+    catch (error) { console.error("Could not load preloaded rematch:", error); Utils.toast(error.message || "Could not load this preloaded quiz.", "error"); }
   }
 
   function startSavedRematch() {
@@ -3261,7 +3268,7 @@ const Multiplayer = (() => {
             </div>
           </div>
           <div class="p-4 rounded-lg surface-subtle flex flex-wrap items-center justify-between gap-3">
-            ${countdownCount !== null ? `<div class="w-full flex items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-400"><span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>Starting quiz in ${countdownCount}…</div>` : ""}
+
             <div><p class="text-sm font-medium">${Utils.escapeHTML(canonicalQuiz?.title || publicQuiz?.title || "Quiz room")}</p><p class="text-xs text-muted-theme mt-1">${role === "host" ? `${canonicalQuiz?.questions.length || 0} questions · ${playerName}` : `${playerName} · ${networkState}`}</p></div>
             ${role === "host" ? `<div class="flex gap-2"><button onclick="Multiplayer.toggleRoomLock()" class="px-3 py-2 rounded-lg text-xs border border-theme">${roomLocked ? "Unlock Room" : "Lock Room"}</button><button onclick="Multiplayer.startQuiz()" ${networkState !== "connected" || [...players.values()].some(p => p.connected && !p.isHost && !p.isSpectator && !p.ready) ? "disabled" : ""} class="px-4 py-2.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50">Start Quiz</button><label class="flex items-center gap-1.5 text-[11px] text-muted-theme"><input type="checkbox" ${shuffleQuestions ? "checked" : ""} onchange="Multiplayer.toggleShuffleQuestions(this.checked)" /> Shuffle</label></div>` : isSpectator ? `<span class="text-xs text-amber-400">Spectator · Watching only</span>` : `<button onclick="Multiplayer.setReady(${!isReady})" class="px-4 py-2.5 rounded-lg text-xs font-bold border ${isReady ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400" : "border-rose-500 bg-rose-600 text-white animate-pulse shadow-lg shadow-rose-500/20"}">${isReady ? "Ready ✓" : "🔴 READY UP"}</button><span class="text-xs text-muted-theme">${networkState === "connected" ? "Connected" : "Connecting…"}</span>`}
           </div>
@@ -3478,6 +3485,7 @@ const Multiplayer = (() => {
     openRematchDialog,
     closeRematchDialog,
     startSavedRematch,
+    startPreloadedRematch,
     generateRematchQuiz,
     updateHostName,
     generateHostQuiz,
