@@ -1927,6 +1927,7 @@ const Multiplayer = (() => {
   let pendingTextAnswer = null;
   let hostQuizMode = "saved";
   let hostNameDraft = "";
+  let preloadedCatalogSyncStarted = false;
   let isGeneratingHostQuiz = false;
   let rematchDialogOpen = false;
 
@@ -2116,7 +2117,11 @@ const Multiplayer = (() => {
       Utils.toast("Choose a saved quiz before creating a room.", "warning");
       return;
     }
-    if (!Array.isArray(quiz.questions) || !quiz.questions.length) {
+    createRoomWithQuiz(quiz, name);
+  }
+
+  function createRoomWithQuiz(quiz, name) {
+    if (!quiz || !Array.isArray(quiz.questions) || !quiz.questions.length) {
       Utils.toast("This quiz has no questions to share.", "error");
       return;
     }
@@ -2169,11 +2174,38 @@ const Multiplayer = (() => {
   function setHostQuizMode(mode) {
     if (isGeneratingHostQuiz) return;
     if (mode === "saved" && !StorageService.getQuizzes().length) {
-      Utils.toast("Save a quiz first or generate one with AI.", "info");
+      Utils.toast("Save a quiz first or choose another source.", "info");
       return;
+    }
+    if (mode === "preloaded" && !PreloadedQuestions.getQuizSets().length) {
+      Utils.toast("No preloaded question sets are available yet. Syncing the library…", "info");
+      PreloadedQuestions.sync().then(() => App.renderCurrentView());
     }
     hostQuizMode = mode;
     App.renderCurrentView();
+  }
+
+  async function createRoomFromPreloaded(path, name) {
+    if (!path) {
+      Utils.toast("Choose a preloaded question set first.", "warning");
+      return;
+    }
+    const button = document.getElementById("multiplayer-preloaded-create");
+    if (button) {
+      button.disabled = true;
+      button.textContent = "Loading question set…";
+    }
+    try {
+      const quiz = await PreloadedQuestions.loadQuiz(path);
+      createRoomWithQuiz(quiz, name);
+    } catch (error) {
+      console.error("Could not load preloaded multiplayer quiz:", error);
+      Utils.toast(error.message || "Could not load this question set.", "error");
+      if (button) {
+        button.disabled = false;
+        button.textContent = "Create Room";
+      }
+    }
   }
 
   function openRematchDialog() {
@@ -3146,8 +3178,18 @@ const Multiplayer = (() => {
 
     const quizzes = StorageService.getQuizzes();
     const settings = StorageService.getSettings();
+    const preloadedSets = typeof PreloadedQuestions !== "undefined"
+      ? PreloadedQuestions.getQuizSets()
+      : [];
+    if (!preloadedCatalogSyncStarted && typeof PreloadedQuestions !== "undefined") {
+      preloadedCatalogSyncStarted = true;
+      PreloadedQuestions.sync().then(() => {
+        if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
+      }).catch(() => {});
+    }
     const showHostQuizGenerator =
-      !quizzes.length || hostQuizMode === "generate";
+      (!quizzes.length && hostQuizMode !== "preloaded") || hostQuizMode === "generate";
+    const showPreloadedQuiz = hostQuizMode === "preloaded";
     const queryCode = new URLSearchParams(window.location.search).get("room") || "";
     return `<div class="max-w-4xl mx-auto space-y-6">
       <div>
@@ -3172,7 +3214,8 @@ const Multiplayer = (() => {
         <section class="surface-card rounded-xl p-5 sm:p-6 space-y-4">
           <div class="flex items-center gap-3"><span class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center"><i data-lucide="radio" class="w-5 h-5"></i></span><div><h3 class="font-semibold">Host a quiz</h3><p class="text-xs text-muted-theme">Use a saved quiz or generate one with AI</p></div></div>
           <div class="grid grid-cols-2 gap-2">
-            <button type="button" onclick="Multiplayer.setHostQuizMode('saved')" ${quizzes.length ? "" : "disabled"} class="px-3 py-2 rounded-lg text-xs font-medium border ${!showHostQuizGenerator ? "border-indigo-500 bg-indigo-500/10 text-indigo-400" : "border-theme text-muted-theme"} disabled:opacity-50">Saved Quiz</button>
+            <button type="button" onclick="Multiplayer.setHostQuizMode('saved')" ${quizzes.length ? "" : "disabled"} class="px-3 py-2 rounded-lg text-xs font-medium border ${hostQuizMode === "saved" && !showHostQuizGenerator ? "border-indigo-500 bg-indigo-500/10 text-indigo-400" : "border-theme text-muted-theme"} disabled:opacity-50">Saved Quiz</button>
+            <button type="button" onclick="Multiplayer.setHostQuizMode('preloaded')" class="px-3 py-2 rounded-lg text-xs font-medium border ${showPreloadedQuiz ? "border-indigo-500 bg-indigo-500/10 text-indigo-400" : "border-theme text-muted-theme"}">Preloaded Quiz</button>
             <button type="button" onclick="Multiplayer.setHostQuizMode('generate')" class="px-3 py-2 rounded-lg text-xs font-medium border ${showHostQuizGenerator ? "border-indigo-500 bg-indigo-500/10 text-indigo-400" : "border-theme text-muted-theme"}">Generate with AI</button>
           </div>
           ${showHostQuizGenerator ? `
@@ -3186,9 +3229,17 @@ const Multiplayer = (() => {
               <label class="block text-xs font-medium text-muted-theme sm:col-span-2">Timer (minutes)<input id="multiplayer-gen-timer" type="number" min="1" max="180" value="${Math.min(180, Math.max(1, Number(settings.defaultTimerMinutes) || 10))}" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm" /></label>
               <p class="text-[11px] text-muted-theme sm:col-span-2">Uses the Gemini API key in Settings. The generated quiz is saved and a room opens automatically.</p>
             </div>
+          ` : showPreloadedQuiz ? `
+            <label class="block text-xs font-medium text-muted-theme">Preloaded question set
+              <select id="multiplayer-preloaded-quiz" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm">
+                <option value="">Select a question set</option>
+                ${preloadedSets.map((file) => `<option value="${Utils.escapeHTML(file.path)}">${Utils.escapeHTML(file.name)} · ${file.metadataLoaded ? file.questionCount + " questions" : "Loading details…"}</option>`).join("")}
+              </select>
+            </label>
+            <p class="text-[11px] text-muted-theme">Choose a question set synced from QuizForgeQuestions. The full quiz is loaded before the room is created.</p>
           ` : quizzes.length ? `<label class="block text-xs font-medium text-muted-theme">Quiz<select id="multiplayer-quiz" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm">${quizzes.map((quiz) => `<option value="${Utils.escapeHTML(quiz.id)}">${Utils.escapeHTML(quiz.title)} · ${quiz.questions.length} questions</option>`).join("")}</select></label>` : ""}
           <label class="block text-xs font-medium text-muted-theme">Your name<input id="multiplayer-host-name" type="text" maxlength="40" value="${Utils.escapeHTML(hostNameDraft)}" oninput="Multiplayer.updateHostName(this.value)" placeholder="Host name" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm" /></label>
-          ${showHostQuizGenerator ? `<button id="multiplayer-generate-button" onclick="Multiplayer.generateHostQuiz()" ${isGeneratingHostQuiz ? "disabled" : ""} class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-50">${isGeneratingHostQuiz ? "Generating quiz…" : "Generate Quiz & Create Room"}</button>` : `<button onclick="Multiplayer.createRoom(document.getElementById('multiplayer-quiz')?.value, document.getElementById('multiplayer-host-name').value)" class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Create Room</button>`}
+          ${showHostQuizGenerator ? `<button id="multiplayer-generate-button" onclick="Multiplayer.generateHostQuiz()" ${isGeneratingHostQuiz ? "disabled" : ""} class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-50">${isGeneratingHostQuiz ? "Generating quiz…" : "Generate Quiz & Create Room"}</button>` : showPreloadedQuiz ? `<button id="multiplayer-preloaded-create" onclick="Multiplayer.createRoomFromPreloaded(document.getElementById('multiplayer-preloaded-quiz')?.value, document.getElementById('multiplayer-host-name').value)" class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Create Room</button>` : `<button onclick="Multiplayer.createRoom(document.getElementById('multiplayer-quiz')?.value, document.getElementById('multiplayer-host-name').value)" class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Create Room</button>`}
         </section>
       </div>
       <p class="text-[11px] text-muted-theme">Multiplayer uses PeerJS for signaling and WebRTC for direct peer connections. A stable internet connection is required.</p>
@@ -3323,6 +3374,7 @@ const Multiplayer = (() => {
 
   return {
     createRoom,
+    createRoomFromPreloaded,
     setHostQuizMode,
     openRematchDialog,
     closeRematchDialog,
