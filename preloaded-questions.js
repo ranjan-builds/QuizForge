@@ -113,15 +113,8 @@ const PreloadedQuestions = (() => {
         : `<span class="text-muted-theme">Loading quiz details…</span>`;
       return `
       <article class="surface-card rounded-xl p-4 flex flex-col gap-3">
-        <div class="flex items-start justify-between gap-3">
-          <div class="min-w-0">
-            <p class="text-[11px] uppercase tracking-wider text-emerald-500 font-semibold">${esc(file.folder)}</p>
-            <h3 class="font-semibold mt-1 break-words">${esc(file.name)}</h3>
-            <p class="text-xs text-muted-theme mt-1">${(file.size/1024).toFixed(1)} KB · JSON question set</p>
-          </div>
-          <i data-lucide="file-question" class="w-5 h-5 text-emerald-500 shrink-0"></i>
-        </div>
-        <div class="flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-theme border-t border-theme pt-3">${details}</div>
+        <h3 class="font-semibold text-base break-words">${esc(file.name)}</h3>
+        <div class="flex items-center gap-4 text-xs text-muted-theme">${details}</div>
         <button type="button" data-preloaded-start="${esc(file.path)}" class="w-full rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold py-2.5">Start Quiz</button>
       </article>`;
     }).join("");
