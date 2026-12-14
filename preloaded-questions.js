@@ -128,8 +128,17 @@ const PreloadedQuestions = (() => {
   function rerender() {
     const main = document.getElementById("app-main");
     if (!main || !main.querySelector("#preloaded-search")) return;
+    const active = document.activeElement;
+    const restoreSearch = active?.id === "preloaded-search";
+    const cursorStart = restoreSearch ? active.selectionStart : null;
+    const cursorEnd = restoreSearch ? active.selectionEnd : null;
     main.innerHTML = renderView();
     bindEvents();
+    if (restoreSearch) {
+      const nextSearch = document.getElementById("preloaded-search");
+      nextSearch?.focus();
+      if (nextSearch && cursorStart !== null) nextSearch.setSelectionRange(cursorStart, cursorEnd);
+    }
     if (window.lucide) lucide.createIcons();
   }
 
