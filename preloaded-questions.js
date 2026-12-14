@@ -145,9 +145,11 @@ const PreloadedQuestions = (() => {
           </div>
           <div class="flex flex-wrap gap-3 mt-5 text-xs text-muted-theme"><span class="px-3 py-2 rounded-lg surface-subtle">${files.length} question sets</span><span class="px-3 py-2 rounded-lg surface-subtle">${folders().length} folders</span><span id="preloaded-sync-status" class="px-3 py-2 rounded-lg surface-subtle">${lastSync ? "Last synced " + new Date(lastSync).toLocaleString() : "Not synced yet"}</span></div>
         </div>
-        <div class="flex flex-col sm:flex-row gap-3">
-          <input id="preloaded-search" value="${esc(searchTerm)}" placeholder="Search subjects or question sets…" class="flex-1 min-w-0 surface-card rounded-lg px-4 py-3 text-sm outline-none focus:border-emerald-500">
-          <select id="preloaded-folder" class="surface-card rounded-lg px-4 py-3 text-sm"><option value="ALL">All folders</option>${folderOptions}</select>
+        <div class="surface-card rounded-2xl p-3 sm:p-4 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+          <input id="preloaded-search" value="${esc(searchTerm)}" placeholder="Search question sets…" class="sm:col-span-2 min-w-0 surface-subtle rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-emerald-500/30">
+          <select id="preloaded-folder" aria-label="Filter by folder" class="surface-subtle rounded-xl px-3 py-3 text-sm"><option value="ALL">All folders</option>${folderOptions}</select>
+          <select id="preloaded-subject" aria-label="Filter by subject" class="surface-subtle rounded-xl px-3 py-3 text-sm"><option value="ALL">All subjects</option>${subjectOptions}</select>
+          <select id="preloaded-difficulty" aria-label="Filter by difficulty" class="surface-subtle rounded-xl px-3 py-3 text-sm"><option value="ALL">All difficulties</option>${difficultyOptions}</select>
         </div>
         <div class="flex items-center justify-between gap-3"><h3 class="font-semibold">Available question sets</h3><span class="text-xs text-muted-theme">${filtered.length} results</span></div>
         ${filtered.length ? `<div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">${cards}</div>` : `<div class="surface-card rounded-xl p-8 text-center"><i data-lucide="folder-search" class="w-8 h-8 mx-auto text-muted-theme"></i><p class="font-medium mt-3">${files.length ? "No matching question sets" : "No JSON question files found"}</p><p class="text-sm text-muted-theme mt-1">Check the repository or use Sync now to refresh.</p></div>`}
