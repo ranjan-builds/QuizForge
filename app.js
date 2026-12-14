@@ -1933,6 +1933,7 @@ const Multiplayer = (() => {
   let roomLocked = false;
   let isPaused = false;
   let pausedRemainingMs = 0;
+  let showQuestionGrid = false;
 
   function makePlayerId(code) {
     const key = `quizforge-player-${code}`;
@@ -3308,7 +3309,7 @@ const Multiplayer = (() => {
           <div class="space-y-2.5">${renderGameControls(question, answer)}</div>
           <div class="pt-4 border-t border-theme flex justify-between gap-3"><button onclick="Multiplayer.goToQuestion(${gameIndex - 1})" ${gameIndex === 0 ? "disabled" : ""} class="px-3.5 py-2 rounded-lg text-xs border border-theme disabled:opacity-40">Previous</button>${gameIndex === quiz.questions.length - 1 ? (role === "host" ? `<button onclick="Multiplayer.finishQuiz()" class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">End Quiz</button>` : `<span class="px-3.5 py-2 rounded-lg text-xs text-muted-theme">Waiting for host to end quiz</span>`) : `<button onclick="Multiplayer.goToQuestion(${gameIndex + 1})" class="px-3.5 py-2 rounded-lg text-xs bg-indigo-600 text-white">Next</button>`}</div>
         </section>
-        <aside class="surface-card rounded-xl p-4 sm:p-5 space-y-4 h-fit"><div><h3 class="text-xs font-semibold uppercase tracking-wider text-muted-theme">Live leaderboard</h3><p class="text-[11px] text-muted-theme mt-1">Progress only — scores unlock at the end.</p></div>${renderLeaderboard()}<div class="pt-3 border-t border-theme"><p class="text-[11px] font-medium text-muted-theme mb-2">Send a reaction</p><div class="flex items-center gap-2">${REACTIONS.map((emoji) => `<button type="button" onclick="Multiplayer.sendReaction('${emoji}')" aria-label="Send reaction ${emoji}" title="Send reaction" class="w-9 h-9 rounded-lg border border-theme hover:bg-zinc-500/10 text-lg">${emoji}</button>`).join("")}</div></div><div class="grid grid-cols-5 gap-2 pt-3 border-t border-theme">${quiz.questions.map((_, index) => `<button onclick="Multiplayer.goToQuestion(${index})" class="h-8 rounded-lg border text-xs font-mono ${index === gameIndex ? "border-indigo-500 bg-indigo-500/15 text-indigo-400" : answers[index] !== undefined ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400" : "border-theme text-muted-theme"}">${index + 1}</button>`).join("")}</div></aside>
+        <aside class="surface-card rounded-xl p-4 sm:p-5 space-y-4 h-fit"><div><h3 class="text-xs font-semibold uppercase tracking-wider text-muted-theme">Live leaderboard</h3><p class="text-[11px] text-muted-theme mt-1">Progress only — scores unlock at the end.</p></div>${renderLeaderboard()}<div class="pt-3 border-t border-theme"><p class="text-[11px] font-medium text-muted-theme mb-2">Send a reaction</p><div class="flex items-center gap-2">${REACTIONS.map((emoji) => `<button type="button" onclick="Multiplayer.sendReaction('${emoji}')" aria-label="Send reaction ${emoji}" title="Send reaction" class="w-9 h-9 rounded-lg border border-theme hover:bg-zinc-500/10 text-lg">${emoji}</button>`).join("")}</div></div><button onclick="Multiplayer.toggleQuestionGrid()" class="w-full px-3 py-2 rounded-lg border border-theme text-xs sm:hidden">${showQuestionGrid ? "Hide question navigator" : "Show question navigator"}</button><div class="${showQuestionGrid ? "grid" : "hidden"} sm:grid grid-cols-5 gap-2 pt-3 border-t border-theme">${quiz.questions.map((_, index) => `<button onclick="Multiplayer.goToQuestion(${index})" class="h-8 rounded-lg border text-xs font-mono ${index === gameIndex ? "border-indigo-500 bg-indigo-500/15 text-indigo-400" : answers[index] !== undefined ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400" : "border-theme text-muted-theme"}">${index + 1}</button>`).join("")}</div></aside>
       </div>
     </div>`;
   }
@@ -3434,6 +3435,7 @@ const Multiplayer = (() => {
     toggleRoomLock,
     pauseQuiz,
     resumeQuiz,
+    toggleQuestionGrid,
     setSingleAnswer,
     toggleMultiAnswer,
     setTextAnswer,
