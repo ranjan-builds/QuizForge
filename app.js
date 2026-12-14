@@ -2227,6 +2227,16 @@ const Multiplayer = (() => {
     else copyToClipboard(text, "Results copied.", "Could not copy results.");
   }
 
+  function downloadResultsCard() {
+    if (status !== "ended" || !leaderboard.length) return;
+    const title = Utils.escapeHTML(canonicalQuiz?.title || "QuizForge Multiplayer");
+    const podium = leaderboard.slice(0, 3).map((p, i) => `<text x="80" y="${330 + i * 76}" fill="#f8fafc" font-size="24">${["🥇", "🥈", "🥉"][i]}  ${Utils.escapeHTML(p.name)}</text><text x="720" y="${330 + i * 76}" fill="#a5b4fc" font-size="24" text-anchor="end">${p.score}%</text>`).join("");
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="620" viewBox="0 0 900 620"><defs><linearGradient id="bg" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#111827"/><stop offset="1" stop-color="#312e81"/></linearGradient></defs><rect width="900" height="620" rx="32" fill="url(#bg)"/><text x="80" y="100" fill="#a5b4fc" font-size="22" font-family="Arial">QUIZFORGE MULTIPLAYER</text><text x="80" y="170" fill="#ffffff" font-size="38" font-weight="700" font-family="Arial">${title}</text><text x="80" y="230" fill="#cbd5e1" font-size="20" font-family="Arial">FINAL LEADERBOARD</text>${podium}<text x="80" y="560" fill="#94a3b8" font-size="18" font-family="Arial">Challenge your friends. Learn together.</text></svg>`;
+    const link = document.createElement("a");
+    link.href = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    link.download = "quizforge-multiplayer-results.svg";
+    document.body.appendChild(link); link.click(); link.remove();
+  }
   function openRematchDialog() {
     if (role !== "host" || status !== "ended") return;
     hostQuizMode = StorageService.getQuizzes().length ? "saved" : "generate";
@@ -3413,6 +3423,7 @@ const Multiplayer = (() => {
       <section class="surface-card rounded-xl p-5 sm:p-6 space-y-4"><div><h3 class="font-semibold">Your answer review</h3><p class="text-xs text-muted-theme mt-1">Only your own responses are shown here.</p></div>${personalReview}</section>
       <div class="flex flex-wrap justify-end gap-2">
         <button onclick="Multiplayer.shareResults()" class="px-4 py-2.5 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10">Share Results</button>
+        <button onclick="Multiplayer.downloadResultsCard()" class="px-4 py-2.5 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10">Download Result Card</button>
         ${role === "host" ? `<button onclick="Multiplayer.openRematchDialog()" class="px-4 py-2.5 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-500 text-white inline-flex items-center gap-2"><i data-lucide="refresh-cw" class="w-4 h-4"></i>Rematch with Same Players</button>` : ""}
         <button onclick="Multiplayer.leaveRoom()" class="px-4 py-2.5 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10">Back to Multiplayer</button>
       </div>
@@ -3472,6 +3483,7 @@ const Multiplayer = (() => {
     finishQuiz,
     confirmEndQuiz,
     shareResults,
+    downloadResultsCard,
     toggleRoomLock,
     removePlayer,
     toggleShuffleQuestions,
