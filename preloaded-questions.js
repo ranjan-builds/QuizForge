@@ -139,14 +139,22 @@ const PreloadedQuestions = (() => {
       </section>`;
   }
 
+  async function loadQuiz(path) {
+    const file = files.find(item => item.path === path);
+    if (!file) throw new Error("Choose a question set from the preloaded library.");
+    const response = await fetch(rawUrl(path), { cache: "no-cache" });
+    if (!response.ok) throw new Error(`Could not load question set (${response.status})`);
+    const quiz = await response.json();
+    if (!quiz || !Array.isArray(quiz.questions) || !quiz.questions.length)
+      throw new Error("Invalid question JSON: questions array is missing or empty.");
+    return quiz;
+  }
+
   async function start(path) {
     const button = document.querySelector(`[data-preloaded-start="${CSS.escape(path)}"]`);
     if (button) { button.disabled = true; button.textContent = "Loading…"; }
     try {
-      const response = await fetch(rawUrl(path), { cache: "no-cache" });
-      if (!response.ok) throw new Error(`Could not load question set (${response.status})`);
-      const quiz = await response.json();
-      if (!quiz || !Array.isArray(quiz.questions) || !quiz.questions.length) throw new Error("Invalid question JSON: questions array is missing or empty.");
+      const quiz = await loadQuiz(path);
       if (typeof QuizEngine === "undefined" || !QuizEngine.startQuiz) throw new Error("Quiz engine is unavailable.");
       QuizEngine.startQuiz(quiz);
     } catch (error) {
@@ -187,5 +195,11 @@ const PreloadedQuestions = (() => {
     if (window.lucide) lucide.createIcons();
   }
 
-  return { renderView, bindEvents };
+  return {
+    renderView,
+    bindEvents,
+    sync,
+    getQuizSets: () => files.map(file => ({ path: file.path, name: file.name, questionCount: file.questionCount, timerMinutes: file.timerMinutes, metadataLoaded: file.metadataLoaded })),
+    loadQuiz,
+  };
 })();
