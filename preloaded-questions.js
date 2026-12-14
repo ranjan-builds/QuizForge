@@ -70,7 +70,7 @@ const PreloadedQuestions = (() => {
       files = (tree.tree || []).filter(item => item.type === "blob" && item.path.toLowerCase().endsWith(".json"))
         .map(item => {
           const old = previous.get(item.path);
-          const unchanged = old && old.sha === item.sha && old.metadataLoaded;
+          const unchanged = old && old.sha === item.sha && old.metadataLoaded && old.subject && old.difficulty;
           return {
             path: item.path, sha: item.sha, size: item.size || 0,
             folder: item.path.includes("/") ? item.path.slice(0, item.path.lastIndexOf("/")) : "General",
