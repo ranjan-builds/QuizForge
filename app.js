@@ -4807,7 +4807,7 @@ const App = (() => {
                   </div>`
                 : `<div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
                     <!-- Question Area (3 Cols) -->
-                    <div class="lg:col-span-3 surface-card rounded-xl p-5 sm:p-6 flex flex-col justify-between space-y-6">
+                    <div class="quiz-question-card lg:col-span-3 surface-card rounded-xl p-5 sm:p-6 flex flex-col justify-between space-y-6">
                       <div class="space-y-5">
                         <!-- Question Meta & Bookmark -->
                         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -4880,7 +4880,7 @@ const App = (() => {
                       </div>
 
                       <!-- Bottom Question Action Bar -->
-                      <div class="pt-4 border-t border-theme flex flex-wrap items-center justify-between gap-3">
+                      <div class="quiz-action-bar pt-4 border-t border-theme flex flex-wrap items-center justify-between gap-3">
                         <div class="flex items-center gap-2">
                           <button onclick="QuizEngine.toggleMarkForReview()" class="px-3 py-2 rounded-lg text-xs font-medium border ${
                             markedForReview[currentIndex]
@@ -4995,7 +4995,7 @@ const App = (() => {
               : "border-theme surface-subtle hover:border-indigo-500/40";
           const letter = String.fromCharCode(65 + idx);
           return `
-                <button type="button" onclick="QuizEngine.selectSingleAnswer(${idx})" class="w-full text-left p-3.5 rounded-xl border transition-all flex items-center gap-3 ${answerStateClass}">
+                <button type="button" onclick="QuizEngine.selectSingleAnswer(${idx})" class="quiz-answer-option w-full text-left p-3.5 rounded-xl border transition-all flex items-center gap-3 ${answerStateClass}">
                   <span class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-mono font-semibold shrink-0 ${
                     showInstant && selected
                       ? isCorrectOption
