@@ -8,6 +8,8 @@ const PreloadedQuestions = (() => {
   const CACHE_KEY = "quizforge_preloaded_bank_v2";
   let files = [];
   let selectedFolder = "ALL";
+  let selectedSubject = "ALL";
+  let selectedDifficulty = "ALL";
   let searchTerm = "";
   let syncing = false;
   let syncStarted = false;
@@ -43,6 +45,8 @@ const PreloadedQuestions = (() => {
       const quiz = await response.json();
       if (!quiz || !Array.isArray(quiz.questions)) throw new Error("Invalid question JSON");
       file.questionCount = quiz.questions.length;
+      file.subject = String(quiz.subject || quiz.category || file.folder || "General");
+      file.difficulty = String(quiz.config?.difficulty || quiz.difficulty || "Mixed");
       const minutes = Number(quiz.config?.timerMinutes);
       file.timerMinutes = Number.isFinite(minutes) && minutes > 0 ? minutes : 0;
       file.metadataLoaded = true;
@@ -92,6 +96,14 @@ const PreloadedQuestions = (() => {
     return [...new Set(files.map(file => file.folder))].sort((a,b) => a.localeCompare(b));
   }
 
+  function subjects() {
+    return [...new Set(files.map(file => file.subject).filter(Boolean))].sort((a,b) => a.localeCompare(b));
+  }
+
+  function difficulties() {
+    return [...new Set(files.map(file => file.difficulty).filter(Boolean))].sort((a,b) => a.localeCompare(b));
+  }
+
   function formatTime(minutes) {
     if (!minutes) return "No timer";
     if (minutes < 60) return `${minutes} min`;
@@ -103,18 +115,22 @@ const PreloadedQuestions = (() => {
   function renderView() {
     readCache();
     const folderOptions = folders().map(folder => `<option value="${esc(folder)}" ${selectedFolder === folder ? "selected" : ""}>${esc(folder)}</option>`).join("");
+    const subjectOptions = subjects().map(subject => `<option value="${esc(subject)}" ${selectedSubject === subject ? "selected" : ""}>${esc(subject)}</option>`).join("");
+    const difficultyOptions = difficulties().map(level => `<option value="${esc(level)}" ${selectedDifficulty === level ? "selected" : ""}>${esc(level)}</option>`).join("");
     const filtered = files.filter(file =>
       (selectedFolder === "ALL" || file.folder === selectedFolder) &&
-      (file.name + " " + file.folder + " " + file.path).toLowerCase().includes(searchTerm.toLowerCase())
+      (selectedSubject === "ALL" || file.subject === selectedSubject) &&
+      (selectedDifficulty === "ALL" || file.difficulty === selectedDifficulty) &&
+      (file.name + " " + file.folder + " " + file.path + " " + (file.subject || "") + " " + (file.difficulty || "")).toLowerCase().includes(searchTerm.toLowerCase())
     );
     const cards = filtered.map(file => {
       const details = file.metadataLoaded
         ? `<span class="inline-flex items-center gap-1"><i data-lucide="list-checks" class="w-3.5 h-3.5"></i>${file.questionCount} Questions</span><span class="inline-flex items-center gap-1"><i data-lucide="clock-3" class="w-3.5 h-3.5"></i>${esc(formatTime(file.timerMinutes))}</span>`
         : `<span class="text-muted-theme">Loading quiz details…</span>`;
       return `
-      <article class="surface-card rounded-xl p-4 flex flex-col gap-3">
-        <h3 class="font-semibold text-base break-words">${esc(file.name)}</h3>
-        <div class="flex items-center gap-4 text-xs text-muted-theme">${details}</div>
+      <article class="surface-card rounded-2xl p-4 sm:p-5 flex flex-col gap-3 border border-theme hover:border-emerald-500/40 hover:-translate-y-0.5 transition-all duration-200">
+        <div class="flex items-start justify-between gap-2"><h3 class="font-semibold text-base break-words">${esc(file.name)}</h3><span class="shrink-0 rounded-full px-2 py-1 text-[10px] bg-emerald-500/10 text-emerald-500">${esc(file.difficulty || "Mixed")}</span></div>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-theme">${details}<span class="inline-flex items-center gap-1"><i data-lucide="folder" class="w-3.5 h-3.5"></i>${esc(file.folder)}</span></div>
         <button type="button" data-preloaded-start="${esc(file.path)}" class="w-full rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold py-2.5">Start Quiz</button>
       </article>`;
     }).join("");
@@ -167,9 +183,13 @@ const PreloadedQuestions = (() => {
   function bindEvents() {
     const search = document.getElementById("preloaded-search");
     const folder = document.getElementById("preloaded-folder");
+    const subject = document.getElementById("preloaded-subject");
+    const difficulty = document.getElementById("preloaded-difficulty");
     const refresh = document.getElementById("preloaded-refresh");
     search?.addEventListener("input", event => { searchTerm = event.target.value; rerender(); });
     folder?.addEventListener("change", event => { selectedFolder = event.target.value; rerender(); });
+    subject?.addEventListener("change", event => { selectedSubject = event.target.value; rerender(); });
+    difficulty?.addEventListener("change", event => { selectedDifficulty = event.target.value; rerender(); });
     refresh?.addEventListener("click", async () => { await sync(true); rerender(); });
     document.querySelectorAll("[data-preloaded-start]").forEach(button => button.addEventListener("click", () => start(button.dataset.preloadedStart)));
     if (!syncStarted) {
