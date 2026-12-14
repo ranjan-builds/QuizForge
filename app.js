@@ -3445,12 +3445,14 @@ const Multiplayer = (() => {
     const quizzes = StorageService.getQuizzes();
     const settings = StorageService.getSettings();
     const showGenerator = hostQuizMode === "generate";
+    const showPreloaded = hostQuizMode === "preloaded";
+    const preloadedSets = PreloadedQuestions.getQuizSets();
     return `<div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="rematch-dialog-title">
-      <div class="surface-card rounded-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto p-5 sm:p-6 space-y-5 shadow-2xl border border-emerald-500/25">
-        <div class="flex items-start justify-between gap-4">
-          <div>
-            <p class="text-[11px] uppercase tracking-wider font-semibold text-emerald-400">Same room · Same players</p>
-            <h2 id="rematch-dialog-title" class="text-xl font-semibold mt-1">Host a Rematch</h2>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" onclick="Multiplayer.setHostQuizMode(&#39;saved&#39;)" ${quizzes.length ? "" : "disabled"} class="px-2 py-2.5 rounded-xl text-[11px] sm:text-xs font-semibold border ${!showGenerator && !showPreloaded ? "border-emerald-500 bg-emerald-500/10 text-emerald-400" : "border-theme text-muted-theme"} disabled:opacity-40">Saved</button>
+          <button type="button" onclick="Multiplayer.setHostQuizMode(&#39;preloaded&#39;)" class="px-2 py-2.5 rounded-xl text-[11px] sm:text-xs font-semibold border ${showPreloaded ? "border-emerald-500 bg-emerald-500/10 text-emerald-400" : "border-theme text-muted-theme"}">Preloaded</button>
+          <button type="button" onclick="Multiplayer.setHostQuizMode(&#39;generate&#39;)" class="px-2 py-2.5 rounded-xl text-[11px] sm:text-xs font-semibold border ${showGenerator ? "border-emerald-500 bg-emerald-500/10 text-emerald-400" : "border-theme text-muted-theme"}">AI Generate</button>
+        </div>
             <p class="text-xs text-muted-theme mt-1">Choose a saved quiz or generate a fresh one. Your friends will join the next round automatically.</p>
           </div>
           <button type="button" onclick="Multiplayer.closeRematchDialog()" aria-label="Close rematch dialog" class="p-2 rounded-lg border border-theme hover:bg-zinc-500/10"><i data-lucide="x" class="w-4 h-4"></i></button>
@@ -3463,7 +3465,10 @@ const Multiplayer = (() => {
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label class="block text-xs font-medium text-muted-theme sm:col-span-2">Subject<input id="multiplayer-rematch-subject" type="text" required value="General Knowledge" placeholder="e.g. Biology, World History" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm" /></label>
             <label class="block text-xs font-medium text-muted-theme sm:col-span-2">Topic (optional)<input id="multiplayer-rematch-topic" type="text" placeholder="e.g. Cell structure" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm" /></label>
-            <label class="block text-xs font-medium text-muted-theme">Questions<select id="multiplayer-rematch-count" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm">${[5, 10, 15, 20, 30, 50].map((count) => `<option value="${count}" ${Number(settings.defaultQuestionCount) === count ? "selected" : ""}>${count}</option>`).join("")}</select></label>
+        ` : showPreloaded ? `
+          <label class="block text-xs font-medium text-muted-theme">Preloaded question set<select id="multiplayer-rematch-preloaded" class="mt-1.5 w-full px-3 py-2.5 rounded-xl surface-subtle text-sm"><option value="">Choose a preloaded set</option>${preloadedSets.map((file) => `<option value="${Utils.escapeHTML(file.path)}">${Utils.escapeHTML(file.name)} · ${file.metadataLoaded ? file.questionCount + " questions" : "Loading details…"}</option>`).join("")}</select></label>
+          <button type="button" onclick="Multiplayer.startPreloadedRematch()" class="w-full px-4 py-3 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Start Preloaded Rematch</button>
+        ` : quizzes.length ? `
             <label class="block text-xs font-medium text-muted-theme">Difficulty<select id="multiplayer-rematch-difficulty" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm">${["Beginner", "Easy", "Medium", "Hard", "Expert", "Mixed"].map((difficulty) => `<option value="${difficulty}" ${settings.defaultDifficulty === difficulty ? "selected" : ""}>${difficulty}</option>`).join("")}</select></label>
             <label class="block text-xs font-medium text-muted-theme">Language<select id="multiplayer-rematch-language" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm">${["English", "Hindi", "Hinglish"].map((language) => `<option value="${language}" ${settings.defaultLanguage === language ? "selected" : ""}>${language}</option>`).join("")}</select></label>
             <label class="block text-xs font-medium text-muted-theme">Question format<select id="multiplayer-rematch-format" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm"><option value="single_select">Multiple choice</option><option value="mixed">Mixed types</option><option value="true_false">True / false</option></select></label>
