@@ -10,6 +10,7 @@ const PreloadedQuestions = (() => {
   let selectedFolder = "ALL";
   let searchTerm = "";
   let syncing = false;
+  let syncStarted = false;
   let lastSync = null;
 
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({
@@ -118,8 +119,10 @@ const PreloadedQuestions = (() => {
     folder?.addEventListener("change", event => { selectedFolder = event.target.value; rerender(); });
     refresh?.addEventListener("click", async () => { await sync(true); rerender(); });
     document.querySelectorAll("[data-preloaded-start]").forEach(button => button.addEventListener("click", () => start(button.dataset.preloadedStart)));
-    if (!files.length) sync().then(rerender).catch(() => {});
-    else sync().then(rerender).catch(() => {});
+    if (!syncStarted) {
+      syncStarted = true;
+      sync().then(rerender).catch(() => {});
+    }
   }
 
   function rerender() {
