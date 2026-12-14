@@ -3195,7 +3195,7 @@ const Multiplayer = (() => {
       <div>
         <span class="px-2.5 py-1 rounded-full bg-indigo-500/10 text-indigo-400 text-[11px] font-semibold uppercase tracking-wider">Live rooms</span>
         <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight mt-3">Challenge your friends</h2>
-        <p class="text-sm text-muted-theme mt-2 max-w-2xl">Host from a saved quiz or generate one with AI, then invite friends with a 6-character code. Everyone answers privately while the host keeps time and shares the final leaderboard.</p>
+        <p class="text-sm text-muted-theme mt-2 max-w-2xl">Choose a saved or preloaded quiz, or generate one with AI, then invite friends with a 6-character code. Everyone answers privately while the host keeps time and shares the final leaderboard.</p>
       </div>
       <div class="grid lg:grid-cols-2 gap-5">
         <section class="surface-card rounded-xl p-5 sm:p-6 space-y-5 border border-indigo-500/35 ring-1 ring-indigo-500/10">
