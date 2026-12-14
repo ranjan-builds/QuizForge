@@ -1930,6 +1930,9 @@ const Multiplayer = (() => {
   let preloadedCatalogSyncStarted = false;
   let isGeneratingHostQuiz = false;
   let rematchDialogOpen = false;
+  let roomLocked = false;
+  let isPaused = false;
+  let pausedRemainingMs = 0;
 
   function makePlayerId(code) {
     const key = `quizforge-player-${code}`;
@@ -2047,6 +2050,7 @@ const Multiplayer = (() => {
     endBroadcastAttempts = 0;
     endedAcknowledgements = new Set();
     rematchDialogOpen = false;
+    roomLocked = false; isPaused = false; pausedRemainingMs = 0;
   }
 
   function setNetworkState(value) {
@@ -2138,6 +2142,7 @@ const Multiplayer = (() => {
     ).join("");
     status = "lobby";
     networkState = "connecting";
+    roomLocked = false;
     players.set(playerId, {
       id: playerId,
       name: playerName,
@@ -2564,6 +2569,8 @@ const Multiplayer = (() => {
           .slice(0, 40);
         player.connected = true;
       }
+      if (!player && status === "lobby" && roomLocked) { conn.send({ type: "rejected", reason: "This room is locked." }); conn.close(); return; }
+      if (!player && players.size >= 10) { conn.send({ type: "rejected", reason: "This room is full (10 players maximum)." }); conn.close(); return; }
       player.answers = {
         ...player.answers,
         ...safeAnswers(message.answers),
@@ -2677,6 +2684,11 @@ const Multiplayer = (() => {
         ? message.leaderboard
         : [];
       startTimerDisplay();
+    } else if (message.type === "rejected") { Utils.toast(message.reason || "Room unavailable.", "error"); reset(); App.renderCurrentView(); return;
+    } else if (message.type === "room_lock") { roomLocked = Boolean(message.locked);
+    } else if (message.type === "paused") { isPaused = true; pausedRemainingMs = Math.max(0, Number(message.remainingMs) || 0); clearInterval(timerInterval);
+    } else if (message.type === "resumed") { isPaused = false; deadlineAt = Date.now() + Math.max(0, Number(message.remainingMs) || 0); startAt = deadlineAt - Math.max(0, Number(message.durationMs) || 0); startTimerDisplay();
+    } else if (message.type === "countdown") { Utils.toast("Quiz starting…", "info");
     } else if (message.type === "progress") {
       if (status === "ended") return;
       leaderboard = Array.isArray(message.leaderboard)
@@ -2812,7 +2824,9 @@ const Multiplayer = (() => {
 
   function startQuiz() {
     if (role !== "host" || status !== "lobby") return;
-    beginCurrentQuiz();
+    hostConnections.forEach((id, conn) => { if (id && conn.open) conn.send({ type: "countdown", count: 3 }); });
+    Utils.toast("Quiz starts in 3 seconds…", "info");
+    setTimeout(() => { if (role === "host" && status === "lobby") beginCurrentQuiz(); }, 3000);
   }
 
   function startTimerDisplay() {
@@ -2821,9 +2835,30 @@ const Multiplayer = (() => {
       const remaining = Math.max(0, Math.ceil((deadlineAt - Date.now()) / 1000));
       const timer = document.getElementById("multiplayer-timer");
       if (timer) timer.textContent = Utils.formatDuration(remaining);
-      if (role === "host" && status === "playing" && remaining <= 0)
+      if (role === "host" && status === "playing" && !isPaused && remaining <= 0)
         finishQuiz();
     }, 500);
+  }
+
+  function toggleRoomLock() {
+    if (role !== "host" || status !== "lobby") return;
+    roomLocked = !roomLocked;
+    hostConnections.forEach((id, conn) => { if (id && conn.open) conn.send({ type: "room_lock", locked: roomLocked }); });
+    App.renderCurrentView(); Utils.toast(roomLocked ? "Room locked." : "Room unlocked.", "success");
+  }
+  function pauseQuiz() {
+    if (role !== "host" || status !== "playing" || isPaused) return;
+    pausedRemainingMs = Math.max(0, deadlineAt - Date.now()); isPaused = true; clearInterval(timerInterval);
+    hostConnections.forEach((id, conn) => { if (id && conn.open) conn.send({ type: "paused", remainingMs: pausedRemainingMs }); }); App.renderCurrentView();
+  }
+  function resumeQuiz() {
+    if (role !== "host" || status !== "playing" || !isPaused) return;
+    isPaused = false; deadlineAt = Date.now() + pausedRemainingMs; const durationMs = Math.max(1000, deadlineAt - startAt);
+    hostConnections.forEach((id, conn) => { if (id && conn.open) conn.send({ type: "resumed", remainingMs: pausedRemainingMs, durationMs }); }); startTimerDisplay(); App.renderCurrentView();
+  }
+  function confirmEndQuiz() {
+    if (role !== "host" || status !== "playing") return;
+    Utils.openModal({ title: "End this quiz?", bodyHTML: "This reveals final scores and answers for everyone.", confirmText: "End Quiz", cancelText: "Keep Playing", danger: true, onConfirm: finishQuiz });
   }
 
   function finishQuiz() {
@@ -3258,6 +3293,7 @@ const Multiplayer = (() => {
       </div>
       <div class="w-full h-1.5 rounded-full bg-zinc-500/20 overflow-hidden"><div class="h-full bg-indigo-600" style="width:${Math.round(((gameIndex + 1) / quiz.questions.length) * 100)}%"></div></div>
       <div class="space-y-1" aria-live="polite">${reactionFeed.map((reaction) => `<div class="inline-flex items-center gap-2 px-3 py-2 mr-2 rounded-full surface-card border border-theme text-sm"><span aria-hidden="true">${reaction.emoji}</span><span>${Utils.escapeHTML(reaction.name)} reacted</span></div>`).join("")}</div>
+      ${role === "host" ? `<div class="flex flex-wrap gap-2"><button onclick="Multiplayer.${isPaused ? "resumeQuiz" : "pauseQuiz"}()" class="px-3 py-2 rounded-lg text-xs border border-theme">${isPaused ? "Resume Quiz" : "Pause Quiz"}</button><button onclick="Multiplayer.confirmEndQuiz()" class="px-3 py-2 rounded-lg text-xs border border-rose-500/40 text-rose-400">End Quiz</button></div>` : isPaused ? `<p class="p-3 rounded-lg text-center text-amber-400 border border-amber-500/30">Quiz paused by host</p>` : ""}
       <div class="grid lg:grid-cols-3 gap-5">
         <section class="lg:col-span-2 surface-card rounded-xl p-5 sm:p-7 space-y-6">
           <div class="flex flex-wrap items-center justify-between gap-2"><span class="px-2 py-1 rounded surface-subtle text-[11px] uppercase font-mono">${Utils.escapeHTML(question.type.replace("_", " "))}</span><span class="text-xs text-muted-theme">${Utils.escapeHTML(question.topic || "")}</span></div>
@@ -3385,6 +3421,10 @@ const Multiplayer = (() => {
     joinRoom,
     startQuiz,
     finishQuiz,
+    confirmEndQuiz,
+    toggleRoomLock,
+    pauseQuiz,
+    resumeQuiz,
     setSingleAnswer,
     toggleMultiAnswer,
     setTextAnswer,
