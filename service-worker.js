@@ -3,6 +3,7 @@ const APP_SHELL = [
   "./",
   "./index.html",
   "./app.js",
+  "./preloaded-questions.js",
   "./manifest.webmanifest",
   "./quizforge-icon.svg",
   "./quizforge-icon-192.png",

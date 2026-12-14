@@ -3904,6 +3904,10 @@ const App = (() => {
       title: "Dashboard",
       subtitle: "Overview of your AI quiz studio and learning metrics",
     },
+    preloaded: {
+      title: "Preloaded Questions",
+      subtitle: "Browse and practice question sets synced from your GitHub repository",
+    },
     generate: {
       title: "AI Quiz Generator",
       subtitle: "Configure structured assessments powered by Google Gemini",
@@ -4026,6 +4030,10 @@ const App = (() => {
     switch (currentRoute) {
       case "dashboard":
         main.innerHTML = renderDashboardView();
+        break;
+      case "preloaded":
+        main.innerHTML = PreloadedQuestions.renderView();
+        PreloadedQuestions.bindEvents();
         break;
       case "generate":
         main.innerHTML = renderGeneratorView();
