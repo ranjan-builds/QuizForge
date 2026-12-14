@@ -1934,6 +1934,9 @@ const Multiplayer = (() => {
   let isPaused = false;
   let pausedRemainingMs = 0;
   let showQuestionGrid = false;
+  let isSpectator = false;
+  let shuffleQuestions = false;
+  let countdownTimer = null;
 
   function makePlayerId(code) {
     const key = `quizforge-player-${code}`;
@@ -2052,6 +2055,7 @@ const Multiplayer = (() => {
     endedAcknowledgements = new Set();
     rematchDialogOpen = false;
     roomLocked = false; isPaused = false; pausedRemainingMs = 0;
+    isSpectator = false; shuffleQuestions = false; clearInterval(countdownTimer);
   }
 
   function setNetworkState(value) {
@@ -2151,6 +2155,8 @@ const Multiplayer = (() => {
       completionMs: null,
       connected: true,
       isHost: true,
+      ready: true,
+      isSpectator: false,
     });
     let instance;
     try {
@@ -2337,6 +2343,9 @@ const Multiplayer = (() => {
         10,
     );
     const durationMinutes = Math.min(180, Math.max(1, configuredMinutes));
+    if (shuffleQuestions) canonicalQuiz.questions = shuffleArray(canonicalQuiz.questions);
+    publicQuiz = stripAnswers(canonicalQuiz); answers = {};
+    const hostPlayer = players.get(playerId); if (hostPlayer) { hostPlayer.answers = {}; hostPlayer.completionMs = null; }
     startAt = Date.now();
     const durationMs = durationMinutes * 60 * 1000;
     deadlineAt = startAt + durationMs;
@@ -2455,7 +2464,7 @@ const Multiplayer = (() => {
     }
   }
 
-  function joinRoom(code, name) {
+  function joinRoom(code, name, spectator = false) {
     const normalizedCode = String(code || "")
       .toUpperCase()
       .replace(/[^A-Z0-9]/g, "")
@@ -2469,6 +2478,7 @@ const Multiplayer = (() => {
     roomCode = normalizedCode;
     playerId = makePlayerId(roomCode);
     playerName = String(name || "").trim().slice(0, 40) || "Player";
+    isSpectator = Boolean(spectator);
     answers = loadSavedAnswers(roomCode);
     completionMs = loadSavedCompletion(roomCode);
     status = "connecting";
@@ -2508,6 +2518,7 @@ const Multiplayer = (() => {
         name: playerName,
         answers,
         completionMs,
+        spectator: isSpectator,
       });
       if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
     });
@@ -2560,6 +2571,8 @@ const Multiplayer = (() => {
       const id = String(message.playerId || "").slice(0, 80);
       if (!id) return;
       let player = players.get(id);
+      if (!player && status === "lobby" && roomLocked) { conn.send({ type: "rejected", reason: "This room is locked." }); conn.close(); return; }
+      if (!player && players.size >= 10) { conn.send({ type: "rejected", reason: "This room is full (10 players maximum)." }); conn.close(); return; }
       if (!player) {
         player = {
           id,
@@ -2568,6 +2581,8 @@ const Multiplayer = (() => {
           completionMs: null,
           connected: true,
           isHost: false,
+          isSpectator: Boolean(message.spectator),
+          ready: Boolean(message.spectator),
           lastReactionAt: 0,
         };
         players.set(id, player);
@@ -2576,9 +2591,8 @@ const Multiplayer = (() => {
           .trim()
           .slice(0, 40);
         player.connected = true;
+        player.isSpectator = Boolean(message.spectator);
       }
-      if (!player && status === "lobby" && roomLocked) { conn.send({ type: "rejected", reason: "This room is locked." }); conn.close(); return; }
-      if (!player && players.size >= 10) { conn.send({ type: "rejected", reason: "This room is full (10 players maximum)." }); conn.close(); return; }
       player.answers = {
         ...player.answers,
         ...safeAnswers(message.answers),
@@ -2593,6 +2607,7 @@ const Multiplayer = (() => {
         player.completionMs = restoredCompletion;
       }
       hostConnections.set(conn, id);
+      conn.send({ type: "ready_state", playerId: id, ready: Boolean(player.ready), spectator: Boolean(player.isSpectator) });
       sendSnapshot(conn);
       if (status === "ended") scheduleEndBroadcast();
       publishProgress();
@@ -2607,7 +2622,8 @@ const Multiplayer = (() => {
       if (status === "ended") scheduleEndBroadcast();
       return;
     }
-    if (!player || !player.connected || status !== "playing") return;
+    if (message.type === "ready" && status === "lobby") { player.ready = Boolean(message.ready); hostConnections.forEach((pid, peerConn) => { if (pid && peerConn.open) peerConn.send({ type: "ready_state", playerId: id, ready: player.ready, spectator: Boolean(player.isSpectator) }); }); publishProgress(); if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView(); return; }
+    if (!player || !player.connected || status !== "playing" || player.isSpectator) return;
     if (message.type === "reaction") {
       if (!REACTIONS.includes(message.emoji)) return;
       const now = Date.now();
@@ -2651,6 +2667,8 @@ const Multiplayer = (() => {
       leaderboard = Array.isArray(message.leaderboard)
         ? message.leaderboard
         : [];
+      if (message.ready !== undefined) isReady = Boolean(message.ready);
+      if (message.spectator !== undefined) isSpectator = Boolean(message.spectator);
       if (status === "playing") {
         const remainingMs = Math.max(0, Number(message.remainingMs) || 0);
         const durationMs = Math.max(
@@ -2693,6 +2711,8 @@ const Multiplayer = (() => {
         : [];
       startTimerDisplay();
     } else if (message.type === "rejected") { Utils.toast(message.reason || "Room unavailable.", "error"); reset(); App.renderCurrentView(); return;
+    } else if (message.type === "ready_state") { if (message.playerId === playerId) { isReady = Boolean(message.ready); if (message.spectator !== undefined) isSpectator = Boolean(message.spectator); } const p = players.get(message.playerId); if (p) { p.ready = Boolean(message.ready); if (message.spectator !== undefined) p.isSpectator = Boolean(message.spectator); }
+    } else if (message.type === "removed") { Utils.toast(message.reason || "The host removed you.", "warning"); reset(); App.renderCurrentView(); return;
     } else if (message.type === "room_lock") { roomLocked = Boolean(message.locked);
     } else if (message.type === "paused") { isPaused = true; pausedRemainingMs = Math.max(0, Number(message.remainingMs) || 0); clearInterval(timerInterval);
     } else if (message.type === "resumed") { isPaused = false; deadlineAt = Date.now() + Math.max(0, Number(message.remainingMs) || 0); startAt = deadlineAt - Math.max(0, Number(message.durationMs) || 0); startTimerDisplay();
@@ -2752,6 +2772,8 @@ const Multiplayer = (() => {
       remainingMs:
         status === "playing" ? Math.max(0, deadlineAt - Date.now()) : 0,
       durationMs: deadlineAt - startAt,
+      ready: Boolean(players.get(hostConnections.get(conn))?.ready),
+      spectator: Boolean(players.get(hostConnections.get(conn))?.isSpectator),
       leaderboard: progressLeaderboard(),
     });
   }
@@ -2808,6 +2830,8 @@ const Multiplayer = (() => {
           canonicalQuiz.questions.length,
         connected: player.connected,
         isHost: player.isHost,
+        ready: Boolean(player.ready), isSpectator: Boolean(player.isSpectator),
+        rankProgress: canonicalQuiz.questions.length ? countAnswered(player.answers, canonicalQuiz.questions.length) / canonicalQuiz.questions.length : 0,
       }))
       .sort((a, b) => b.answered - a.answered || a.name.localeCompare(b.name));
   }
@@ -2832,9 +2856,10 @@ const Multiplayer = (() => {
 
   function startQuiz() {
     if (role !== "host" || status !== "lobby") return;
-    hostConnections.forEach((id, conn) => { if (id && conn.open) conn.send({ type: "countdown", count: 3 }); });
-    Utils.toast("Quiz starts in 3 seconds…", "info");
-    setTimeout(() => { if (role === "host" && status === "lobby") beginCurrentQuiz(); }, 3000);
+    const waiting = [...players.values()].filter((p) => p.connected && !p.isHost && !p.isSpectator && !p.ready);
+    if (waiting.length) { Utils.toast(waiting.length + " player(s) are not ready yet.", "warning"); return; }
+    let count = 3; const tick = () => { hostConnections.forEach((id, conn) => { if (id && conn.open) conn.send({ type: "countdown", count }); }); if (count <= 0) { clearInterval(countdownTimer); countdownTimer = null; if (role === "host" && status === "lobby") beginCurrentQuiz(); return; } Utils.toast("Starting in " + count + "…", "info"); count -= 1; };
+    clearInterval(countdownTimer); tick(); countdownTimer = setInterval(tick, 1000);
   }
 
   function startTimerDisplay() {
@@ -2854,6 +2879,10 @@ const Multiplayer = (() => {
     hostConnections.forEach((id, conn) => { if (id && conn.open) conn.send({ type: "room_lock", locked: roomLocked }); });
     App.renderCurrentView(); Utils.toast(roomLocked ? "Room locked." : "Room unlocked.", "success");
   }
+  function setReady(value) { if (role !== "guest" || status !== "lobby" || isSpectator) return; isReady = Boolean(value); if (connection?.open) connection.send({ type: "ready", ready: isReady }); App.renderCurrentView(); }
+  function toggleShuffleQuestions(value) { if (role === "host" && status === "lobby") shuffleQuestions = Boolean(value); }
+  function removePlayer(id) { if (role !== "host" || status !== "lobby" || !id || id === playerId || !players.has(id)) return; hostConnections.forEach((peerId, conn) => { if (peerId === id) { if (conn.open) conn.send({ type: "removed", reason: "The host removed you from this room." }); conn.close(); } }); players.delete(id); publishProgress(); App.renderCurrentView(); }
+
   function pauseQuiz() {
     if (role !== "host" || status !== "playing" || isPaused) return;
     pausedRemainingMs = Math.max(0, deadlineAt - Date.now()); isPaused = true; clearInterval(timerInterval);
@@ -2911,6 +2940,7 @@ const Multiplayer = (() => {
   }
 
   function setAnswer(index, answer) {
+    if (isSpectator) return;
     if (
       status !== "playing" ||
       !publicQuiz ||
@@ -2940,6 +2970,7 @@ const Multiplayer = (() => {
   }
 
   function toggleMultiAnswer(index) {
+    if (isSpectator) return;
     const current = Array.isArray(answers[gameIndex])
       ? [...answers[gameIndex]]
       : [];
@@ -2950,6 +2981,7 @@ const Multiplayer = (() => {
   }
 
   function setTextAnswer(value) {
+    if (isSpectator) return;
     const index = gameIndex;
     answers[index] = value;
     recordCompletion();
@@ -2995,6 +3027,7 @@ const Multiplayer = (() => {
   }
 
   function setMatchingAnswer(leftIndex, rightIndex) {
+    if (isSpectator) return;
     const question = publicQuiz.questions[gameIndex];
     const current = Array.isArray(answers[gameIndex])
       ? [...answers[gameIndex]]
@@ -3435,6 +3468,9 @@ const Multiplayer = (() => {
     confirmEndQuiz,
     shareResults,
     toggleRoomLock,
+    removePlayer,
+    toggleShuffleQuestions,
+    setReady,
     pauseQuiz,
     resumeQuiz,
     toggleQuestionGrid,
