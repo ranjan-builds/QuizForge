@@ -3214,26 +3214,38 @@ const Multiplayer = (() => {
           .filter((player) => Number.isFinite(player.completionMs))
           .sort((a, b) => a.completionMs - b.completionMs)[0]
       : null;
-    return `<div class="space-y-2">${rows
-      .map((player, index) => `
-        <div class="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 p-3 rounded-lg surface-subtle min-w-0">
-          <div class="min-w-0 flex items-center gap-2.5 col-span-2 sm:col-span-1">
-            <span class="w-7 h-7 shrink-0 rounded-lg flex items-center justify-center text-xs font-mono font-semibold ${final && index === 0 ? "bg-amber-500/15 text-amber-400" : "bg-zinc-500/10 text-muted-theme"}">${final ? player.rank : index + 1}</span>
-            <span class="min-w-0 flex-1 text-sm font-medium truncate">${Utils.escapeHTML(player.name)}${player.isHost ? ' <span class="text-[10px] text-muted-theme">(host)</span>' : ""}</span>
-            ${final && fastest?.id === player.id ? '<span class="text-[10px] font-semibold text-amber-400">Fastest</span>' : ""}
-            ${!final && player.isSpectator ? '<span class="text-[10px] text-amber-400">Spectator</span>' : ""}
-            ${!final && !player.isSpectator && player.ready ? '<span class="text-[10px] text-emerald-400">Ready</span>' : ""}
-            ${!final && !player.isSpectator && !player.ready && !player.isHost ? '<span class="text-[10px] text-amber-400">Not ready</span>' : ""}
-            ${!final && player.isComplete ? '<span class="text-[10px] text-emerald-400">Complete</span>' : ""}
-            ${!final && !player.connected ? '<span class="text-[10px] text-amber-400">Offline</span>' : ""}
-            ${!final && role === "host" && (status === "lobby" || status === "playing") && !player.isHost ? `<button onclick="Multiplayer.removePlayer('${player.id}')" class="text-[10px] text-rose-400 underline">Remove</button>` : ""}
-          </div>
-          <div class="min-w-0 text-right">
-            <span class="block text-xs font-mono ${final ? "font-semibold text-indigo-400" : "text-muted-theme"}">${final ? `${player.score}% score · ${player.accuracy}% accuracy` : player.isSpectator ? "Watching live" : `${player.answered}/${publicQuiz?.questions.length || canonicalQuiz?.questions.length || 0} answered`}</span>
-            ${final ? `<span class="block text-[10px] text-muted-theme mt-1 whitespace-normal">${player.correct} correct · ${player.incorrect} incorrect · ${player.unattempted} skipped · ${Number.isFinite(player.completionMs) ? Utils.formatDuration(Math.ceil(player.completionMs / 1000)) : "No completion time"}</span>` : !player.isSpectator && status === "playing" ? `<div class="mt-2 h-1.5 w-full sm:w-28 rounded-full bg-zinc-500/20 overflow-hidden"><div class="h-full rounded-full bg-indigo-500" style="width:${Math.round((player.rankProgress || 0)*100)}%"></div></div>` : ""}
-          </div>
-        </div>
-      `)
+    return `<div class="live-leaderboard-list space-y-2.5">${rows
+      .map((player, index) => {
+        const displayName = String(player.name || "").trim() || (player.isHost ? "Host" : "Player");
+        const statusLabels = [
+          final && fastest?.id === player.id ? '<span class="leaderboard-tag leaderboard-tag-fast">⚡ Fastest</span>' : "",
+          !final && player.isHost ? '<span class="leaderboard-tag leaderboard-tag-host">HOST</span>' : "",
+          !final && player.isSpectator ? '<span class="leaderboard-tag leaderboard-tag-spectator">Spectator</span>' : "",
+          !final && !player.isSpectator && player.ready ? '<span class="leaderboard-tag leaderboard-tag-ready">Ready</span>' : "",
+          !final && !player.isSpectator && !player.ready && !player.isHost ? '<span class="leaderboard-tag leaderboard-tag-waiting">Not ready</span>' : "",
+          !final && player.isComplete ? '<span class="leaderboard-tag leaderboard-tag-ready">Complete</span>' : "",
+          !final && !player.connected ? '<span class="leaderboard-tag leaderboard-tag-waiting">Offline</span>' : "",
+        ].filter(Boolean).join("");
+        const removeButton = !final && role === "host" && (status === "lobby" || status === "playing") && !player.isHost
+          ? `<button onclick="Multiplayer.removePlayer('${player.id}')" class="leaderboard-remove">Remove</button>`
+          : "";
+        const metric = final
+          ? `<strong class="leaderboard-score">${player.score}% <span>score</span> <span class="leaderboard-metric-divider">·</span> ${player.accuracy}% <span>accuracy</span></strong><span class="leaderboard-detail">${player.correct} correct · ${player.incorrect} incorrect · ${player.unattempted} skipped · ${Number.isFinite(player.completionMs) ? Utils.formatDuration(Math.ceil(player.completionMs / 1000)) : "No completion time"}</span>`
+          : player.isSpectator
+            ? '<span class="leaderboard-progress-label">Watching live</span>'
+            : `<span class="leaderboard-progress-label">${player.answered || 0}/${publicQuiz?.questions.length || canonicalQuiz?.questions.length || 0} answered</span>${status === "playing" ? `<div class="leaderboard-progress-track"><div class="leaderboard-progress-fill" style="width:${Math.round((player.rankProgress || 0)*100)}%"></div></div>` : ""}`;
+        return `
+          <article class="leaderboard-player-card ${final && index === 0 ? "leaderboard-winner" : ""}">
+            <div class="leaderboard-player-top">
+              <span class="leaderboard-rank ${final && index === 0 ? "leaderboard-rank-first" : ""}">${final ? player.rank : index + 1}</span>
+              <div class="leaderboard-player-identity">
+                <span class="leaderboard-player-name">${Utils.escapeHTML(displayName)}</span>
+                <div class="leaderboard-player-tags">${statusLabels}${removeButton}</div>
+              </div>
+            </div>
+            <div class="leaderboard-player-stats">${metric}</div>
+          </article>`;
+      })
       .join("")}</div>`;
   }
 
