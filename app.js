@@ -1938,6 +1938,7 @@ const Multiplayer = (() => {
   let isReady = false;
   let shuffleQuestions = false;
   let countdownTimer = null;
+  let countdownCount = null;
 
   function makePlayerId(code) {
     const key = `quizforge-player-${code}`;
@@ -2727,7 +2728,7 @@ const Multiplayer = (() => {
     } else if (message.type === "room_lock") { roomLocked = Boolean(message.locked);
     } else if (message.type === "paused") { isPaused = true; pausedRemainingMs = Math.max(0, Number(message.remainingMs) || 0); clearInterval(timerInterval);
     } else if (message.type === "resumed") { isPaused = false; deadlineAt = Date.now() + Math.max(0, Number(message.remainingMs) || 0); startAt = deadlineAt - Math.max(0, Number(message.durationMs) || 0); startTimerDisplay();
-    } else if (message.type === "countdown") { Utils.toast(message.count > 0 ? "Starting in " + message.count + "…" : "GO!", "info");
+    } else if (message.type === "countdown") { countdownCount = Number(message.count) > 0 ? Number(message.count) : null; Utils.toast(message.count > 0 ? "Starting in " + message.count + "…" : "GO!", "info"); if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
     } else if (message.type === "progress") {
       if (status === "ended") return;
       leaderboard = Array.isArray(message.leaderboard)
@@ -2869,7 +2870,7 @@ const Multiplayer = (() => {
     if (role !== "host" || status !== "lobby") return;
     const waiting = [...players.values()].filter((p) => p.connected && !p.isHost && !p.isSpectator && !p.ready);
     if (waiting.length) { Utils.toast(waiting.length + " player(s) are not ready yet.", "warning"); return; }
-    let count = 3; const tick = () => { hostConnections.forEach((id, conn) => { if (id && conn.open) conn.send({ type: "countdown", count }); }); if (count <= 0) { clearInterval(countdownTimer); countdownTimer = null; if (role === "host" && status === "lobby") beginCurrentQuiz(); return; } Utils.toast("Starting in " + count + "…", "info"); count -= 1; };
+    let count = 3; const tick = () => { countdownCount = count > 0 ? count : null; hostConnections.forEach((id, conn) => { if (id && conn.open) conn.send({ type: "countdown", count }); }); if (count <= 0) { clearInterval(countdownTimer); countdownTimer = null; if (role === "host" && status === "lobby") beginCurrentQuiz(); return; } Utils.toast("Starting in " + count + "…", "info"); if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView(); count -= 1; };
     clearInterval(countdownTimer); tick(); countdownTimer = setInterval(tick, 1000);
   }
 
@@ -3208,10 +3209,10 @@ const Multiplayer = (() => {
       : null;
     return `<div class="space-y-2">${rows
       .map((player, index) => `
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 p-3 rounded-lg surface-subtle min-w-0">
-          <div class="min-w-0 flex-1 flex flex-wrap items-center gap-2.5">
+        <div class="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 p-3 rounded-lg surface-subtle min-w-0">
+          <div class="min-w-0 flex items-center gap-2.5 col-span-2 sm:col-span-1">
             <span class="w-7 h-7 shrink-0 rounded-lg flex items-center justify-center text-xs font-mono font-semibold ${final && index === 0 ? "bg-amber-500/15 text-amber-400" : "bg-zinc-500/10 text-muted-theme"}">${final ? player.rank : index + 1}</span>
-            <span class="min-w-0 flex-1 text-sm font-medium whitespace-normal break-words [overflow-wrap:anywhere]">${Utils.escapeHTML(player.name)}${player.isHost ? ' <span class="text-[10px] text-muted-theme">(host)</span>' : ""}</span>
+            <span class="min-w-0 flex-1 text-sm font-medium truncate">${Utils.escapeHTML(player.name)}${player.isHost ? ' <span class="text-[10px] text-muted-theme">(host)</span>' : ""}</span>
             ${final && fastest?.id === player.id ? '<span class="text-[10px] font-semibold text-amber-400">Fastest</span>' : ""}
             ${!final && player.isSpectator ? '<span class="text-[10px] text-amber-400">Spectator</span>' : ""}
             ${!final && !player.isSpectator && player.ready ? '<span class="text-[10px] text-emerald-400">Ready</span>' : ""}
@@ -3220,7 +3221,7 @@ const Multiplayer = (() => {
             ${!final && !player.connected ? '<span class="text-[10px] text-amber-400">Offline</span>' : ""}
             ${!final && role === "host" && (status === "lobby" || status === "playing") && !player.isHost ? `<button onclick="Multiplayer.removePlayer('${player.id}')" class="text-[10px] text-rose-400 underline">Remove</button>` : ""}
           </div>
-          <div class="min-w-0 sm:shrink-0 text-left sm:text-right">
+          <div class="min-w-0 text-right">
             <span class="block text-xs font-mono ${final ? "font-semibold text-indigo-400" : "text-muted-theme"}">${final ? `${player.score}% score · ${player.accuracy}% accuracy` : player.isSpectator ? "Watching live" : `${player.answered}/${publicQuiz?.questions.length || canonicalQuiz?.questions.length || 0} answered`}</span>
             ${final ? `<span class="block text-[10px] text-muted-theme mt-1 whitespace-normal">${player.correct} correct · ${player.incorrect} incorrect · ${player.unattempted} skipped · ${Number.isFinite(player.completionMs) ? Utils.formatDuration(Math.ceil(player.completionMs / 1000)) : "No completion time"}</span>` : !player.isSpectator && status === "playing" ? `<div class="mt-2 h-1.5 w-full sm:w-28 rounded-full bg-zinc-500/20 overflow-hidden"><div class="h-full rounded-full bg-indigo-500" style="width:${Math.round((player.rankProgress || 0)*100)}%"></div></div>` : ""}
           </div>
@@ -3260,8 +3261,9 @@ const Multiplayer = (() => {
             </div>
           </div>
           <div class="p-4 rounded-lg surface-subtle flex flex-wrap items-center justify-between gap-3">
+            ${countdownCount !== null ? `<div class="w-full flex items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-400"><span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>Starting quiz in ${countdownCount}…</div>` : ""}
             <div><p class="text-sm font-medium">${Utils.escapeHTML(canonicalQuiz?.title || publicQuiz?.title || "Quiz room")}</p><p class="text-xs text-muted-theme mt-1">${role === "host" ? `${canonicalQuiz?.questions.length || 0} questions · ${playerName}` : `${playerName} · ${networkState}`}</p></div>
-            ${role === "host" ? `<div class="flex gap-2"><button onclick="Multiplayer.toggleRoomLock()" class="px-3 py-2 rounded-lg text-xs border border-theme">${roomLocked ? "Unlock Room" : "Lock Room"}</button><button onclick="Multiplayer.startQuiz()" ${networkState !== "connected" || [...players.values()].some(p => p.connected && !p.isHost && !p.isSpectator && !p.ready) ? "disabled" : ""} class="px-4 py-2.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50">Start Quiz</button><label class="flex items-center gap-1.5 text-[11px] text-muted-theme"><input type="checkbox" ${shuffleQuestions ? "checked" : ""} onchange="Multiplayer.toggleShuffleQuestions(this.checked)" /> Shuffle</label></div>` : isSpectator ? `<span class="text-xs text-amber-400">Spectator · Watching only</span>` : `<button onclick="Multiplayer.setReady(${!isReady})" class="px-3 py-2 rounded-lg text-xs border border-theme">${isReady ? "Ready ✓" : "I am Ready"}</button><span class="text-xs text-muted-theme">${networkState === "connected" ? "Connected" : "Connecting…"}</span>`}
+            ${role === "host" ? `<div class="flex gap-2"><button onclick="Multiplayer.toggleRoomLock()" class="px-3 py-2 rounded-lg text-xs border border-theme">${roomLocked ? "Unlock Room" : "Lock Room"}</button><button onclick="Multiplayer.startQuiz()" ${networkState !== "connected" || [...players.values()].some(p => p.connected && !p.isHost && !p.isSpectator && !p.ready) ? "disabled" : ""} class="px-4 py-2.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50">Start Quiz</button><label class="flex items-center gap-1.5 text-[11px] text-muted-theme"><input type="checkbox" ${shuffleQuestions ? "checked" : ""} onchange="Multiplayer.toggleShuffleQuestions(this.checked)" /> Shuffle</label></div>` : isSpectator ? `<span class="text-xs text-amber-400">Spectator · Watching only</span>` : `<button onclick="Multiplayer.setReady(${!isReady})" class="px-4 py-2.5 rounded-lg text-xs font-bold border ${isReady ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400" : "border-rose-500 bg-rose-600 text-white animate-pulse shadow-lg shadow-rose-500/20"}">${isReady ? "Ready ✓" : "🔴 READY UP"}</button><span class="text-xs text-muted-theme">${networkState === "connected" ? "Connected" : "Connecting…"}</span>`}
           </div>
           <section><div class="flex items-center justify-between mb-3"><h3 class="text-xs font-semibold uppercase tracking-wider text-muted-theme">Players</h3><span class="text-xs text-muted-theme">${progressLeaderboardForView().length} joined</span></div>${renderLeaderboard()}</section>
           ${role === "host" ? '<p class="text-[11px] text-muted-theme">The quiz starts with a synchronized timer. Scores and correct answers stay hidden until the room ends.</p>' : ""}
