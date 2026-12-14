@@ -2726,7 +2726,7 @@ const Multiplayer = (() => {
     } else if (message.type === "room_lock") { roomLocked = Boolean(message.locked);
     } else if (message.type === "paused") { isPaused = true; pausedRemainingMs = Math.max(0, Number(message.remainingMs) || 0); clearInterval(timerInterval);
     } else if (message.type === "resumed") { isPaused = false; deadlineAt = Date.now() + Math.max(0, Number(message.remainingMs) || 0); startAt = deadlineAt - Math.max(0, Number(message.durationMs) || 0); startTimerDisplay();
-    } else if (message.type === "countdown") { Utils.toast("Quiz starting…", "info");
+    } else if (message.type === "countdown") { Utils.toast(message.count > 0 ? "Starting in " + message.count + "…" : "GO!", "info");
     } else if (message.type === "progress") {
       if (status === "ended") return;
       leaderboard = Array.isArray(message.leaderboard)
@@ -2891,7 +2891,7 @@ const Multiplayer = (() => {
   }
   function setReady(value) { if (role !== "guest" || status !== "lobby" || isSpectator) return; isReady = Boolean(value); if (connection?.open) connection.send({ type: "ready", ready: isReady }); App.renderCurrentView(); }
   function toggleShuffleQuestions(value) { if (role === "host" && status === "lobby") shuffleQuestions = Boolean(value); }
-  function removePlayer(id) { if (role !== "host" || status !== "lobby" || !id || id === playerId || !players.has(id)) return; hostConnections.forEach((peerId, conn) => { if (peerId === id) { if (conn.open) conn.send({ type: "removed", reason: "The host removed you from this room." }); conn.close(); } }); players.delete(id); publishProgress(); App.renderCurrentView(); }
+  function removePlayer(id) { if (role !== "host" || (status !== "lobby" && status !== "playing") || !id || id === playerId || !players.has(id)) return; hostConnections.forEach((peerId, conn) => { if (peerId === id) { if (conn.open) conn.send({ type: "removed", reason: "The host removed you from this room." }); conn.close(); } }); players.delete(id); publishProgress(); App.renderCurrentView(); }
 
   function pauseQuiz() {
     if (role !== "host" || status !== "playing" || isPaused) return;
@@ -3081,7 +3081,7 @@ const Multiplayer = (() => {
   }
 
   function sendReaction(emoji) {
-    if (status !== "playing" || !REACTIONS.includes(emoji)) return;
+    if (status !== "playing" || isSpectator || !REACTIONS.includes(emoji)) return;
     if (Date.now() - lastReactionAt < 1000) return;
     lastReactionAt = Date.now();
     if (role === "host") {
@@ -3217,7 +3217,7 @@ const Multiplayer = (() => {
             ${!final && !player.isSpectator && !player.ready && !player.isHost ? '<span class="text-[10px] text-amber-400">Not ready</span>' : ""}
             ${!final && player.isComplete ? '<span class="text-[10px] text-emerald-400">Complete</span>' : ""}
             ${!final && !player.connected ? '<span class="text-[10px] text-amber-400">Offline</span>' : ""}
-            ${!final && role === "host" && status === "lobby" && !player.isHost ? `<button onclick="Multiplayer.removePlayer('${player.id}')" class="text-[10px] text-rose-400 underline">Remove</button>` : ""}
+            ${!final && role === "host" && (status === "lobby" || status === "playing") && !player.isHost ? `<button onclick="Multiplayer.removePlayer('${player.id}')" class="text-[10px] text-rose-400 underline">Remove</button>` : ""}
           </div>
           <div class="min-w-0 sm:shrink-0 text-left sm:text-right">
             <span class="block text-xs font-mono ${final ? "font-semibold text-indigo-400" : "text-muted-theme"}">${final ? `${player.score}% score · ${player.accuracy}% accuracy` : player.isSpectator ? "Watching live" : `${player.answered}/${publicQuiz?.questions.length || canonicalQuiz?.questions.length || 0} answered`}</span>
