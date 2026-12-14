@@ -3119,17 +3119,17 @@ const Multiplayer = (() => {
       : null;
     return `<div class="space-y-2">${rows
       .map((player, index) => `
-        <div class="flex items-center justify-between gap-3 p-3 rounded-lg surface-subtle">
-          <div class="min-w-0 flex items-center gap-2.5">
-            <span class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-mono font-semibold ${final && index === 0 ? "bg-amber-500/15 text-amber-400" : "bg-zinc-500/10 text-muted-theme"}">${final ? player.rank : index + 1}</span>
-            <span class="truncate text-sm font-medium">${Utils.escapeHTML(player.name)}${player.isHost ? ' <span class="text-[10px] text-muted-theme">(host)</span>' : ""}</span>
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 p-3 rounded-lg surface-subtle min-w-0">
+          <div class="min-w-0 flex-1 flex flex-wrap items-center gap-2.5">
+            <span class="w-7 h-7 shrink-0 rounded-lg flex items-center justify-center text-xs font-mono font-semibold ${final && index === 0 ? "bg-amber-500/15 text-amber-400" : "bg-zinc-500/10 text-muted-theme"}">${final ? player.rank : index + 1}</span>
+            <span class="min-w-0 flex-1 text-sm font-medium whitespace-normal break-words [overflow-wrap:anywhere]">${Utils.escapeHTML(player.name)}${player.isHost ? ' <span class="text-[10px] text-muted-theme">(host)</span>' : ""}</span>
             ${final && fastest?.id === player.id ? '<span class="text-[10px] font-semibold text-amber-400">Fastest</span>' : ""}
             ${!final && player.isComplete ? '<span class="text-[10px] text-emerald-400">Complete</span>' : ""}
             ${!final && !player.connected ? '<span class="text-[10px] text-amber-400">Offline</span>' : ""}
           </div>
-          <div class="shrink-0 text-right">
+          <div class="min-w-0 sm:shrink-0 text-left sm:text-right">
             <span class="block text-xs font-mono ${final ? "font-semibold text-indigo-400" : "text-muted-theme"}">${final ? `${player.score}% score · ${player.accuracy}% accuracy` : `${player.answered}/${publicQuiz?.questions.length || canonicalQuiz?.questions.length || 0} answered`}</span>
-            ${final ? `<span class="block text-[10px] text-muted-theme mt-1">${player.correct} correct · ${player.incorrect} incorrect · ${player.unattempted} skipped · ${Number.isFinite(player.completionMs) ? Utils.formatDuration(Math.ceil(player.completionMs / 1000)) : "No completion time"}</span>` : ""}
+            ${final ? `<span class="block text-[10px] text-muted-theme mt-1 whitespace-normal">${player.correct} correct · ${player.incorrect} incorrect · ${player.unattempted} skipped · ${Number.isFinite(player.completionMs) ? Utils.formatDuration(Math.ceil(player.completionMs / 1000)) : "No completion time"}</span>` : ""}
           </div>
         </div>
       `)
@@ -3254,7 +3254,7 @@ const Multiplayer = (() => {
     return `<div class="max-w-6xl mx-auto space-y-4">
       <div class="surface-card rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div class="min-w-0"><span class="px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-400 text-[11px]">${Utils.escapeHTML(quiz.subject || "Quiz")}</span><h2 class="text-sm sm:text-base font-semibold truncate mt-1">${Utils.escapeHTML(quiz.title)}</h2><p class="text-xs text-muted-theme mt-1">Question ${gameIndex + 1} of ${quiz.questions.length} · ${answeredCount} answered by you</p></div>
-        <div class="flex items-center gap-3"><div class="flex items-center gap-2 px-3 py-2 rounded-lg surface-subtle font-mono text-sm"><i data-lucide="timer" class="w-4 h-4 text-indigo-400"></i><span id="multiplayer-timer">${Utils.formatDuration(Math.max(0, Math.ceil((deadlineAt - Date.now()) / 1000)))}</span></div><span class="hidden sm:inline text-xs ${networkState === "connected" ? "text-emerald-400" : "text-amber-400"}">${networkState === "connected" ? "Connected" : "Reconnecting…"}</span>${role === "host" ? `<button onclick="Multiplayer.finishQuiz()" class="px-3 py-2 rounded-lg text-xs font-medium bg-emerald-600 text-white">End Quiz</button>` : ""}</div>
+        <div class="flex items-center gap-3"><div class="flex items-center gap-2 px-3 py-2 rounded-lg surface-subtle font-mono text-sm"><i data-lucide="timer" class="w-4 h-4 text-indigo-400"></i><span id="multiplayer-timer">${Utils.formatDuration(Math.max(0, Math.ceil((deadlineAt - Date.now()) / 1000)))}</span></div><span class="hidden sm:inline text-xs ${networkState === "connected" ? "text-emerald-400" : "text-amber-400"}">${networkState === "connected" ? "Connected" : "Reconnecting…"}</span></div>
       </div>
       <div class="w-full h-1.5 rounded-full bg-zinc-500/20 overflow-hidden"><div class="h-full bg-indigo-600" style="width:${Math.round(((gameIndex + 1) / quiz.questions.length) * 100)}%"></div></div>
       <div class="space-y-1" aria-live="polite">${reactionFeed.map((reaction) => `<div class="inline-flex items-center gap-2 px-3 py-2 mr-2 rounded-full surface-card border border-theme text-sm"><span aria-hidden="true">${reaction.emoji}</span><span>${Utils.escapeHTML(reaction.name)} reacted</span></div>`).join("")}</div>
@@ -3263,7 +3263,7 @@ const Multiplayer = (() => {
           <div class="flex flex-wrap items-center justify-between gap-2"><span class="px-2 py-1 rounded surface-subtle text-[11px] uppercase font-mono">${Utils.escapeHTML(question.type.replace("_", " "))}</span><span class="text-xs text-muted-theme">${Utils.escapeHTML(question.topic || "")}</span></div>
           <h3 class="text-base sm:text-lg font-medium leading-relaxed"><span class="font-mono text-indigo-400 mr-2">Q${gameIndex + 1}.</span>${Utils.escapeHTML(question.question)}</h3>
           <div class="space-y-2.5">${renderGameControls(question, answer)}</div>
-          <div class="pt-4 border-t border-theme flex justify-between gap-3"><button onclick="Multiplayer.goToQuestion(${gameIndex - 1})" ${gameIndex === 0 ? "disabled" : ""} class="px-3.5 py-2 rounded-lg text-xs border border-theme disabled:opacity-40">Previous</button><button onclick="Multiplayer.goToQuestion(${gameIndex + 1})" ${gameIndex >= quiz.questions.length - 1 ? "disabled" : ""} class="px-3.5 py-2 rounded-lg text-xs bg-indigo-600 text-white disabled:opacity-40">Next</button></div>
+          <div class="pt-4 border-t border-theme flex justify-between gap-3"><button onclick="Multiplayer.goToQuestion(${gameIndex - 1})" ${gameIndex === 0 ? "disabled" : ""} class="px-3.5 py-2 rounded-lg text-xs border border-theme disabled:opacity-40">Previous</button>${gameIndex === quiz.questions.length - 1 ? (role === "host" ? `<button onclick="Multiplayer.finishQuiz()" class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">End Quiz</button>` : `<span class="px-3.5 py-2 rounded-lg text-xs text-muted-theme">Waiting for host to end quiz</span>`) : `<button onclick="Multiplayer.goToQuestion(${gameIndex + 1})" class="px-3.5 py-2 rounded-lg text-xs bg-indigo-600 text-white">Next</button>`}</div>
         </section>
         <aside class="surface-card rounded-xl p-4 sm:p-5 space-y-4 h-fit"><div><h3 class="text-xs font-semibold uppercase tracking-wider text-muted-theme">Live leaderboard</h3><p class="text-[11px] text-muted-theme mt-1">Progress only — scores unlock at the end.</p></div>${renderLeaderboard()}<div class="pt-3 border-t border-theme"><p class="text-[11px] font-medium text-muted-theme mb-2">Send a reaction</p><div class="flex items-center gap-2">${REACTIONS.map((emoji) => `<button type="button" onclick="Multiplayer.sendReaction('${emoji}')" aria-label="Send reaction ${emoji}" title="Send reaction" class="w-9 h-9 rounded-lg border border-theme hover:bg-zinc-500/10 text-lg">${emoji}</button>`).join("")}</div></div><div class="grid grid-cols-5 gap-2 pt-3 border-t border-theme">${quiz.questions.map((_, index) => `<button onclick="Multiplayer.goToQuestion(${index})" class="h-8 rounded-lg border text-xs font-mono ${index === gameIndex ? "border-indigo-500 bg-indigo-500/15 text-indigo-400" : answers[index] !== undefined ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400" : "border-theme text-muted-theme"}">${index + 1}</button>`).join("")}</div></aside>
       </div>
