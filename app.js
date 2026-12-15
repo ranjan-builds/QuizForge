@@ -2186,6 +2186,7 @@ const Multiplayer = (() => {
   }
 
   function setHostQuizMode(mode) {
+    if (mode === "preloaded" && !TestSeriesAccess.isOwner()) { Utils.toast("Test Series is available only to the owner.", "warning"); return; }
     if (isGeneratingHostQuiz) return;
     if (mode === "saved" && !StorageService.getQuizzes().length) {
       Utils.toast("Save a quiz first or choose another source.", "info");
@@ -2200,6 +2201,7 @@ const Multiplayer = (() => {
   }
 
   async function createRoomFromPreloaded(path, name) {
+    if (!TestSeriesAccess.isOwner()) { Utils.toast("Only the owner can host a Test Series.", "warning"); return; }
     if (!path) {
       Utils.toast("Choose a preloaded question set first.", "warning");
       return;
@@ -3295,7 +3297,7 @@ const Multiplayer = (() => {
     const preloadedSets = typeof PreloadedQuestions !== "undefined"
       ? PreloadedQuestions.getQuizSets()
       : [];
-    if (!preloadedCatalogSyncStarted && typeof PreloadedQuestions !== "undefined") {
+    if (TestSeriesAccess.isOwner() && !preloadedCatalogSyncStarted && typeof PreloadedQuestions !== "undefined") {
       preloadedCatalogSyncStarted = true;
       PreloadedQuestions.sync().then(() => {
         if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
@@ -3303,7 +3305,7 @@ const Multiplayer = (() => {
     }
     const showHostQuizGenerator =
       (!quizzes.length && hostQuizMode !== "preloaded") || hostQuizMode === "generate";
-    const showPreloadedQuiz = hostQuizMode === "preloaded";
+    const showPreloadedQuiz = hostQuizMode === "preloaded" && TestSeriesAccess.isOwner();
     const queryCode = new URLSearchParams(window.location.search).get("room") || "";
     return `<div class="max-w-4xl mx-auto space-y-6">
       <div>
@@ -3330,7 +3332,7 @@ const Multiplayer = (() => {
           <div class="flex items-center gap-3"><span class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center"><i data-lucide="radio" class="w-5 h-5"></i></span><div><h3 class="font-semibold">Host a quiz</h3><p class="text-xs text-muted-theme">Use a saved quiz or generate one with AI</p></div></div>
           <div class="grid grid-cols-2 gap-2">
             <button type="button" onclick="Multiplayer.setHostQuizMode('saved')" ${quizzes.length ? "" : "disabled"} class="px-3 py-2 rounded-lg text-xs font-medium border ${hostQuizMode === "saved" && !showHostQuizGenerator ? "border-indigo-500 bg-indigo-500/10 text-indigo-400" : "border-theme text-muted-theme"} disabled:opacity-50">Saved Quiz</button>
-            <button type="button" onclick="Multiplayer.setHostQuizMode('preloaded')" class="px-3 py-2 rounded-lg text-xs font-medium border ${showPreloadedQuiz ? "border-indigo-500 bg-indigo-500/10 text-indigo-400" : "border-theme text-muted-theme"}">Preloaded Quiz</button>
+            <button type="button" onclick="Multiplayer.setHostQuizMode('preloaded')" class="px-3 py-2 rounded-lg text-xs font-medium border ${showPreloadedQuiz ? "border-indigo-500 bg-indigo-500/10 text-indigo-400" : "border-theme text-muted-theme"}">Test Series</button>
             <button type="button" onclick="Multiplayer.setHostQuizMode('generate')" class="px-3 py-2 rounded-lg text-xs font-medium border ${showHostQuizGenerator ? "border-indigo-500 bg-indigo-500/10 text-indigo-400" : "border-theme text-muted-theme"}">Generate with AI</button>
           </div>
           ${showHostQuizGenerator ? `
@@ -4087,7 +4089,7 @@ const App = (() => {
       subtitle: "Overview of your AI quiz studio and learning metrics",
     },
     preloaded: {
-      title: "Preloaded Questions",
+      title: "Test Series",
       subtitle: "Browse and practice question sets synced from your GitHub repository",
     },
     generate: {
@@ -4179,6 +4181,7 @@ const App = (() => {
   }
 
   function navigate(route) {
+    if (route === "preloaded" && !TestSeriesAccess.isOwner()) { Utils.toast("Test Series is private. Ask the host to start a multiplayer room.", "info"); route = "dashboard"; }
     AnalyticsEngine.destroyCharts();
     currentRoute = route;
     toggleSidebar(false);
@@ -4214,6 +4217,7 @@ const App = (() => {
         main.innerHTML = renderDashboardView();
         break;
       case "preloaded":
+        if (!TestSeriesAccess.isOwner()) { main.innerHTML = ""; navigate("dashboard"); return; }
         main.innerHTML = PreloadedQuestions.renderView();
         PreloadedQuestions.bindEvents();
         break;
