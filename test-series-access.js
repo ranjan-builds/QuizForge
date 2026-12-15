@@ -21,7 +21,7 @@
     } catch (error) { console.warn("Could not verify private Test Series link.", error); }
   }
   const style = document.createElement("style");
-  style.textContent = "body:not(.test-series-owner) button[onclick*=\\"setHostQuizMode(\\\'preloaded\\\')\\"]{display:none!important}";
+  style.textContent = 'body:not(.test-series-owner) button[onclick*=\"preloaded\"]{display:none!important}';
   document.head.appendChild(style);
   window.TestSeriesAccess = Object.freeze({ isOwner, lock() { try { localStorage.removeItem(ACCESS_KEY); } catch {} updateUI(); } });
   verifyPrivateLink().finally(updateUI);
