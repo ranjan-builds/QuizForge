@@ -147,7 +147,8 @@ const PreloadedQuestions = (() => {
       </article>`;
     }).join("");
     return `
-      <section class="space-y-6">
+      <section class="test-series-page space-y-6">
+        <style>.test-series-page article{background:var(--bg-card);box-shadow:0 6px 24px #00000009;transition:transform .2s,border-color .2s,box-shadow .2s}.test-series-page article:hover{transform:translateY(-3px);border-color:var(--accent);box-shadow:0 14px 30px #00000014}.test-series-page input,.test-series-page select{background:var(--bg-subtle);color:var(--text-primary);border:1px solid var(--border-color)}.test-series-page button:focus-visible,.test-series-page input:focus-visible,.test-series-page select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}</style>
         <div class="surface-card rounded-2xl p-5 sm:p-6">
           <div class="flex flex-wrap items-start justify-between gap-4">
             <div><div class="flex items-center gap-2 text-emerald-500 text-xs font-semibold uppercase tracking-wider"><i data-lucide="database" class="w-4 h-4"></i> GitHub Question Library</div>
