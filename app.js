@@ -4827,10 +4827,8 @@ const App = (() => {
                       <div class="space-y-5">
                         <!-- Question Meta & Bookmark -->
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                          <div class="flex flex-wrap items-center gap-2 text-[11px]">
-                            <span class="px-2 py-0.5 rounded surface-subtle font-mono uppercase">${q.type.replace("_", " ")}</span>
-                            <span class="px-2 py-0.5 rounded surface-subtle">${Utils.escapeHTML(q.difficulty)}</span>
-                            ${q.topic ? `<span class="px-2 py-0.5 rounded surface-subtle text-muted-theme">${Utils.escapeHTML(q.topic)}</span>` : ""}
+                          <div class="flex items-center gap-2 text-[11px]">
+                            <span class="text-xs text-muted-theme">Question ${currentIndex + 1} of ${total}</span>
                           </div>
                           <div class="flex items-center gap-1.5">
                             ${
