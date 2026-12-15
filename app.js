@@ -4780,10 +4780,7 @@ const App = (() => {
             <!-- Top Exam Control Header -->
             <div class="surface-card rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
               <div class="min-w-0">
-                <div class="flex items-center gap-2">
-                  <span class="px-2 py-0.5 rounded text-[11px] font-medium bg-indigo-500/10 text-indigo-400">${Utils.escapeHTML(quiz.subject)}</span>
-                  <span class="text-xs text-muted-theme">Question ${currentIndex + 1} of ${total}</span>
-                </div>
+                <p class="text-xs text-muted-theme">Question ${currentIndex + 1} of ${total}</p>
                 <h2 class="text-sm sm:text-base font-semibold truncate mt-1">${Utils.escapeHTML(quiz.title)}</h2>
               </div>
 
@@ -4827,9 +4824,6 @@ const App = (() => {
                       <div class="space-y-5">
                         <!-- Question Meta & Bookmark -->
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                          <div class="flex items-center gap-2 text-[11px]">
-                            <span class="text-xs text-muted-theme">Question ${currentIndex + 1} of ${total}</span>
-                          </div>
                           <div class="flex items-center gap-1.5">
                             ${
                               q.hint
