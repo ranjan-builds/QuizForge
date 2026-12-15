@@ -11,6 +11,7 @@ const PreloadedQuestions = (() => {
   let selectedSubject = "ALL";
   let selectedDifficulty = "ALL";
   let searchTerm = "";
+  let sortOrder = "newest";
   let syncing = false;
   let syncStarted = false;
   let lastSync = null;
@@ -36,6 +37,16 @@ const PreloadedQuestions = (() => {
 
   function rawUrl(path) {
     return RAW + path.split("/").map(encodeURIComponent).join("/");
+  }
+
+  async function loadLastUpdated(file) {
+    try {
+      const url = `https://api.github.com/repos/${OWNER}/${REPO}/commits?path=${encodeURIComponent(file.path)}&per_page=1`;
+      const response = await fetch(url, { headers: { Accept: "application/vnd.github+json" }, cache: "no-cache" });
+      if (!response.ok) throw new Error(`Commit metadata request failed (${response.status})`);
+      const commits = await response.json();
+      file.lastUpdated = commits[0]?.commit?.committer?.date || commits[0]?.commit?.author?.date || null;
+    } catch (error) { console.warn(`Could not read update date for ${file.path}:`, error); }
   }
 
   async function loadMetadata(file) {
@@ -81,7 +92,7 @@ const PreloadedQuestions = (() => {
         .sort((a,b) => a.path.localeCompare(b.path));
       saveCache();
       if (status) status.textContent = `Found ${files.length} sets · Reading quiz details…`;
-      await Promise.allSettled(files.filter(file => !file.metadataLoaded).map(loadMetadata));
+      await Promise.allSettled(files.map(file => Promise.all([file.metadataLoaded ? Promise.resolve() : loadMetadata(file), loadLastUpdated(file)])));
       lastSync = new Date().toISOString();
       saveCache();
       if (status) status.textContent = `Synced just now · ${files.length} question sets`;
@@ -114,7 +125,7 @@ const PreloadedQuestions = (() => {
 
   function renderView() {
     readCache();
-    const folderOptions = folders().map(folder => `<option value="${esc(folder)}" ${selectedFolder === folder ? "selected" : ""}>${esc(folder)}</option>`).join("");
+    const folderOptions = folders().map(folder => `<button type="button" data-series-folder="${esc(folder)}" class="px-3 py-2 rounded-full text-xs font-semibold border transition-colors ${selectedFolder === folder ? "bg-emerald-600 text-white border-emerald-600" : "surface-subtle border-theme text-muted-theme hover:border-emerald-500"}">${esc(folder.replace(/[-_]/g, " "))}</button>`).join("");
     const subjectOptions = subjects().map(subject => `<option value="${esc(subject)}" ${selectedSubject === subject ? "selected" : ""}>${esc(subject)}</option>`).join("");
     const difficultyOptions = difficulties().map(level => `<option value="${esc(level)}" ${selectedDifficulty === level ? "selected" : ""}>${esc(level)}</option>`).join("");
     const filtered = files.filter(file =>
@@ -122,36 +133,38 @@ const PreloadedQuestions = (() => {
       (selectedSubject === "ALL" || file.subject === selectedSubject) &&
       (selectedDifficulty === "ALL" || file.difficulty === selectedDifficulty) &&
       (file.name + " " + file.folder + " " + file.path + " " + (file.subject || "") + " " + (file.difficulty || "")).toLowerCase().includes(searchTerm.toLowerCase())
-    );
+    ).sort((a, b) => sortOrder === "oldest" ? (Date.parse(a.lastUpdated || 0) || 0) - (Date.parse(b.lastUpdated || 0) || 0) : sortOrder === "az" ? a.name.localeCompare(b.name) : (Date.parse(b.lastUpdated || 0) || 0) - (Date.parse(a.lastUpdated || 0) || 0));
     const cards = filtered.map(file => {
       const details = file.metadataLoaded
         ? `<span class="inline-flex items-center gap-1"><i data-lucide="list-checks" class="w-3.5 h-3.5"></i>${file.questionCount} Questions</span><span class="inline-flex items-center gap-1"><i data-lucide="clock-3" class="w-3.5 h-3.5"></i>${esc(formatTime(file.timerMinutes))}</span>`
         : `<span class="text-muted-theme">Loading quiz details…</span>`;
+      const updated = file.lastUpdated ? new Date(file.lastUpdated).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "Date unavailable";
       return `
       <article class="surface-card rounded-2xl p-4 sm:p-5 flex flex-col gap-3 border border-theme hover:border-emerald-500/40 hover:-translate-y-0.5 transition-all duration-200">
-        <div class="flex items-start justify-between gap-2"><h3 class="font-semibold text-base break-words">${esc(file.name)}</h3><span class="shrink-0 rounded-full px-2 py-1 text-[10px] bg-emerald-500/10 text-emerald-500">${esc(file.difficulty || "Mixed")}</span></div>
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-theme">${details}<span class="inline-flex items-center gap-1"><i data-lucide="folder" class="w-3.5 h-3.5"></i>${esc(file.folder)}</span></div>
-        <button type="button" data-preloaded-start="${esc(file.path)}" class="w-full rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold py-2.5">Start Quiz</button>
+        <div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="text-[10px] uppercase tracking-wider font-semibold text-emerald-500 mb-1">${esc(file.folder.replace(/[-_]/g, " "))}</p><h3 class="font-semibold text-base break-words">${esc(file.name)}</h3></div><span class="shrink-0 rounded-full px-2 py-1 text-[10px] bg-emerald-500/10 text-emerald-500">${esc(file.difficulty || "Mixed")}</span></div>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-theme">${details}</div><p class="text-[11px] text-muted-theme">Updated ${esc(updated)}</p>
+        <button type="button" data-preloaded-start="${esc(file.path)}" class="w-full rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold py-3">Test <i data-lucide="arrow-up-right" class="inline w-4 h-4 ml-1"></i></button>
       </article>`;
     }).join("");
     return `
-      <section class="space-y-6">
+      <section class="test-series-page space-y-6">
+        <style>.test-series-page article{background:var(--bg-card);box-shadow:0 6px 24px #00000009;transition:transform .2s,border-color .2s,box-shadow .2s}.test-series-page article:hover{transform:translateY(-3px);border-color:var(--accent);box-shadow:0 14px 30px #00000014}.test-series-page input,.test-series-page select{background:var(--bg-subtle);color:var(--text-primary);border:1px solid var(--border-color)}.test-series-page button:focus-visible,.test-series-page input:focus-visible,.test-series-page select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}</style>
         <div class="surface-card rounded-2xl p-5 sm:p-6">
           <div class="flex flex-wrap items-start justify-between gap-4">
             <div><div class="flex items-center gap-2 text-emerald-500 text-xs font-semibold uppercase tracking-wider"><i data-lucide="database" class="w-4 h-4"></i> GitHub Question Library</div>
-              <h2 class="text-xl sm:text-2xl font-bold mt-2">Preloaded Questions</h2>
-              <p class="text-sm text-muted-theme mt-1">Practice from your synced question repository.</p></div>
+              <h2 class="text-xl sm:text-2xl font-bold mt-2">Test Series</h2>
+              <p class="text-sm text-muted-theme mt-1">Choose a subject, pick a test, or host it for friends in Multiplayer.</p></div>
             <button id="preloaded-refresh" class="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-theme text-sm hover:bg-zinc-500/10"><i data-lucide="refresh-cw" class="w-4 h-4"></i> Sync now</button>
           </div>
           <div class="flex flex-wrap gap-3 mt-5 text-xs text-muted-theme"><span class="px-3 py-2 rounded-lg surface-subtle">${files.length} question sets</span><span class="px-3 py-2 rounded-lg surface-subtle">${folders().length} folders</span><span id="preloaded-sync-status" class="px-3 py-2 rounded-lg surface-subtle">${lastSync ? "Last synced " + new Date(lastSync).toLocaleString() : "Not synced yet"}</span></div>
         </div>
         <div class="surface-card rounded-2xl p-3 sm:p-4 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
           <input id="preloaded-search" value="${esc(searchTerm)}" placeholder="Search question sets…" class="sm:col-span-2 min-w-0 surface-subtle rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-emerald-500/30">
-          <select id="preloaded-folder" aria-label="Filter by folder" class="surface-subtle rounded-xl px-3 py-3 text-sm"><option value="ALL">All folders</option>${folderOptions}</select>
-          <select id="preloaded-subject" aria-label="Filter by subject" class="surface-subtle rounded-xl px-3 py-3 text-sm"><option value="ALL">All subjects</option>${subjectOptions}</select>
+          <div class="sm:col-span-2 flex flex-wrap gap-2">${`<button type="button" data-series-folder="ALL" class="px-3 py-2 rounded-full text-xs font-semibold border ${selectedFolder === "ALL" ? "bg-emerald-600 text-white border-emerald-600" : "surface-subtle border-theme text-muted-theme"}">All subjects</button>`}${folderOptions}</div>
           <select id="preloaded-difficulty" aria-label="Filter by difficulty" class="surface-subtle rounded-xl px-3 py-3 text-sm"><option value="ALL">All difficulties</option>${difficultyOptions}</select>
+          <select id="preloaded-sort" aria-label="Sort test series" class="surface-subtle rounded-xl px-3 py-3 text-sm"><option value="newest" ${sortOrder === "newest" ? "selected" : ""}>Newest added</option><option value="oldest" ${sortOrder === "oldest" ? "selected" : ""}>Oldest added</option><option value="az" ${sortOrder === "az" ? "selected" : ""}>Name A–Z</option></select>
         </div>
-        <div class="flex items-center justify-between gap-3"><h3 class="font-semibold">Available question sets</h3><span class="text-xs text-muted-theme">${filtered.length} results</span></div>
+        <div class="flex items-center justify-between gap-3"><h3 class="font-semibold">Available tests</h3><span class="text-xs text-muted-theme">${filtered.length} results</span></div>
         ${filtered.length ? `<div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">${cards}</div>` : `<div class="surface-card rounded-xl p-8 text-center"><i data-lucide="folder-search" class="w-8 h-8 mx-auto text-muted-theme"></i><p class="font-medium mt-3">${files.length ? "No matching question sets" : "No JSON question files found"}</p><p class="text-sm text-muted-theme mt-1">Check the repository or use Sync now to refresh.</p></div>`}
         <p class="text-xs text-muted-theme">Source: <a class="text-emerald-500 hover:underline" href="https://github.com/${OWNER}/${REPO}" target="_blank" rel="noopener noreferrer">ranjan-builds/QuizForgeQuestions</a> · Read-only sync</p>
       </section>`;
@@ -178,20 +191,20 @@ const PreloadedQuestions = (() => {
     } catch (error) {
       console.error(error);
       if (typeof Utils !== "undefined") Utils.toast(error.message || "Unable to load this quiz.", "error");
-      if (button) { button.disabled = false; button.textContent = "Start Quiz"; }
+      if (button) { button.disabled = false; button.textContent = "Test"; }
     }
   }
 
   function bindEvents() {
     const search = document.getElementById("preloaded-search");
-    const folder = document.getElementById("preloaded-folder");
-    const subject = document.getElementById("preloaded-subject");
+    const folderChips = document.querySelectorAll("[data-series-folder]");
     const difficulty = document.getElementById("preloaded-difficulty");
     const refresh = document.getElementById("preloaded-refresh");
+    const sort = document.getElementById("preloaded-sort");
     search?.addEventListener("input", event => { searchTerm = event.target.value; rerender(); });
-    folder?.addEventListener("change", event => { selectedFolder = event.target.value; rerender(); });
-    subject?.addEventListener("change", event => { selectedSubject = event.target.value; rerender(); });
+    folderChips.forEach(button => button.addEventListener("click", () => { selectedFolder = button.dataset.seriesFolder; rerender(); }));
     difficulty?.addEventListener("change", event => { selectedDifficulty = event.target.value; rerender(); });
+    sort?.addEventListener("change", event => { sortOrder = event.target.value; rerender(); });
     refresh?.addEventListener("click", async () => { await sync(true); rerender(); });
     document.querySelectorAll("[data-preloaded-start]").forEach(button => button.addEventListener("click", () => start(button.dataset.preloadedStart)));
     if (!syncStarted) {
@@ -221,7 +234,7 @@ const PreloadedQuestions = (() => {
     renderView,
     bindEvents,
     sync,
-    getQuizSets: () => files.map(file => ({ path: file.path, name: file.name, questionCount: file.questionCount, timerMinutes: file.timerMinutes, metadataLoaded: file.metadataLoaded })),
+    getQuizSets: () => files.map(file => ({ path: file.path, name: file.name, questionCount: file.questionCount, timerMinutes: file.timerMinutes, metadataLoaded: file.metadataLoaded, lastUpdated: file.lastUpdated })),
     loadQuiz,
   };
 })();
