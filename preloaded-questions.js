@@ -8,7 +8,6 @@ const PreloadedQuestions = (() => {
   const CACHE_KEY = "quizforge_preloaded_bank_v2";
   let files = [];
   let selectedFolder = "ALL";
-  let selectedSubject = "ALL";
   let selectedDifficulty = "ALL";
   let searchTerm = "";
   let sortOrder = "newest";
@@ -107,10 +106,6 @@ const PreloadedQuestions = (() => {
     return [...new Set(files.map(file => file.folder))].sort((a,b) => a.localeCompare(b));
   }
 
-  function subjects() {
-    return [...new Set(files.map(file => file.subject).filter(Boolean))].sort((a,b) => a.localeCompare(b));
-  }
-
   function difficulties() {
     return [...new Set(files.map(file => file.difficulty).filter(Boolean))].sort((a,b) => a.localeCompare(b));
   }
@@ -125,12 +120,10 @@ const PreloadedQuestions = (() => {
 
   function renderView() {
     readCache();
-    const folderOptions = folders().map(folder => `<button type="button" data-series-folder="${esc(folder)}" class="px-3 py-2 rounded-full text-xs font-semibold border transition-colors ${selectedFolder === folder ? "bg-emerald-600 text-white border-emerald-600" : "surface-subtle border-theme text-muted-theme hover:border-emerald-500"}">${esc(folder.replace(/[-_]/g, " "))}</button>`).join("");
-    const subjectOptions = subjects().map(subject => `<option value="${esc(subject)}" ${selectedSubject === subject ? "selected" : ""}>${esc(subject)}</option>`).join("");
+    const folderOptions = folders().map(folder => `<button type="button" data-series-folder="${esc(folder)}" aria-pressed="${selectedFolder === folder}" class="test-series-chip ${selectedFolder === folder ? "is-active" : ""}">${esc(folder.replace(/[-_]/g, " "))}</button>`).join("");
     const difficultyOptions = difficulties().map(level => `<option value="${esc(level)}" ${selectedDifficulty === level ? "selected" : ""}>${esc(level)}</option>`).join("");
     const filtered = files.filter(file =>
       (selectedFolder === "ALL" || file.folder === selectedFolder) &&
-      (selectedSubject === "ALL" || file.subject === selectedSubject) &&
       (selectedDifficulty === "ALL" || file.difficulty === selectedDifficulty) &&
       (file.name + " " + file.folder + " " + file.path + " " + (file.subject || "") + " " + (file.difficulty || "")).toLowerCase().includes(searchTerm.toLowerCase())
     ).sort((a, b) => sortOrder === "oldest" ? (Date.parse(a.lastUpdated || 0) || 0) - (Date.parse(b.lastUpdated || 0) || 0) : sortOrder === "az" ? a.name.localeCompare(b.name) : (Date.parse(b.lastUpdated || 0) || 0) - (Date.parse(a.lastUpdated || 0) || 0));
@@ -148,8 +141,21 @@ const PreloadedQuestions = (() => {
     }).join("");
     return `
       <section class="test-series-page space-y-6">
-        <style>.test-series-page article{background:var(--bg-card);box-shadow:0 6px 24px #00000009;transition:transform .2s,border-color .2s,box-shadow .2s}.test-series-page article:hover{transform:translateY(-3px);border-color:var(--accent);box-shadow:0 14px 30px #00000014}.test-series-page input,.test-series-page select{background:var(--bg-subtle);color:var(--text-primary);border:1px solid var(--border-color)}.test-series-page button:focus-visible,.test-series-page input:focus-visible,.test-series-page select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}</style>
-        <div class="surface-card rounded-2xl p-5 sm:p-6">
+        <style>
+          .test-series-page{--ts-accent:var(--accent,#10b981);color:var(--text-primary)}
+          .test-series-page .ts-panel{background:var(--bg-card);border:1px solid var(--border-color);box-shadow:0 8px 28px #00000008}
+          .test-series-page article{background:var(--bg-card);box-shadow:0 6px 24px #00000009;transition:transform .2s,border-color .2s,box-shadow .2s}
+          .test-series-page article:hover{transform:translateY(-3px);border-color:var(--ts-accent);box-shadow:0 14px 30px #00000014}
+          .test-series-page input,.test-series-page select{background:var(--bg-subtle);color:var(--text-primary);border:1px solid var(--border-color);color-scheme:light dark}
+          .test-series-page .test-series-chip{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:8px 14px;border:1px solid var(--border-color);border-radius:999px;background:var(--bg-subtle);color:var(--text-primary);font-size:12px;font-weight:650;white-space:nowrap;transition:all .18s ease}
+          .test-series-page .test-series-chip:hover{border-color:var(--ts-accent);color:var(--ts-accent);transform:translateY(-1px)}
+          .test-series-page .test-series-chip.is-active{background:var(--ts-accent);border-color:var(--ts-accent);color:#fff;box-shadow:0 4px 12px color-mix(in srgb,var(--ts-accent) 24%,transparent)}
+          .test-series-page button:focus-visible,.test-series-page input:focus-visible,.test-series-page select:focus-visible{outline:2px solid var(--ts-accent);outline-offset:2px}
+          .test-series-page .ts-folder-strip{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+          @media(max-width:640px){.test-series-page .ts-folder-strip{flex-wrap:nowrap;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:thin}.test-series-page .test-series-chip{flex:0 0 auto}}
+          @media(prefers-reduced-motion:reduce){.test-series-page *{transition:none!important;scroll-behavior:auto!important}}
+        </style>
+        <div class="surface-card ts-panel rounded-2xl p-5 sm:p-6">
           <div class="flex flex-wrap items-start justify-between gap-4">
             <div><div class="flex items-center gap-2 text-emerald-500 text-xs font-semibold uppercase tracking-wider"><i data-lucide="database" class="w-4 h-4"></i> GitHub Question Library</div>
               <h2 class="text-xl sm:text-2xl font-bold mt-2">Test Series</h2>
@@ -158,11 +164,11 @@ const PreloadedQuestions = (() => {
           </div>
           <div class="flex flex-wrap gap-3 mt-5 text-xs text-muted-theme"><span class="px-3 py-2 rounded-lg surface-subtle">${files.length} question sets</span><span class="px-3 py-2 rounded-lg surface-subtle">${folders().length} folders</span><span id="preloaded-sync-status" class="px-3 py-2 rounded-lg surface-subtle">${lastSync ? "Last synced " + new Date(lastSync).toLocaleString() : "Not synced yet"}</span></div>
         </div>
-        <div class="surface-card rounded-2xl p-3 sm:p-4 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+        <div class="surface-card ts-panel rounded-2xl p-3 sm:p-4 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
           <input id="preloaded-search" value="${esc(searchTerm)}" placeholder="Search question sets…" class="sm:col-span-2 min-w-0 surface-subtle rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-emerald-500/30">
-          <div class="sm:col-span-2 flex flex-wrap gap-2">${`<button type="button" data-series-folder="ALL" class="px-3 py-2 rounded-full text-xs font-semibold border ${selectedFolder === "ALL" ? "bg-emerald-600 text-white border-emerald-600" : "surface-subtle border-theme text-muted-theme"}">All subjects</button>`}${folderOptions}</div>
+          <div class="sm:col-span-2 ts-folder-strip" aria-label="Filter by subject folder">${`<button type="button" data-series-folder="ALL" aria-pressed="${selectedFolder === "ALL"}" class="test-series-chip ${selectedFolder === "ALL" ? "is-active" : ""}">All subjects</button>`}${folderOptions}</div>
           <select id="preloaded-difficulty" aria-label="Filter by difficulty" class="surface-subtle rounded-xl px-3 py-3 text-sm"><option value="ALL">All difficulties</option>${difficultyOptions}</select>
-          <select id="preloaded-sort" aria-label="Sort test series" class="surface-subtle rounded-xl px-3 py-3 text-sm"><option value="newest" ${sortOrder === "newest" ? "selected" : ""}>Newest added</option><option value="oldest" ${sortOrder === "oldest" ? "selected" : ""}>Oldest added</option><option value="az" ${sortOrder === "az" ? "selected" : ""}>Name A–Z</option></select>
+          <select id="preloaded-sort" aria-label="Sort test series" class="surface-subtle rounded-xl px-3 py-3 text-sm"><option value="newest" ${sortOrder === "newest" ? "selected" : ""}>Newly Added</option><option value="oldest" ${sortOrder === "oldest" ? "selected" : ""}>Oldest added</option><option value="az" ${sortOrder === "az" ? "selected" : ""}>Name A–Z</option></select>
         </div>
         <div class="flex items-center justify-between gap-3"><h3 class="font-semibold">Available tests</h3><span class="text-xs text-muted-theme">${filtered.length} results</span></div>
         ${filtered.length ? `<div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">${cards}</div>` : `<div class="surface-card rounded-xl p-8 text-center"><i data-lucide="folder-search" class="w-8 h-8 mx-auto text-muted-theme"></i><p class="font-medium mt-3">${files.length ? "No matching question sets" : "No JSON question files found"}</p><p class="text-sm text-muted-theme mt-1">Check the repository or use Sync now to refresh.</p></div>`}
