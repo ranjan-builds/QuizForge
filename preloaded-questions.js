@@ -79,17 +79,10 @@ const PreloadedQuestions = (() => {
   }
 
   async function fetchQuestionIndex() {
-    let cdnError = null;
-    try {
-      const data = await fetchJson(CDN_INDEX, { cache: "no-store" });
-      const paths = flattenCdnFiles(data.files);
-      if (!paths.length) throw new Error("The CDN returned no JSON question files.");
-      return { paths, source: "CDN" };
-    } catch (error) {
-      cdnError = error;
-      console.warn("Question library CDN index unavailable; trying GitHub API.", error);
-    }
+    let githubError = null;
 
+    // GitHub's recursive tree is the source of truth. The jsDelivr metadata
+    // endpoint can temporarily serve a stale directory snapshot after pushes.
     try {
       const tree = await fetchJson(API, {
         headers: { Accept: "application/vnd.github+json" },
@@ -98,16 +91,25 @@ const PreloadedQuestions = (() => {
       if (tree.truncated) throw new Error("GitHub returned an incomplete repository index.");
       const paths = (tree.tree || [])
         .filter(item => item.type === "blob" && item.path.toLowerCase().endsWith(".json"))
-        .map(item => item.path);
+        .map(item => item.path)
+        .sort((a, b) => a.localeCompare(b));
       if (!paths.length) throw new Error("No JSON question files were found in the repository.");
       return { paths, source: "GitHub API" };
     } catch (error) {
-      if (error.status === 403 || error.rateLimited) {
-        error.message = error.rateLimited
-          ? "GitHub API rate limit reached. The CDN index was also unavailable."
-          : "GitHub denied the repository index request (403). Check repository visibility or CDN availability.";
+      githubError = error;
+      console.warn("GitHub question index unavailable; trying CDN metadata.", error);
+    }
+
+    try {
+      const data = await fetchJson(CDN_INDEX, { cache: "no-store" });
+      const paths = flattenCdnFiles(data.files).sort((a, b) => a.localeCompare(b));
+      if (!paths.length) throw new Error("The CDN returned no JSON question files.");
+      return { paths, source: "CDN fallback" };
+    } catch (error) {
+      error.githubError = githubError;
+      if (githubError?.status === 403 || githubError?.rateLimited) {
+        error.message = "GitHub API rate limit reached and the CDN question index is unavailable.";
       }
-      error.cdnError = cdnError;
       throw error;
     }
   }
