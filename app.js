@@ -3243,7 +3243,29 @@ const Multiplayer = (() => {
 
   function toggleQuestionGrid() { showQuestionGrid = !showQuestionGrid; App.renderCurrentView(); }
 
+  function launchReactionConfetti(emoji) {
+    const layer = document.createElement("div");
+    layer.className = "reaction-confetti-layer";
+    layer.setAttribute("aria-hidden", "true");
+    const pieces = ["✦", "✧", "●", "■", "◆", emoji];
+    for (let index = 0; index < 34; index++) {
+      const piece = document.createElement("span");
+      piece.className = "reaction-confetti-piece";
+      piece.textContent = pieces[Math.floor(Math.random() * pieces.length)];
+      piece.style.setProperty("--x", Math.random() * 100 + "vw");
+      piece.style.setProperty("--size", (10 + Math.random() * 16) + "px");
+      piece.style.setProperty("--duration", (1.6 + Math.random() * 1.2) + "s");
+      piece.style.setProperty("--delay", (Math.random() * 0.35) + "s");
+      piece.style.setProperty("--drift", ((Math.random() - 0.5) * 150) + "px");
+      piece.style.setProperty("--rotation", (Math.random() * 360) + "deg");
+      layer.appendChild(piece);
+    }
+    document.body.appendChild(layer);
+    window.setTimeout(() => layer.remove(), 3300);
+  }
+
   function showReaction(name, emoji) {
+    launchReactionConfetti(emoji);
     const item = {
       id: Utils.generateId("reaction"),
       name: String(name || "Player").slice(0, 40),
@@ -3437,7 +3459,7 @@ const Multiplayer = (() => {
     if (status === "ended" && canonicalQuiz)
       return `${renderResults()}${renderRematchDialog()}`;
     if (role && status === "closed") {
-      return `<div class="max-w-xl mx-auto surface-card rounded-xl p-8 text-center space-y-4">
+      return `<div class="multiplayer-view max-w-xl mx-auto surface-card rounded-xl p-8 text-center space-y-4">
         <i data-lucide="wifi-off" class="w-8 h-8 text-rose-400 mx-auto"></i>
         <h2 class="text-lg font-semibold">Room has ended</h2>
         <p class="text-sm text-muted-theme">The host closed this room or disconnected.</p>
@@ -3445,7 +3467,7 @@ const Multiplayer = (() => {
       </div>`;
     }
     if (role && (status === "lobby" || status === "connecting")) {
-      return `<div class="max-w-3xl mx-auto space-y-5">
+      return `<div class="multiplayer-view max-w-3xl mx-auto space-y-5">
         <div class="surface-card rounded-xl p-5 sm:p-7 space-y-5">
           <div class="flex flex-wrap items-start justify-between gap-4">
             <div>
@@ -3486,7 +3508,7 @@ const Multiplayer = (() => {
       (!quizzes.length && hostQuizMode !== "preloaded") || hostQuizMode === "generate";
     const showPreloadedQuiz = hostQuizMode === "preloaded" && TestSeriesAccess.isOwner();
     const queryCode = new URLSearchParams(window.location.search).get("room") || "";
-    return `<div class="max-w-4xl mx-auto space-y-6">
+    return `<div class="multiplayer-view max-w-4xl mx-auto space-y-6">
       <div>
         <span class="px-2.5 py-1 rounded-full bg-indigo-500/10 text-indigo-400 text-[11px] font-semibold uppercase tracking-wider">Live rooms</span>
         <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight mt-3">Challenge your friends</h2>
@@ -3545,7 +3567,7 @@ const Multiplayer = (() => {
     const question = quiz.questions[gameIndex];
     const answer = answers[gameIndex];
     const answeredCount = countAnswered(answers, quiz.questions.length);
-    return `<div class="max-w-6xl mx-auto space-y-4">
+    return `<div class="multiplayer-view max-w-6xl mx-auto space-y-4">
       <div class="surface-card rounded-xl p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div class="min-w-0 w-full sm:flex-1"><div class="flex flex-wrap items-center gap-2"><span class="px-2 py-1 rounded-full bg-indigo-500/10 text-indigo-400 text-[10px] font-semibold uppercase tracking-wide">${Utils.escapeHTML(quiz.subject || "Quiz")}</span><span class="text-[10px] text-muted-theme rounded-full surface-subtle px-2 py-1">Question ${gameIndex + 1}/${quiz.questions.length}</span></div><h2 class="text-base sm:text-lg font-bold leading-snug mt-2 whitespace-normal break-words">${Utils.escapeHTML(quiz.title)}</h2><p class="text-[11px] sm:text-xs text-muted-theme mt-1">${answeredCount} answered by you</p></div>
         <div class="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-3"><div class="flex items-center gap-2 px-3 py-2 rounded-lg surface-subtle font-mono text-sm"><i data-lucide="timer" class="w-4 h-4 text-indigo-400"></i><span id="multiplayer-timer">${Utils.formatDuration(Math.max(0, Math.ceil((deadlineAt - Date.now()) / 1000)))}</span></div><span class="hidden sm:inline text-xs ${networkState === "connected" ? "text-emerald-400" : "text-amber-400"}">${networkState === "connected" ? "Connected" : "Reconnecting…"}</span></div>
@@ -3553,14 +3575,14 @@ const Multiplayer = (() => {
       <div class="w-full h-1.5 rounded-full bg-zinc-500/20 overflow-hidden"><div class="h-full bg-indigo-600" style="width:${Math.round(((gameIndex + 1) / quiz.questions.length) * 100)}%"></div></div>
       <div class="space-y-1" aria-live="polite">${reactionFeed.map((reaction) => `<div class="inline-flex items-center gap-2 px-3 py-2 mr-2 rounded-full surface-card border border-theme text-sm"><span aria-hidden="true">${reaction.emoji}</span><span>${Utils.escapeHTML(reaction.name)} reacted</span></div>`).join("")}</div>
       ${role === "host" ? `<div class="flex flex-wrap gap-2"><button onclick="Multiplayer.${isPaused ? "resumeQuiz" : "pauseQuiz"}()" class="px-3 py-2 rounded-lg text-xs border border-theme">${isPaused ? "Resume Quiz" : "Pause Quiz"}</button><button onclick="Multiplayer.confirmEndQuiz()" class="px-3 py-2 rounded-lg text-xs border border-rose-500/40 text-rose-400">End Quiz</button></div>` : isPaused ? `<p class="p-3 rounded-lg text-center text-amber-400 border border-amber-500/30">Quiz paused by host</p>` : ""}
-      <div class="grid lg:grid-cols-3 gap-5">
-        <section class="lg:col-span-2 surface-card rounded-xl p-5 sm:p-7 space-y-6">
+      <div class="multiplayer-game-layout">
+        <section class="multiplayer-game-main surface-card rounded-xl p-5 sm:p-7 space-y-6">
           <div class="flex flex-wrap items-center justify-between gap-2"><span class="px-2 py-1 rounded surface-subtle text-[11px] uppercase font-mono">${Utils.escapeHTML(question.type.replace("_", " "))}</span><span class="text-xs text-muted-theme">${Utils.escapeHTML(question.topic || "")}</span></div>
-          <h3 class="text-base sm:text-lg font-medium leading-relaxed"><span class="font-mono text-indigo-400 mr-2">Q${gameIndex + 1}.</span>${Utils.escapeHTML(question.question)}</h3>
+          <h3 class="multiplayer-question-text text-base sm:text-lg font-medium leading-relaxed"><span class="font-mono text-indigo-400 mr-2">Q${gameIndex + 1}.</span>${Utils.escapeHTML(question.question)}</h3>
           <div class="space-y-2.5">${isSpectator ? '<p class="p-4 rounded-xl surface-subtle text-center text-sm text-muted-theme">Spectator mode — answers are hidden.</p>' : renderGameControls(question, answer)}</div>
-          <div class="pt-4 border-t border-theme flex justify-between gap-3"><button onclick="Multiplayer.goToQuestion(${gameIndex - 1})" ${gameIndex === 0 ? "disabled" : ""} class="px-3.5 py-2 rounded-lg text-xs border border-theme disabled:opacity-40">Previous</button>${gameIndex === quiz.questions.length - 1 ? (role === "host" ? `<button onclick="Multiplayer.finishQuiz()" class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">End Quiz</button>` : `<span class="px-3.5 py-2 rounded-lg text-xs text-muted-theme">Waiting for host to end quiz</span>`) : `<button onclick="Multiplayer.goToQuestion(${gameIndex + 1})" class="px-3.5 py-2 rounded-lg text-xs bg-indigo-600 text-white">Next</button>`}</div>
+          <div class="multiplayer-action-row pt-4 border-t border-theme"><button onclick="Multiplayer.goToQuestion(${gameIndex - 1})" ${gameIndex === 0 ? "disabled" : ""} class="px-3.5 py-2 rounded-lg text-xs border border-theme disabled:opacity-40">Previous</button>${gameIndex === quiz.questions.length - 1 ? (role === "host" ? `<button onclick="Multiplayer.finishQuiz()" class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">End Quiz</button>` : `<span class="px-3.5 py-2 rounded-lg text-xs text-muted-theme">Waiting for host to end quiz</span>`) : `<button onclick="Multiplayer.goToQuestion(${gameIndex + 1})" class="px-3.5 py-2 rounded-lg text-xs bg-indigo-600 text-white">Next</button>`}</div>
         </section>
-        <aside class="surface-card rounded-xl p-4 sm:p-5 space-y-4 h-fit"><div><h3 class="text-xs font-semibold uppercase tracking-wider text-muted-theme">Live leaderboard</h3><p class="text-[11px] text-muted-theme mt-1">Progress only — scores unlock at the end.</p></div>${renderLeaderboard()}<div class="pt-3 border-t border-theme"><p class="text-[11px] font-medium text-muted-theme mb-2">Send a reaction</p><div class="flex items-center gap-2">${REACTIONS.map((emoji) => `<button type="button" onclick="Multiplayer.sendReaction('${emoji}')" aria-label="Send reaction ${emoji}" title="Send reaction" class="w-9 h-9 rounded-lg border border-theme hover:bg-zinc-500/10 text-lg">${emoji}</button>`).join("")}</div></div><button onclick="Multiplayer.toggleQuestionGrid()" class="w-full px-3 py-2 rounded-lg border border-theme text-xs sm:hidden">${showQuestionGrid ? "Hide question navigator" : "Show question navigator"}</button><div class="${showQuestionGrid ? "grid" : "hidden"} sm:grid grid-cols-5 gap-2 pt-3 border-t border-theme">${quiz.questions.map((_, index) => `<button onclick="Multiplayer.goToQuestion(${index})" class="h-8 rounded-lg border text-xs font-mono ${index === gameIndex ? "border-indigo-500 bg-indigo-500/15 text-indigo-400" : answers[index] !== undefined ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400" : "border-theme text-muted-theme"}">${index + 1}</button>`).join("")}</div></aside>
+        <aside class="multiplayer-game-side surface-card rounded-xl p-4 sm:p-5 space-y-4 h-fit"><div><h3 class="text-xs font-semibold uppercase tracking-wider text-muted-theme">Live leaderboard</h3><p class="text-[11px] text-muted-theme mt-1">Progress only — scores unlock at the end.</p></div>${renderLeaderboard()}<div class="pt-3 border-t border-theme"><p class="text-[11px] font-medium text-muted-theme mb-2">Send a reaction</p><div class="flex items-center gap-2">${REACTIONS.map((emoji) => `<button type="button" onclick="Multiplayer.sendReaction('${emoji}')" aria-label="Send reaction ${emoji}" title="Send reaction" class="w-9 h-9 rounded-lg border border-theme hover:bg-zinc-500/10 text-lg">${emoji}</button>`).join("")}</div></div><button onclick="Multiplayer.toggleQuestionGrid()" class="w-full px-3 py-2 rounded-lg border border-theme text-xs sm:hidden">${showQuestionGrid ? "Hide question navigator" : "Show question navigator"}</button><div class="multiplayer-question-nav ${showQuestionGrid ? "grid" : "hidden"} sm:grid pt-3 border-t border-theme">${quiz.questions.map((_, index) => `<button onclick="Multiplayer.goToQuestion(${index})" class="h-8 rounded-lg border text-xs font-mono ${index === gameIndex ? "border-indigo-500 bg-indigo-500/15 text-indigo-400" : answers[index] !== undefined ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400" : "border-theme text-muted-theme"}">${index + 1}</button>`).join("")}</div></aside>
       </div>
     </div>`;
   }
