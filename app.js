@@ -995,9 +995,12 @@ const DuplicateDetector = (() => {
 
   function normalizeText(text) {
     return String(text || "")
+      .normalize("NFKC")
       .toLowerCase()
-      .replace(/[^a-z0-9\s]/g, " ")
-      .replace(/\b(\w{3,})s\b/g, "$1")
+      // Keep Unicode letters and numbers (including Devanagari) so Hindi
+      // questions retain meaningful fingerprints instead of becoming empty.
+      .replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ")
+      .replace(/\b([a-z]{3,})s\b/g, "$1")
       .replace(/\s+/g, " ")
       .trim();
   }
@@ -1110,7 +1113,9 @@ const DuplicateDetector = (() => {
   }
 
   function filterUniqueQuestions(questions, configOrQuiz) {
-    const history = getAllHistory();
+    // Compare against the selected subject/topic only; unrelated subjects
+    // should not suppress valid questions with similar wording.
+    const history = getTopicHistory(configOrQuiz);
     const accepted = [];
     questions.forEach((question) => {
       if (isDuplicate(question.question, [...history, ...accepted])) return;
@@ -1226,12 +1231,12 @@ const QuizGenerator = (() => {
         );
       }
       const options = q.options.slice(0, 4).map((o) => String(o));
-      const ans =
-        Number.isInteger(q.correctAnswer) &&
-        q.correctAnswer >= 0 &&
-        q.correctAnswer < options.length
-          ? q.correctAnswer
-          : 0;
+      const ans = q.correctAnswer;
+      if (!Number.isInteger(ans) || ans < 0 || ans >= options.length) {
+        throw new Error(
+          `Single-select question #${index + 1} has a missing or invalid correctAnswer index.`,
+        );
+      }
       return { ...base, options, correctAnswer: ans };
     }
 
@@ -1242,16 +1247,21 @@ const QuizGenerator = (() => {
         );
       }
       const options = q.options.slice(0, 4).map((o) => String(o));
-      let answers = Array.isArray(q.correctAnswers)
-        ? q.correctAnswers.filter(
-            (i) => Number.isInteger(i) && i >= 0 && i < options.length,
-          )
-        : [];
-      if (answers.length === 0) answers = [0];
+      if (!Array.isArray(q.correctAnswers) || q.correctAnswers.length === 0) {
+        throw new Error(
+          `Multi-select question #${index + 1} lacks correctAnswers.`,
+        );
+      }
+      const answers = [...new Set(q.correctAnswers)];
+      if (answers.some((i) => !Number.isInteger(i) || i < 0 || i >= options.length)) {
+        throw new Error(
+          `Multi-select question #${index + 1} has an invalid correctAnswers index.`,
+        );
+      }
       return {
         ...base,
         options,
-        correctAnswers: [...new Set(answers)].sort((a, b) => a - b),
+        correctAnswers: answers.sort((a, b) => a - b),
       };
     }
 
@@ -1260,12 +1270,19 @@ const QuizGenerator = (() => {
         Array.isArray(q.options) && q.options.length === 2
           ? q.options.map(String)
           : ["True", "False"];
-      const ans =
-        q.correctAnswer === 1 ||
-        q.correctAnswer === true ||
-        String(q.correctAnswer).toLowerCase() === "false"
-          ? 1
-          : 0;
+      const rawAnswer = q.correctAnswer;
+      let ans;
+      if (rawAnswer === 0 || rawAnswer === 1) {
+        ans = rawAnswer;
+      } else if (rawAnswer === true || String(rawAnswer).toLowerCase() === "true") {
+        ans = 0;
+      } else if (rawAnswer === false || String(rawAnswer).toLowerCase() === "false") {
+        ans = 1;
+      } else {
+        throw new Error(
+          `True/false question #${index + 1} has a missing or invalid correctAnswer.`,
+        );
+      }
       return { ...base, options, correctAnswer: ans };
     }
 
@@ -1297,7 +1314,16 @@ const QuizGenerator = (() => {
         left: String(p.left || "").trim(),
         right: String(p.right || "").trim(),
       }));
-      // Create shuffled right-column choices for interactive matching
+      if (pairs.some((pair) => !pair.left || !pair.right)) {
+        throw new Error(`Matching question #${index + 1} contains an empty pair.`);
+      }
+      const normalizedRight = pairs.map((pair) => pair.right.normalize("NFKC").toLowerCase());
+      if (new Set(normalizedRight).size !== normalizedRight.length) {
+        throw new Error(
+          `Matching question #${index + 1} must have unique right-side answers.`,
+        );
+      }
+      // Preserve pair identity while mapping each left item to its shuffled choice.
       const rightItems = pairs.map((p) => p.right);
       const shuffledRight = Utils.shuffleArray(rightItems);
       const correctMapping = pairs.map((p) => shuffledRight.indexOf(p.right));

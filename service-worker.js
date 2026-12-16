@@ -15,7 +15,18 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL))
+      .then(async (cache) => {
+        // addAll rejects the entire install if even one optional icon or shell
+        // asset is missing. Cache each resource independently instead.
+        const results = await Promise.allSettled(
+          APP_SHELL.map((asset) => cache.add(asset)),
+        );
+        results.forEach((result, index) => {
+          if (result.status === "rejected") {
+            console.warn("[QuizForge SW] Could not precache:", APP_SHELL[index], result.reason);
+          }
+        });
+      })
       .then(() => self.skipWaiting()),
   );
 });
