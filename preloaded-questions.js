@@ -221,6 +221,9 @@ const PreloadedQuestions = (() => {
             subject: old.subject,
             difficulty: old.difficulty,
             timerMinutes: old.timerMinutes,
+            lastUpdated: old.lastUpdated || null,
+            dateLabel: old.dateLabel || null,
+            dateSource: old.dateSource || null,
             metadataLoaded: true
           } : { metadataLoaded: false })
         };
