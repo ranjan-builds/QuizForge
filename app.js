@@ -3661,7 +3661,7 @@ const Multiplayer = (() => {
       <section class="surface-card rounded-xl p-5 sm:p-6 space-y-4"><div><h3 class="font-semibold">Your answer review</h3><p class="text-xs text-muted-theme mt-1">Only your own responses are shown here.</p></div>${personalReview}</section>
       <div class="flex flex-wrap justify-end gap-2">
         <button onclick="Multiplayer.shareResults()" class="px-4 py-2.5 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10">Share Results</button>
-        <button onclick="Multiplayer.downloadResultsCard()" class="px-4 py-2.5 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10">Download Result Card</button>
+        <button onclick="Multiplayer.shareResultsCard()" class="px-4 py-2.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Share Result Image</button><button onclick="Multiplayer.downloadResultsCard()" class="px-4 py-2.5 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10">Download Result Image</button>
         ${role === "host" ? `<button onclick="Multiplayer.openRematchDialog()" class="px-4 py-2.5 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-500 text-white inline-flex items-center gap-2"><i data-lucide="refresh-cw" class="w-4 h-4"></i>Rematch with Same Players</button>` : ""}
         <button onclick="Multiplayer.leaveRoom()" class="px-4 py-2.5 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10">Back to Multiplayer</button>
       </div>
@@ -5365,6 +5365,30 @@ const App = (() => {
   // ------------------------------------------------------------------------
   // VIEW 4: QUIZ RESULTS & QUESTION-WISE REVIEW
   // ------------------------------------------------------------------------
+  async function shareResultCard(attemptId) {
+    const attempts = StorageService.getAttempts();
+    const attempt = attempts.find((item) => item.id === attemptId) || attempts[0];
+    if (!attempt) { Utils.toast("No quiz result is available to share.", "warning"); return; }
+    try {
+      const mode = await Utils.shareResultCard({
+        title: attempt.quizTitle,
+        subtitle: `${attempt.subject || "General"} · ${attempt.difficulty || "Mixed"} · ${Utils.formatDate(attempt.completedAt)}`,
+        score: attempt.scorePercentage,
+        accuracy: attempt.accuracy,
+        correct: attempt.correctCount,
+        incorrect: attempt.incorrectCount,
+        skipped: attempt.unattemptedCount,
+        time: Utils.formatDuration(attempt.totalTimeTaken),
+      }, "quizforge-result.png");
+      Utils.toast(mode === "shared" ? "Result image shared." : "Result image downloaded. You can now attach it to a message.", "success");
+    } catch (error) {
+      if (error?.name !== "AbortError") {
+        console.error("Could not share result image:", error);
+        Utils.toast(error.message || "Could not create the result image.", "error");
+      }
+    }
+  }
+
   function renderResultsView(attemptId) {
     const attempts = StorageService.getAttempts();
     const attempt = attempts.find((a) => a.id === attemptId) || attempts[0];
@@ -5401,7 +5425,7 @@ const App = (() => {
                     <i data-lucide="award" class="w-3.5 h-3.5"></i>
                     <span>Certificate</span>
                   </button>
-                  <button onclick="window.print()" class="px-3.5 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5">
+                  <button onclick="App.shareResultCard(&quot;${attempt.id}&quot;)" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white inline-flex items-center gap-1.5"><i data-lucide="image" class="w-3.5 h-3.5"></i><span>Share Result Image</span></button><button onclick="window.print()" class="px-3.5 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5">
                     <i data-lucide="printer" class="w-3.5 h-3.5"></i>
                     <span>Print</span>
                   </button>
@@ -6678,6 +6702,7 @@ const App = (() => {
     updateSidebarBadges,
     renderCurrentView,
     viewResult,
+    shareResultCard,
     toggleApiKeyVisibility,
     saveApiConfiguration,
     testApiConnection,
