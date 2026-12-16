@@ -2009,6 +2009,9 @@ const Multiplayer = (() => {
   let discoveredPlayers = new Map();
   let isScanningPlayers = false;
 
+  // Optional PeerServer config: window.QUIZFORGE_PEER_OPTIONS = { host, port, path, secure, key }
+  function getPeerOptions() { return { ...(window.QUIZFORGE_PEER_OPTIONS || {}), debug: 0 }; }
+
   function makePlayerId(code) {
     const key = `quizforge-player-${code}`;
     let id = sessionStorage.getItem(key);
@@ -2105,7 +2108,7 @@ const Multiplayer = (() => {
     discoveryName=name; discoveryStatus="connecting";
     const id="qfplayer-"+Utils.generateId("online").replace(/[^a-z0-9]/gi,"").toLowerCase().slice(-18);
     try {
-      discoveryPeer=new window.Peer(id,{debug:0});
+      discoveryPeer=new window.Peer(id,getPeerOptions());
       discoveryPeer.on("open",()=>{discoveryStatus="online";if(App.getCurrentRoute()==="multiplayer")App.renderCurrentView();Utils.toast("You are now visible to other QuizForge hosts.","success");});
       discoveryPeer.on("connection",handleDiscoveryConnection);
       discoveryPeer.on("error",(error)=>{console.error("Player Finder error:",error);discoveryStatus="off";Utils.toast(error.message||"Could not enable Player Finder.","error");if(App.getCurrentRoute()==="multiplayer")App.renderCurrentView();});
@@ -2127,7 +2130,8 @@ const Multiplayer = (() => {
   }
   function scanAvailablePlayers() {
     if(role!=="host"||status!=="lobby"||!peer||!peer.open){Utils.toast("Create a room first to find available players.","info");return;}
-    if(typeof peer.listAllPeers!=="function"){Utils.toast("The current PeerJS signaling server does not support player discovery. Share the room link instead.","warning");return;}
+    if (window.QUIZFORGE_PEER_DISCOVERY_ENABLED !== true) { Utils.toast("Player Finder needs peer listing enabled on the signaling server. Default PeerJS Cloud does not enable this by default. Configure a PeerServer with allow_discovery:true or request cloud enablement; share the room link meanwhile.", "warning"); return; }
+    if(typeof peer.listAllPeers!=="function"){Utils.toast("This PeerJS client does not support player discovery. Share the room link instead.","warning");return;}
     if(isScanningPlayers)return;
     isScanningPlayers=true;discoveredPlayers.forEach(p=>p.conn?.close());discoveredPlayers.clear();App.renderCurrentView();
     try {
@@ -2237,7 +2241,7 @@ const Multiplayer = (() => {
         "PeerJS could not be loaded. Check your connection and reload the page.",
       );
     }
-    const instance = new window.Peer(id, { debug: 0 });
+    const instance = new window.Peer(id, getPeerOptions());
     peer = instance;
     handlePeerNetwork(instance);
     instance.on("error", (error) => {
