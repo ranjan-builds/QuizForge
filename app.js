@@ -6704,17 +6704,39 @@ const App = (() => {
 
   function toggleFullscreen() {
     const entering = !document.body.classList.contains("quiz-focus-mode");
-    document.body.classList.toggle("quiz-focus-mode", entering);
     if (!document.__quizFocusListenerAttached) {
       document.addEventListener("fullscreenchange", () => {
-        if (!document.fullscreenElement) document.body.classList.remove("quiz-focus-mode");
+        const active = Boolean(document.fullscreenElement);
+        document.body.classList.toggle("quiz-focus-mode", active);
+        document.body.classList.toggle("quiz-focus-fallback", !active && document.body.dataset.quizFocusFallback === "true");
+        if (!active) document.body.dataset.quizFocusFallback = "false";
+      });
+      document.addEventListener("fullscreenerror", () => {
+        document.body.classList.add("quiz-focus-mode");
+        document.body.dataset.quizFocusFallback = "true";
       });
       document.__quizFocusListenerAttached = true;
     }
-    if (entering && document.documentElement.requestFullscreen) {
-      document.documentElement.requestFullscreen().catch(() => {});
-    } else if (!entering && document.fullscreenElement && document.exitFullscreen) {
-      document.exitFullscreen().catch(() => {});
+    if (entering) {
+      // Keep the layout focused immediately; requestFullscreen runs directly in the click gesture.
+      document.body.classList.add("quiz-focus-mode");
+      document.body.dataset.quizFocusFallback = "true";
+      const root = document.documentElement;
+      if (root.requestFullscreen) {
+        try {
+          const request = root.requestFullscreen({ navigationUI: "hide" });
+          if (request && typeof request.then === "function") {
+            request.then(() => { document.body.dataset.quizFocusFallback = "false"; })
+              .catch(() => { document.body.classList.add("quiz-focus-mode"); });
+          }
+        } catch (error) {
+          document.body.classList.add("quiz-focus-mode");
+        }
+      }
+    } else {
+      document.body.classList.remove("quiz-focus-mode");
+      document.body.dataset.quizFocusFallback = "false";
+      if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
     }
   }
 
