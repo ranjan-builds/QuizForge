@@ -5073,8 +5073,8 @@ const App = (() => {
                       </div>`
                     : ""
                 }
-                <button onclick="App.toggleFullscreen()" class="p-2 rounded-lg border border-theme hover:bg-zinc-500/10 hidden sm:inline-flex" title="Toggle Fullscreen">
-                  <i data-lucide="maximize-2" class="w-4 h-4"></i>
+                <button onclick="App.toggleFullscreen()" class="px-3 py-2 rounded-lg border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5 text-xs font-medium" title="Toggle focused quiz mode" aria-label="Toggle focused quiz mode">
+                  <i data-lucide="maximize-2" class="w-4 h-4"></i><span class="hidden sm:inline">Focus mode</span>
                 </button>
                 <button onclick="QuizEngine.confirmSubmit()" class="px-3.5 py-2 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-500 text-white transition-colors">
                   Submit Quiz
@@ -5225,13 +5225,13 @@ const App = (() => {
                     </div>
 
                     <!-- Question Palette Sidebar (1 Col) -->
-                    <div class="surface-card rounded-xl p-4 space-y-4 h-fit">
+                    <div class="quiz-palette-panel surface-card rounded-xl p-4 space-y-4 h-fit">
                       <div class="flex items-center justify-between">
                         <h3 class="text-xs font-semibold uppercase tracking-wider text-muted-theme">Question Palette</h3>
                         <span class="text-[11px] font-mono text-muted-theme">Keys: 1-4, ←/→</span>
                       </div>
 
-                      <div class="grid grid-cols-5 gap-2">
+                      <div class="quiz-palette-grid grid grid-cols-5 gap-2">
                         ${quiz.questions
                           .map((_, idx) => {
                             const status = QuizEngine.getPaletteStatus(idx);
@@ -6703,9 +6703,17 @@ const App = (() => {
   }
 
   function toggleFullscreen() {
-    if (!document.fullscreenElement) {
+    const entering = !document.body.classList.contains("quiz-focus-mode");
+    document.body.classList.toggle("quiz-focus-mode", entering);
+    if (!document.__quizFocusListenerAttached) {
+      document.addEventListener("fullscreenchange", () => {
+        if (!document.fullscreenElement) document.body.classList.remove("quiz-focus-mode");
+      });
+      document.__quizFocusListenerAttached = true;
+    }
+    if (entering && document.documentElement.requestFullscreen) {
       document.documentElement.requestFullscreen().catch(() => {});
-    } else {
+    } else if (!entering && document.fullscreenElement && document.exitFullscreen) {
       document.exitFullscreen().catch(() => {});
     }
   }
