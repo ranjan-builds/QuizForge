@@ -157,7 +157,7 @@ const PreloadedQuestions = (() => {
         </style>
         <div class="surface-card ts-panel rounded-2xl p-5 sm:p-6">
           <div class="flex flex-wrap items-start justify-between gap-4">
-            <div><div class="flex items-center gap-2 text-emerald-500 text-xs font-semibold uppercase tracking-wider"><i data-lucide="database" class="w-4 h-4"></i> GitHub Question Library</div>
+            <div><span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-full border border-emerald-500/20 bg-emerald-500/5 text-emerald-500 text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider"><i data-lucide="database" class="w-3 h-3"></i> GitHub Question Library</span>
               <h2 class="text-xl sm:text-2xl font-bold mt-2">Test Series</h2>
               <p class="text-sm text-muted-theme mt-1">Choose a subject, pick a test, or host it for friends in Multiplayer.</p></div>
             <button id="preloaded-refresh" class="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-theme text-sm hover:bg-zinc-500/10"><i data-lucide="refresh-cw" class="w-4 h-4"></i> Sync now</button>

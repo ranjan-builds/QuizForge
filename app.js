@@ -235,6 +235,8 @@ const StorageService = (() => {
     negativeMarkValue: 0.25,
     soundEffects: true,
     instantFeedback: false,
+    shuffleQuestions: false,
+    shuffleOptions: false,
   };
 
   function openDatabase() {
@@ -1339,7 +1341,7 @@ const QuizGenerator = (() => {
 
     if (config.shuffleOptions) {
       prepared = prepared.map((q) => {
-        if (q.type === "single_select") {
+        if (q.type === "single_select" || q.type === "true_false") {
           const correctVal = q.options[q.correctAnswer];
           const newOpts = Utils.shuffleArray(q.options);
           return {
@@ -1355,6 +1357,13 @@ const QuizGenerator = (() => {
             .map((v) => newOpts.indexOf(v))
             .sort((a, b) => a - b);
           return { ...q, options: newOpts, correctAnswers: newAns };
+        }
+        if (q.type === "matching" && Array.isArray(q.shuffledRight)) {
+          const newRight = Utils.shuffleArray(q.shuffledRight);
+          const newMapping = (q.correctMapping || []).map((oldIndex) =>
+            newRight.indexOf(q.shuffledRight[oldIndex]),
+          );
+          return { ...q, shuffledRight: newRight, correctMapping: newMapping };
         }
         return q;
       });
@@ -1453,6 +1462,13 @@ const QuizEngine = (() => {
         ? options.timerMinutes
         : (quiz.config?.timerMinutes ?? settings.defaultTimerMinutes);
     const totalSeconds = Math.max(0, Number(timerMinutes) * 60);
+    quiz = {
+      ...quiz,
+      questions: QuizGenerator.prepareQuestions(quiz.questions, {
+        shuffleQuestions: Boolean(settings.shuffleQuestions),
+        shuffleOptions: Boolean(settings.shuffleOptions),
+      }),
+    };
 
     state = {
       quiz,
@@ -1927,6 +1943,8 @@ const Multiplayer = (() => {
   let pendingTextAnswer = null;
   let hostQuizMode = "saved";
   let hostNameDraft = "";
+  let hostSelectedSavedQuizId = "";
+  let hostSelectedPreloadedPath = "";
   let preloadedCatalogSyncStarted = false;
   let isGeneratingHostQuiz = false;
   let rematchDialogOpen = false;
@@ -2057,7 +2075,7 @@ const Multiplayer = (() => {
     endedAcknowledgements = new Set();
     rematchDialogOpen = false;
     roomLocked = false; isPaused = false; pausedRemainingMs = 0;
-    isSpectator = false; shuffleQuestions = false; clearInterval(countdownTimer);
+    isSpectator = false; shuffleQuestions = false; countdownCount = null; clearInterval(countdownTimer);
   }
 
   function setNetworkState(value) {
@@ -2140,7 +2158,13 @@ const Multiplayer = (() => {
     role = "host";
     playerName = String(name || "").trim().slice(0, 40) || "Host";
     playerId = Utils.generateId("player");
+    const shuffleSettings = StorageService.getSettings();
     canonicalQuiz = JSON.parse(JSON.stringify(quiz));
+    canonicalQuiz.questions = QuizGenerator.prepareQuestions(canonicalQuiz.questions, {
+      shuffleQuestions: false,
+      shuffleOptions: Boolean(shuffleSettings.shuffleOptions),
+    });
+    shuffleQuestions = Boolean(shuffleSettings.shuffleQuestions);
     publicQuiz = stripAnswers(canonicalQuiz);
     roomCode = Array.from({ length: 6 }, () =>
       "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".charAt(
@@ -2202,6 +2226,7 @@ const Multiplayer = (() => {
 
   async function createRoomFromPreloaded(path, name) {
     if (!TestSeriesAccess.isOwner()) { Utils.toast("Only the owner can host a Test Series.", "warning"); return; }
+    path = path || hostSelectedPreloadedPath;
     if (!path) {
       Utils.toast("Choose a preloaded question set first.", "warning");
       return;
@@ -2302,8 +2327,8 @@ const Multiplayer = (() => {
       includeLabels: true,
       includeReferences: false,
       negativeMarking: settings.negativeMarking,
-      shuffleQuestions: true,
-      shuffleOptions: true,
+      shuffleQuestions: Boolean(settings.shuffleQuestions),
+      shuffleOptions: Boolean(settings.shuffleOptions),
       instantFeedback: false,
       customInstructions: "",
     };
@@ -2388,7 +2413,13 @@ const Multiplayer = (() => {
     clearInterval(endBroadcastTimer);
     endBroadcastTimer = null;
     endedAcknowledgements = new Set();
+    const shuffleSettings = StorageService.getSettings();
     canonicalQuiz = JSON.parse(JSON.stringify(quiz));
+    canonicalQuiz.questions = QuizGenerator.prepareQuestions(canonicalQuiz.questions, {
+      shuffleQuestions: false,
+      shuffleOptions: Boolean(shuffleSettings.shuffleOptions),
+    });
+    shuffleQuestions = Boolean(shuffleSettings.shuffleQuestions);
     publicQuiz = stripAnswers(canonicalQuiz);
     answers = {};
     completionMs = null;
@@ -2465,8 +2496,8 @@ const Multiplayer = (() => {
       includeLabels: true,
       includeReferences: false,
       negativeMarking: settings.negativeMarking,
-      shuffleQuestions: true,
-      shuffleOptions: true,
+      shuffleQuestions: Boolean(settings.shuffleQuestions),
+      shuffleOptions: Boolean(settings.shuffleOptions),
       instantFeedback: false,
       customInstructions: "",
     };
@@ -2737,7 +2768,7 @@ const Multiplayer = (() => {
     } else if (message.type === "room_lock") { roomLocked = Boolean(message.locked);
     } else if (message.type === "paused") { isPaused = true; pausedRemainingMs = Math.max(0, Number(message.remainingMs) || 0); clearInterval(timerInterval);
     } else if (message.type === "resumed") { isPaused = false; deadlineAt = Date.now() + Math.max(0, Number(message.remainingMs) || 0); startAt = deadlineAt - Math.max(0, Number(message.durationMs) || 0); startTimerDisplay();
-    } else if (message.type === "countdown") { countdownCount = Number(message.count) > 0 ? Number(message.count) : null; Utils.toast(message.count > 0 ? "Starting in " + message.count + "…" : "GO!", "info"); if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
+    } else if (message.type === "countdown") { countdownCount = Number(message.count) > 0 ? Number(message.count) : null; if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
     } else if (message.type === "progress") {
       if (status === "ended") return;
       leaderboard = Array.isArray(message.leaderboard)
@@ -2879,8 +2910,22 @@ const Multiplayer = (() => {
     if (role !== "host" || status !== "lobby") return;
     const waiting = [...players.values()].filter((p) => p.connected && !p.isHost && !p.isSpectator && !p.ready);
     if (waiting.length) { Utils.toast(waiting.length + " player(s) are not ready yet.", "warning"); return; }
-    let count = 3; const tick = () => { countdownCount = count > 0 ? count : null; hostConnections.forEach((id, conn) => { if (id && conn.open) conn.send({ type: "countdown", count }); }); if (count <= 0) { clearInterval(countdownTimer); countdownTimer = null; if (role === "host" && status === "lobby") beginCurrentQuiz(); return; } Utils.toast("Starting in " + count + "…", "info"); if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView(); count -= 1; };
-    clearInterval(countdownTimer); tick(); countdownTimer = setInterval(tick, 1000);
+    let count = 3;
+    const tick = () => {
+      countdownCount = count > 0 ? count : null;
+      hostConnections.forEach((id, conn) => { if (id && conn.open) conn.send({ type: "countdown", count }); });
+      if (count <= 0) {
+        clearInterval(countdownTimer);
+        countdownTimer = null;
+        if (role === "host" && status === "lobby") beginCurrentQuiz();
+        return;
+      }
+      if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
+      count -= 1;
+    };
+    clearInterval(countdownTimer);
+    tick();
+    countdownTimer = setInterval(tick, 1000);
   }
 
   function startTimerDisplay() {
@@ -2902,6 +2947,40 @@ const Multiplayer = (() => {
   }
   function setReady(value) { if (role !== "guest" || status !== "lobby" || isSpectator) return; isReady = Boolean(value); if (connection?.open) connection.send({ type: "ready", ready: isReady }); App.renderCurrentView(); }
   function toggleShuffleQuestions(value) { if (role === "host" && status === "lobby") shuffleQuestions = Boolean(value); }
+  function selectHostQuiz(id, type) {
+    if (type === "preloaded") hostSelectedPreloadedPath = String(id || "");
+    else hostSelectedSavedQuizId = String(id || "");
+    App.renderCurrentView();
+  }
+
+  function filterHostQuizOptions(query) {
+    const term = String(query || "").trim().toLowerCase();
+    document.querySelectorAll("[data-host-quiz-option]").forEach((option) => {
+      option.hidden = term && !option.dataset.searchText.includes(term);
+    });
+  }
+
+  function renderHostQuizPicker(items, type) {
+    const preloaded = type === "preloaded";
+    const selected = preloaded ? hostSelectedPreloadedPath : hostSelectedSavedQuizId;
+    const selectedItem = items.find((item) => (preloaded ? item.path : item.id) === selected);
+    const cards = items.map((item) => {
+      const id = preloaded ? item.path : item.id;
+      const title = preloaded ? item.name : item.title;
+      const count = preloaded ? (item.metadataLoaded ? item.questionCount : "…") : item.questions.length;
+      const active = id === selected;
+      const detail = count + " questions";
+      return '<button type="button" data-host-quiz-option data-quiz-id="' + Utils.escapeHTML(id) + '" data-quiz-type="' + type + '" data-search-text="' + Utils.escapeHTML((title + " " + detail).toLowerCase()) + '" aria-pressed="' + active + '" onclick="Multiplayer.selectHostQuiz(this.dataset.quizId, this.dataset.quizType)" class="w-full text-left p-3 rounded-xl border transition-colors ' + (active ? "border-indigo-500 bg-indigo-500/10 ring-1 ring-indigo-500/30" : "border-theme surface-subtle hover:border-indigo-500/40") + '">' +
+        '<span class="flex items-center justify-between gap-3"><span class="min-w-0 text-sm font-semibold truncate">' + Utils.escapeHTML(title) + '</span><span class="text-[10px] text-muted-theme shrink-0">' + detail + '</span></span>' +
+        (active ? '<span class="text-[10px] text-indigo-400 mt-1 inline-flex items-center gap-1">✓ Selected</span>' : '') +
+        '</button>';
+    }).join("");
+    return '<div class="space-y-2"><div class="flex items-center justify-between gap-2"><label class="text-xs font-medium text-muted-theme">' + (preloaded ? "Choose from Test Series" : "Choose a saved quiz") + '</label><span class="text-[10px] text-muted-theme">' + items.length + ' available</span></div>' +
+      '<input type="search" oninput="Multiplayer.filterHostQuizOptions(this.value)" placeholder="Search ' + (preloaded ? "question sets" : "saved quizzes") + '…" aria-label="Search quiz library" class="w-full px-3.5 py-3 rounded-xl surface-subtle border border-theme text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40">' +
+      '<div data-host-quiz-list class="max-h-64 overflow-y-auto overscroll-contain space-y-2 pr-1">' + (cards || '<p class="text-xs text-muted-theme p-3">No quizzes available.</p>') + '</div>' +
+      '<p class="text-[11px] text-muted-theme">Selected: <strong class="text-current">' + Utils.escapeHTML(selectedItem ? (preloaded ? selectedItem.name : selectedItem.title) : "None") + '</strong></p></div>';
+  }
+
   function removePlayer(id) { if (role !== "host" || (status !== "lobby" && status !== "playing") || !id || id === playerId || !players.has(id)) return; hostConnections.forEach((peerId, conn) => { if (peerId === id) { if (conn.open) conn.send({ type: "removed", reason: "The host removed you from this room." }); conn.close(); } }); players.delete(id); publishProgress(); App.renderCurrentView(); }
 
   function pauseQuiz() {
@@ -3284,7 +3363,7 @@ const Multiplayer = (() => {
           <div class="p-4 rounded-lg surface-subtle flex flex-wrap items-center justify-between gap-3">
 
             <div><p class="text-sm font-medium">${Utils.escapeHTML(canonicalQuiz?.title || publicQuiz?.title || "Quiz room")}</p><p class="text-xs text-muted-theme mt-1">${role === "host" ? `${canonicalQuiz?.questions.length || 0} questions · ${playerName}` : `${playerName} · ${networkState}`}</p></div>
-            ${role === "host" ? `<div class="flex gap-2"><button onclick="Multiplayer.toggleRoomLock()" class="px-3 py-2 rounded-lg text-xs border border-theme">${roomLocked ? "Unlock Room" : "Lock Room"}</button><button onclick="Multiplayer.startQuiz()" ${networkState !== "connected" || [...players.values()].some(p => p.connected && !p.isHost && !p.isSpectator && !p.ready) ? "disabled" : ""} class="px-4 py-2.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50">Start Quiz</button><label class="flex items-center gap-1.5 text-[11px] text-muted-theme"><input type="checkbox" ${shuffleQuestions ? "checked" : ""} onchange="Multiplayer.toggleShuffleQuestions(this.checked)" /> Shuffle</label></div>` : isSpectator ? `<span class="text-xs text-amber-400">Spectator · Watching only</span>` : `<button onclick="Multiplayer.setReady(${!isReady})" class="px-4 py-2.5 rounded-lg text-xs font-bold border ${isReady ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400" : "border-rose-500 bg-rose-600 text-white animate-pulse shadow-lg shadow-rose-500/20"}">${isReady ? "Ready ✓" : "🔴 READY UP"}</button><span class="text-xs text-muted-theme">${networkState === "connected" ? "Connected" : "Connecting…"}</span>`}
+            ${role === "host" ? `<div class="flex gap-2"><button onclick="Multiplayer.toggleRoomLock()" class="px-3 py-2 rounded-lg text-xs border border-theme">${roomLocked ? "Unlock Room" : "Lock Room"}</button><button onclick="Multiplayer.startQuiz()" ${networkState !== "connected" || [...players.values()].some(p => p.connected && !p.isHost && !p.isSpectator && !p.ready) ? "disabled" : ""} class="px-4 py-2.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50">Start Quiz</button><label class="flex items-center gap-1.5 text-[11px] text-muted-theme"><input type="checkbox" ${shuffleQuestions ? "checked" : ""} onchange="Multiplayer.toggleShuffleQuestions(this.checked)" /> Shuffle questions for this room</label></div>` : isSpectator ? `<span class="text-xs text-amber-400">Spectator · Watching only</span>` : `<button onclick="Multiplayer.setReady(${!isReady})" class="px-4 py-2.5 rounded-lg text-xs font-bold border ${isReady ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400" : "border-rose-500 bg-rose-600 text-white animate-pulse shadow-lg shadow-rose-500/20"}">${isReady ? "Ready ✓" : "🔴 READY UP"}</button><span class="text-xs text-muted-theme">${networkState === "connected" ? "Connected" : "Connecting…"}</span>`}
           </div>
           <section><div class="flex items-center justify-between mb-3"><h3 class="text-xs font-semibold uppercase tracking-wider text-muted-theme">Players</h3><span class="text-xs text-muted-theme">${progressLeaderboardForView().length} joined</span></div>${renderLeaderboard()}</section>
           ${role === "host" ? '<p class="text-[11px] text-muted-theme">The quiz starts with a synchronized timer. Scores and correct answers stay hidden until the room ends.</p>' : ""}
@@ -3297,6 +3376,8 @@ const Multiplayer = (() => {
     const preloadedSets = typeof PreloadedQuestions !== "undefined"
       ? PreloadedQuestions.getQuizSets()
       : [];
+    if (!preloadedSets.some((file) => file.path === hostSelectedPreloadedPath)) hostSelectedPreloadedPath = preloadedSets[0]?.path || "";
+    if (!quizzes.some((quiz) => quiz.id === hostSelectedSavedQuizId)) hostSelectedSavedQuizId = quizzes[0]?.id || "";
     if (TestSeriesAccess.isOwner() && !preloadedCatalogSyncStarted && typeof PreloadedQuestions !== "undefined") {
       preloadedCatalogSyncStarted = true;
       PreloadedQuestions.sync().then(() => {
@@ -3347,16 +3428,11 @@ const Multiplayer = (() => {
               <p class="text-[11px] text-muted-theme sm:col-span-2">Uses the Gemini API key in Settings. The generated quiz is saved and a room opens automatically.</p>
             </div>
           ` : showPreloadedQuiz ? `
-            <label class="block text-xs font-medium text-muted-theme">Preloaded question set
-              <select id="multiplayer-preloaded-quiz" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm">
-                <option value="">Select a question set</option>
-                ${preloadedSets.map((file) => `<option value="${Utils.escapeHTML(file.path)}">${Utils.escapeHTML(file.name)} · ${file.metadataLoaded ? file.questionCount + " questions" : "Loading details…"}</option>`).join("")}
-              </select>
-            </label>
+            ${renderHostQuizPicker(preloadedSets, "preloaded")}
             <p class="text-[11px] text-muted-theme">Choose a question set synced from QuizForgeQuestions. The full quiz is loaded before the room is created.</p>
-          ` : quizzes.length ? `<label class="block text-xs font-medium text-muted-theme">Quiz<select id="multiplayer-quiz" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm">${quizzes.map((quiz) => `<option value="${Utils.escapeHTML(quiz.id)}">${Utils.escapeHTML(quiz.title)} · ${quiz.questions.length} questions</option>`).join("")}</select></label>` : ""}
+          ` : quizzes.length ? renderHostQuizPicker(quizzes, "saved") : ""}
           <label class="block text-xs font-medium text-muted-theme">Your name<input id="multiplayer-host-name" type="text" maxlength="40" value="${Utils.escapeHTML(hostNameDraft)}" oninput="Multiplayer.updateHostName(this.value)" placeholder="Host name" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm" /></label>
-          ${showHostQuizGenerator ? `<button id="multiplayer-generate-button" onclick="Multiplayer.generateHostQuiz()" ${isGeneratingHostQuiz ? "disabled" : ""} class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-50">${isGeneratingHostQuiz ? "Generating quiz…" : "Generate Quiz & Create Room"}</button>` : showPreloadedQuiz ? `<button id="multiplayer-preloaded-create" onclick="Multiplayer.createRoomFromPreloaded(document.getElementById('multiplayer-preloaded-quiz')?.value, document.getElementById('multiplayer-host-name').value)" class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Create Room</button>` : `<button onclick="Multiplayer.createRoom(document.getElementById('multiplayer-quiz')?.value, document.getElementById('multiplayer-host-name').value)" class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Create Room</button>`}
+          ${showHostQuizGenerator ? `<button id="multiplayer-generate-button" onclick="Multiplayer.generateHostQuiz()" ${isGeneratingHostQuiz ? "disabled" : ""} class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-50">${isGeneratingHostQuiz ? "Generating quiz…" : "Generate Quiz & Create Room"}</button>` : showPreloadedQuiz ? `<button id="multiplayer-preloaded-create" onclick="Multiplayer.createRoomFromPreloaded(null, document.getElementById('multiplayer-host-name').value)" class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Create Room</button>` : `<button onclick="Multiplayer.createRoom('${hostSelectedSavedQuizId}', document.getElementById('multiplayer-host-name').value)" class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Create Room</button>`}
         </section>
       </div>
       <p class="text-[11px] text-muted-theme">Multiplayer uses PeerJS for signaling and WebRTC for direct peer connections. A stable internet connection is required.</p>
@@ -3513,6 +3589,8 @@ const Multiplayer = (() => {
     toggleRoomLock,
     removePlayer,
     toggleShuffleQuestions,
+    selectHostQuiz,
+    filterHostQuizOptions,
     setReady,
     pauseQuiz,
     resumeQuiz,
@@ -3527,7 +3605,19 @@ const Multiplayer = (() => {
     copyInvite,
     shareInvite,
     leaveRoom,
-    renderView,
+    renderView: () => {
+      const view = renderView();
+      if (countdownCount === null) return view;
+      return view + `<div class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md" role="dialog" aria-modal="true" aria-live="assertive" aria-label="Quiz starting countdown">
+        <div class="w-full max-w-xs rounded-3xl border border-indigo-400/30 bg-slate-900 text-white p-8 text-center shadow-2xl shadow-indigo-950/50">
+          <div class="mx-auto mb-4 w-12 h-12 rounded-2xl bg-indigo-500/20 text-indigo-300 flex items-center justify-center"><i data-lucide="timer" class="w-6 h-6"></i></div>
+          <p class="text-xs font-semibold uppercase tracking-[0.22em] text-indigo-200">Get ready</p>
+          <p class="text-sm text-slate-300 mt-2">Quiz starts in</p>
+          <div class="my-3 text-7xl font-black leading-none tabular-nums text-white animate-pulse">${countdownCount}</div>
+          <p class="text-xs text-slate-400">Good luck. Focus and enjoy!</p>
+        </div>
+      </div>`;
+    },
   };
 })();
 
@@ -4602,12 +4692,12 @@ const App = (() => {
                     <span>Negative Marking (-${settings.negativeMarkValue})</span>
                   </label>
                   <label class="flex items-center gap-2.5 p-3 rounded-lg surface-subtle cursor-pointer">
-                    <input id="opt-shuffle-q" type="checkbox" checked class="rounded text-indigo-600 focus:ring-indigo-500" />
-                    <span>Shuffle Questions</span>
+                    <input id="opt-shuffle-q" type="checkbox" ${settings.shuffleQuestions ? "checked" : ""} disabled class="rounded text-indigo-600 focus:ring-indigo-500" />
+                    <span>Shuffle Questions <small class="block text-muted-theme mt-0.5">Controlled in Settings</small></span>
                   </label>
                   <label class="flex items-center gap-2.5 p-3 rounded-lg surface-subtle cursor-pointer">
-                    <input id="opt-shuffle-opt" type="checkbox" checked class="rounded text-indigo-600 focus:ring-indigo-500" />
-                    <span>Shuffle Options</span>
+                    <input id="opt-shuffle-opt" type="checkbox" ${settings.shuffleOptions ? "checked" : ""} disabled class="rounded text-indigo-600 focus:ring-indigo-500" />
+                    <span>Shuffle Options <small class="block text-muted-theme mt-0.5">Controlled in Settings</small></span>
                   </label>
                   <label class="flex items-center gap-2.5 p-3 rounded-lg surface-subtle cursor-pointer">
                     <input id="opt-instant" type="checkbox" ${settings.instantFeedback ? "checked" : ""} class="rounded text-indigo-600 focus:ring-indigo-500" />
@@ -4685,8 +4775,8 @@ const App = (() => {
           includeLabels: document.getElementById("opt-labels").checked,
           includeReferences: document.getElementById("opt-references").checked,
           negativeMarking: document.getElementById("opt-negative").checked,
-          shuffleQuestions: document.getElementById("opt-shuffle-q").checked,
-          shuffleOptions: document.getElementById("opt-shuffle-opt").checked,
+          shuffleQuestions: Boolean(StorageService.getSettings().shuffleQuestions),
+          shuffleOptions: Boolean(StorageService.getSettings().shuffleOptions),
           instantFeedback: document.getElementById("opt-instant").checked,
           customInstructions: document
             .getElementById("gen-instructions")
@@ -5971,7 +6061,7 @@ const App = (() => {
                 </div>
               </div>
 
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-1">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-1">
                 <label class="flex items-center gap-2 p-3 rounded-lg surface-subtle cursor-pointer">
                   <input id="pref-neg" type="checkbox" ${s.negativeMarking ? "checked" : ""} />
                   <span>Enable Negative Marking</span>
@@ -5983,6 +6073,14 @@ const App = (() => {
                 <label class="flex items-center gap-2 p-3 rounded-lg surface-subtle cursor-pointer">
                   <input id="pref-instant" type="checkbox" ${s.instantFeedback ? "checked" : ""} />
                   <span>Instant Feedback by Default</span>
+                </label>
+                <label class="flex items-center gap-2 p-3 rounded-lg surface-subtle cursor-pointer">
+                  <input id="pref-shuffle-q" type="checkbox" ${s.shuffleQuestions ? "checked" : ""} />
+                  <span><strong>Shuffle Questions</strong><small class="block text-muted-theme mt-0.5">Randomize question order in tests and multiplayer</small></span>
+                </label>
+                <label class="flex items-center gap-2 p-3 rounded-lg surface-subtle cursor-pointer">
+                  <input id="pref-shuffle-opt" type="checkbox" ${s.shuffleOptions ? "checked" : ""} />
+                  <span><strong>Shuffle Options</strong><small class="block text-muted-theme mt-0.5">Randomize answer choices in tests and multiplayer</small></span>
                 </label>
               </div>
 
@@ -6074,6 +6172,8 @@ const App = (() => {
       negativeMarking: document.getElementById("pref-neg").checked,
       soundEffects: document.getElementById("pref-sound").checked,
       instantFeedback: document.getElementById("pref-instant").checked,
+      shuffleQuestions: document.getElementById("pref-shuffle-q").checked,
+      shuffleOptions: document.getElementById("pref-shuffle-opt").checked,
     });
     SettingsManager.applyTheme(updated.theme);
     Utils.toast("Default preferences saved.", "success");
@@ -6359,8 +6459,8 @@ const App = (() => {
         timerMinutes: 5,
         includeExplanations: true,
         includeHints: true,
-        shuffleQuestions: true,
-        shuffleOptions: true,
+        shuffleQuestions: Boolean(settings.shuffleQuestions),
+      shuffleOptions: Boolean(settings.shuffleOptions),
       });
       QuizEngine.startQuiz(quiz);
     } catch (err) {
@@ -6382,8 +6482,8 @@ const App = (() => {
         timerMinutes: 5,
         includeExplanations: true,
         includeHints: true,
-        shuffleQuestions: true,
-        shuffleOptions: true,
+        shuffleQuestions: Boolean(settings.shuffleQuestions),
+      shuffleOptions: Boolean(settings.shuffleOptions),
       });
       QuizEngine.startQuiz(quiz);
     } catch (err) {
