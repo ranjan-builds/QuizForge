@@ -240,7 +240,7 @@ const PreloadedQuestions = (() => {
     renderView,
     bindEvents,
     sync,
-    getQuizSets: () => files.map(file => ({ path: file.path, name: file.name, questionCount: file.questionCount, timerMinutes: file.timerMinutes, metadataLoaded: file.metadataLoaded, lastUpdated: file.lastUpdated })),
+    getQuizSets: () => files.map(file => ({ path: file.path, name: file.name, folder: file.folder || "General", subject: file.subject || file.folder || "General", questionCount: file.questionCount, timerMinutes: file.timerMinutes, metadataLoaded: file.metadataLoaded, lastUpdated: file.lastUpdated })),
     loadQuiz,
   };
 })();
