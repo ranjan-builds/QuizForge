@@ -4,6 +4,8 @@ const PreloadedQuestions = (() => {
   const REPO = "QuizForgeQuestions";
   const BRANCH = "main";
   const API = `https://api.github.com/repos/${OWNER}/${REPO}/git/trees/${BRANCH}?recursive=1`;
+  const CDN_INDEX = `https://data.jsdelivr.com/v1/package/gh/${OWNER}/${REPO}@${BRANCH}`;
+  const CDN_RAW = `https://cdn.jsdelivr.net/gh/${OWNER}/${REPO}@${BRANCH}/`;
   const RAW = `https://raw.githubusercontent.com/${OWNER}/${REPO}/${BRANCH}/`;
   const CACHE_KEY = "quizforge_preloaded_bank_v2";
   let files = [];
@@ -14,6 +16,8 @@ const PreloadedQuestions = (() => {
   let syncing = false;
   let syncStarted = false;
   let lastSync = null;
+  let syncMessage = "Not synced yet";
+  let syncWarning = "";
 
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({
     "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
@@ -34,25 +38,108 @@ const PreloadedQuestions = (() => {
     catch (error) { console.warn("Question bank cache could not be saved", error); }
   }
 
-  function rawUrl(path) {
-    return RAW + path.split("/").map(encodeURIComponent).join("/");
+  function encodedPath(path) {
+    return path.split("/").map(encodeURIComponent).join("/");
   }
 
-  async function loadLastUpdated(file) {
+  function rawUrl(path) {
+    return CDN_RAW + encodedPath(path);
+  }
+
+  async function fetchJson(url, options = {}) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
     try {
-      const url = `https://api.github.com/repos/${OWNER}/${REPO}/commits?path=${encodeURIComponent(file.path)}&per_page=1`;
-      const response = await fetch(url, { headers: { Accept: "application/vnd.github+json" }, cache: "no-cache" });
-      if (!response.ok) throw new Error(`Commit metadata request failed (${response.status})`);
-      const commits = await response.json();
-      file.lastUpdated = commits[0]?.commit?.committer?.date || commits[0]?.commit?.author?.date || null;
-    } catch (error) { console.warn(`Could not read update date for ${file.path}:`, error); }
+      const response = await fetch(url, { ...options, signal: controller.signal });
+      if (!response.ok) {
+        const error = new Error(`Request failed (${response.status})`);
+        error.status = response.status;
+        error.rateLimited = response.status === 403 &&
+          (response.headers.get("x-ratelimit-remaining") === "0" ||
+           /rate limit/i.test(response.headers.get("x-ratelimit-resource") || ""));
+        throw error;
+      }
+      return await response.json();
+    } catch (error) {
+      if (error.name === "AbortError") throw new Error("The request timed out. Check your connection and try again.");
+      throw error;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  function flattenCdnFiles(entries, parent = "") {
+    const paths = [];
+    (Array.isArray(entries) ? entries : []).forEach(entry => {
+      const path = parent ? parent + "/" + entry.name : entry.name;
+      if (entry.type === "directory") paths.push(...flattenCdnFiles(entry.files, path));
+      else if (entry.type === "file" && path.toLowerCase().endsWith(".json")) paths.push(path);
+    });
+    return paths;
+  }
+
+  async function fetchQuestionIndex() {
+    let cdnError = null;
+    try {
+      const data = await fetchJson(CDN_INDEX, { cache: "no-store" });
+      const paths = flattenCdnFiles(data.files);
+      if (!paths.length) throw new Error("The CDN returned no JSON question files.");
+      return { paths, source: "CDN" };
+    } catch (error) {
+      cdnError = error;
+      console.warn("Question library CDN index unavailable; trying GitHub API.", error);
+    }
+
+    try {
+      const tree = await fetchJson(API, {
+        headers: { Accept: "application/vnd.github+json" },
+        cache: "no-store"
+      });
+      if (tree.truncated) throw new Error("GitHub returned an incomplete repository index.");
+      const paths = (tree.tree || [])
+        .filter(item => item.type === "blob" && item.path.toLowerCase().endsWith(".json"))
+        .map(item => item.path);
+      if (!paths.length) throw new Error("No JSON question files were found in the repository.");
+      return { paths, source: "GitHub API" };
+    } catch (error) {
+      if (error.status === 403 || error.rateLimited) {
+        error.message = error.rateLimited
+          ? "GitHub API rate limit reached. The CDN index was also unavailable."
+          : "GitHub denied the repository index request (403). Check repository visibility or CDN availability.";
+      }
+      error.cdnError = cdnError;
+      throw error;
+    }
+  }
+
+  async function fetchQuestionJson(path) {
+    let cdnError = null;
+    try {
+      return await fetchJson(rawUrl(path), { cache: "no-cache" });
+    } catch (error) {
+      cdnError = error;
+    }
+    try {
+      return await fetchJson(RAW + encodedPath(path), { cache: "no-cache" });
+    } catch (error) {
+      throw new Error(`Could not load "${path}" from the CDN or GitHub raw host. ${error.message || cdnError?.message || "Check your connection."}`);
+    }
+  }
+
+  async function runWithConcurrency(items, limit, task) {
+    let next = 0;
+    const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+      while (next < items.length) {
+        const index = next++;
+        await task(items[index]);
+      }
+    });
+    await Promise.allSettled(workers);
   }
 
   async function loadMetadata(file) {
     try {
-      const response = await fetch(rawUrl(file.path), { cache: "force-cache" });
-      if (!response.ok) throw new Error(`Metadata request failed (${response.status})`);
-      const quiz = await response.json();
+      const quiz = await fetchQuestionJson(file.path);
       if (!quiz || !Array.isArray(quiz.questions)) throw new Error("Invalid question JSON");
       file.questionCount = quiz.questions.length;
       file.subject = String(quiz.subject || quiz.category || file.folder || "General");
@@ -67,41 +154,65 @@ const PreloadedQuestions = (() => {
   }
 
   async function sync(force = false) {
-    if (syncing) return;
+    if (syncing) return false;
     syncing = true;
     const status = document.getElementById("preloaded-sync-status");
-    if (status) status.textContent = "Syncing with GitHub…";
+    const refresh = document.getElementById("preloaded-refresh");
+    if (status) status.textContent = "Connecting to question library…";
+    if (refresh) { refresh.disabled = true; refresh.classList.add("opacity-60"); }
     try {
-      const response = await fetch(API, { headers: { Accept: "application/vnd.github+json" }, cache: force ? "no-store" : "default" });
-      if (!response.ok) throw new Error(`GitHub returned ${response.status}`);
-      const tree = await response.json();
-      if (tree.truncated) throw new Error("Repository tree is too large to sync safely.");
+      const index = await fetchQuestionIndex();
       const previous = new Map(files.map(file => [file.path, file]));
-      files = (tree.tree || []).filter(item => item.type === "blob" && item.path.toLowerCase().endsWith(".json"))
-        .map(item => {
-          const old = previous.get(item.path);
-          const unchanged = old && old.sha === item.sha && old.metadataLoaded && old.subject && old.difficulty;
-          return {
-            path: item.path, sha: item.sha, size: item.size || 0,
-            folder: item.path.includes("/") ? item.path.slice(0, item.path.lastIndexOf("/")) : "General",
-            name: item.path.split("/").pop().replace(/\.json$/i, ""),
-            ...(unchanged ? { questionCount: old.questionCount, timerMinutes: old.timerMinutes, metadataLoaded: true } : { metadataLoaded: false })
-          };
-        })
-        .sort((a,b) => a.path.localeCompare(b.path));
+      files = index.paths.map(path => {
+        const old = previous.get(path);
+        const folder = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "General";
+        const unchanged = old && old.metadataLoaded && old.questionCount !== undefined;
+        return {
+          path,
+          sha: old?.sha || null,
+          size: old?.size || 0,
+          folder,
+          name: path.split("/").pop().replace(/\.json$/i, ""),
+          ...(unchanged ? {
+            questionCount: old.questionCount,
+            subject: old.subject,
+            difficulty: old.difficulty,
+            timerMinutes: old.timerMinutes,
+            metadataLoaded: true
+          } : { metadataLoaded: false })
+        };
+      }).sort((a, b) => a.path.localeCompare(b.path));
+
       saveCache();
-      if (status) status.textContent = `Found ${files.length} sets · Reading quiz details…`;
-      await Promise.allSettled(files.map(file => Promise.all([file.metadataLoaded ? Promise.resolve() : loadMetadata(file), loadLastUpdated(file)])));
+      if (status) status.textContent = `Found ${files.length} tests · Loading details…`;
+      await runWithConcurrency(files.filter(file => !file.metadataLoaded), 6, loadMetadata);
       lastSync = new Date().toISOString();
+      syncWarning = files.some(file => !file.metadataLoaded)
+        ? "Some test details could not be loaded. You can still retry Sync now."
+        : "";
+      syncMessage = `Synced via ${index.source} · ${files.length} question sets`;
       saveCache();
-      if (status) status.textContent = `Synced just now · ${files.length} question sets`;
+      if (status) status.textContent = syncWarning ? `${syncMessage} · Some details unavailable` : syncMessage;
+      return true;
     } catch (error) {
       console.error("Preloaded question sync failed:", error);
-      if (status) status.textContent = files.length ? "Offline mode · showing cached question sets" : "Unable to connect to GitHub";
-      if (!files.length) throw error;
-    } finally { syncing = false; }
+      const detail = error.message || "Unknown network error.";
+      syncWarning = files.length
+        ? `Refresh failed: ${detail} Showing your saved question library.`
+        : `Unable to load the question library: ${detail}`;
+      syncMessage = files.length ? "Offline mode · cached library" : "Connection error";
+      if (status) status.textContent = syncWarning;
+      if (!files.length) {
+        if (typeof Utils !== "undefined") Utils.toast(syncWarning, "error");
+      } else if (typeof Utils !== "undefined") {
+        Utils.toast("Could not refresh the question library. Showing cached tests.", "warning");
+      }
+      return false;
+    } finally {
+      syncing = false;
+      if (refresh) { refresh.disabled = false; refresh.classList.remove("opacity-60"); }
+    }
   }
-
   function folders() {
     return [...new Set(files.map(file => file.folder))].sort((a,b) => a.localeCompare(b));
   }
@@ -162,7 +273,8 @@ const PreloadedQuestions = (() => {
               <p class="text-sm text-muted-theme mt-1">Choose a subject, pick a test, or host it for friends in Multiplayer.</p></div>
             <button id="preloaded-refresh" class="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-theme text-sm hover:bg-zinc-500/10"><i data-lucide="refresh-cw" class="w-4 h-4"></i> Sync now</button>
           </div>
-          <div class="flex flex-wrap gap-3 mt-5 text-xs text-muted-theme"><span class="px-3 py-2 rounded-lg surface-subtle">${files.length} question sets</span><span class="px-3 py-2 rounded-lg surface-subtle">${folders().length} folders</span><span id="preloaded-sync-status" class="px-3 py-2 rounded-lg surface-subtle">${lastSync ? "Last synced " + new Date(lastSync).toLocaleString() : "Not synced yet"}</span></div>
+          <div class="flex flex-wrap gap-3 mt-5 text-xs text-muted-theme"><span class="px-3 py-2 rounded-lg surface-subtle">${files.length} question sets</span><span class="px-3 py-2 rounded-lg surface-subtle">${folders().length} folders</span><span id="preloaded-sync-status" role="status" aria-live="polite" class="px-3 py-2 rounded-lg surface-subtle">${lastSync ? "Last synced " + new Date(lastSync).toLocaleString() : syncMessage}</span></div>
+          ${syncWarning ? `<div class="mt-3 rounded-xl border border-amber-500/25 bg-amber-500/5 px-3 py-2.5 text-xs text-amber-600 dark:text-amber-400" role="status"><i data-lucide="alert-triangle" class="inline w-3.5 h-3.5 mr-1"></i>${esc(syncWarning)}</div>` : ""}
         </div>
         <div class="surface-card ts-panel rounded-2xl p-3 sm:p-4 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
           <input id="preloaded-search" value="${esc(searchTerm)}" placeholder="Search question sets…" class="sm:col-span-2 min-w-0 surface-subtle rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-emerald-500/30">
@@ -179,9 +291,7 @@ const PreloadedQuestions = (() => {
   async function loadQuiz(path) {
     const file = files.find(item => item.path === path);
     if (!file) throw new Error("Choose a question set from the preloaded library.");
-    const response = await fetch(rawUrl(path), { cache: "no-cache" });
-    if (!response.ok) throw new Error(`Could not load question set (${response.status})`);
-    const quiz = await response.json();
+    const quiz = await fetchQuestionJson(path);
     if (!quiz || !Array.isArray(quiz.questions) || !quiz.questions.length)
       throw new Error("Invalid question JSON: questions array is missing or empty.");
     return quiz;
