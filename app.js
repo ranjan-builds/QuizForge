@@ -2718,8 +2718,14 @@ const Multiplayer = (() => {
   }
 
   function retryConnection() {
-    if (role !== "guest" || status === "ended") return;
+    if (!role || status === "ended") return;
     clearTimeout(reconnectTimer);
+    signalingReconnectAttempts = 0;
+    if (role === "host") {
+      if (peer?.disconnected) retrySignaling(peer);
+      else setNetworkState("connecting");
+      return;
+    }
     clearTimeout(connectionAttemptTimer);
     clearTimeout(handshakeTimer);
     if (connection) { try { connection.close(); } catch (_) {} connection = null; }
@@ -3526,7 +3532,7 @@ const Multiplayer = (() => {
             <div>
               <p class="text-[11px] uppercase tracking-wider text-muted-theme">Room ${role === "host" ? "created" : "joining"}</p>
               <h2 class="font-mono text-3xl sm:text-4xl font-semibold tracking-[0.18em] mt-1">${Utils.escapeHTML(roomCode)}</h2>
-              <p class="text-xs text-muted-theme mt-2">${networkState === "reconnecting" ? "Reconnecting to the room…" : networkState === "waiting-host" ? "Waiting for the host to become available…" : networkState === "handshaking" ? "Connected — syncing room details…" : networkState === "failed" ? "Connection failed. Check the room code or retry." : role === "host" ? "Share this code with friends to invite them." : "Waiting for the host to start the quiz."}${role === "guest" && networkState === "failed" ? ` <button onclick="Multiplayer.retryConnection()" class="ml-2 underline font-semibold">Retry</button>` : ""}</p>
+              <p class="text-xs text-muted-theme mt-2">${networkState === "reconnecting" ? "Reconnecting to the room…" : networkState === "waiting-host" ? "Waiting for the host to become available…" : networkState === "handshaking" ? "Connected — syncing room details…" : networkState === "failed" ? "Connection failed. Check the room code or retry." : role === "host" ? "Share this code with friends to invite them." : "Waiting for the host to start the quiz."}${networkState === "failed" ? ` <button onclick="Multiplayer.retryConnection()" class="ml-2 underline font-semibold">Retry</button>` : ""}</p>
             </div>
             <div class="flex flex-wrap gap-2">
               ${role === "host" ? `<button onclick="Multiplayer.copyRoomCode()" class="px-3 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5"><i data-lucide="copy" class="w-3.5 h-3.5"></i>Copy Code</button><button onclick="Multiplayer.copyInvite()" class="px-3 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5"><i data-lucide="link-2" class="w-3.5 h-3.5"></i>Copy Link</button><button onclick="Multiplayer.shareInvite()" class="px-3 py-2 rounded-lg text-xs font-medium bg-indigo-600 text-white hover:bg-indigo-500 inline-flex items-center gap-1.5"><i data-lucide="share-2" class="w-3.5 h-3.5"></i>Share</button>` : ""}
