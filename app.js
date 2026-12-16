@@ -1341,7 +1341,7 @@ const QuizGenerator = (() => {
 
     if (config.shuffleOptions) {
       prepared = prepared.map((q) => {
-        if (q.type === "single_select") {
+        if (q.type === "single_select" || q.type === "true_false") {
           const correctVal = q.options[q.correctAnswer];
           const newOpts = Utils.shuffleArray(q.options);
           return {
@@ -1357,6 +1357,13 @@ const QuizGenerator = (() => {
             .map((v) => newOpts.indexOf(v))
             .sort((a, b) => a - b);
           return { ...q, options: newOpts, correctAnswers: newAns };
+        }
+        if (q.type === "matching" && Array.isArray(q.shuffledRight)) {
+          const newRight = Utils.shuffleArray(q.shuffledRight);
+          const newMapping = (q.correctMapping || []).map((oldIndex) =>
+            newRight.indexOf(q.shuffledRight[oldIndex]),
+          );
+          return { ...q, shuffledRight: newRight, correctMapping: newMapping };
         }
         return q;
       });
