@@ -585,6 +585,38 @@
         .quiz-palette-panel { max-height: 52vh; }
       }
 
+      /* Multiplayer responsive layout and reaction confetti */
+      html, body { max-width: 100%; overflow-x: clip; }
+      #app-main, #app-main * { min-width: 0; }
+      .multiplayer-view { width: 100%; max-width: 100%; overflow-x: clip; }
+      .multiplayer-view .surface-card { min-width: 0; }
+      .multiplayer-view input, .multiplayer-view select, .multiplayer-view button { max-width: 100%; }
+      .multiplayer-game-layout { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(16rem, 1fr); gap: 1rem; align-items: start; }
+      .multiplayer-game-main, .multiplayer-game-side { min-width: 0; overflow-wrap: anywhere; }
+      .multiplayer-game-side { max-height: min(76vh, 820px); overflow-y: auto; overscroll-behavior: contain; }
+      .multiplayer-question-text { overflow-wrap: anywhere; word-break: normal; }
+      .multiplayer-question-nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(2.25rem, 1fr)); gap: .45rem; max-height: 15rem; overflow-y: auto; }
+      .multiplayer-action-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+      .multiplayer-action-row button { min-height: 2.75rem; }
+      .reaction-confetti-layer { position: fixed; inset: 0; z-index: 90; pointer-events: none; overflow: hidden; }
+      .reaction-confetti-piece { position: absolute; top: -2rem; left: var(--x); font-size: var(--size); opacity: 0; animation: reaction-confetti-fall var(--duration) ease-out forwards; animation-delay: var(--delay); transform: rotate(var(--rotation)); }
+      @keyframes reaction-confetti-fall { 0% { opacity: 0; transform: translate3d(0,-4vh,0) rotate(0deg) scale(.65); } 10% { opacity: 1; } 100% { opacity: 0; transform: translate3d(var(--drift),105vh,0) rotate(680deg) scale(1.1); } }
+      @media (max-width: 760px) {
+        #app-main { padding-left: .75rem !important; padding-right: .75rem !important; }
+        .multiplayer-view { gap: 1rem !important; }
+        .multiplayer-view .surface-card { padding: 1rem !important; border-radius: 1rem; }
+        .multiplayer-game-layout { grid-template-columns: minmax(0,1fr); }
+        .multiplayer-game-side { max-height: none; overflow: visible; }
+        .multiplayer-game-main { padding: 1rem !important; gap: 1rem !important; }
+        .multiplayer-question-nav { grid-template-columns: repeat(6,minmax(0,1fr)); max-height: 11rem; }
+        .multiplayer-view button { white-space: normal; overflow-wrap: anywhere; }
+      }
+      @media (max-width: 380px) {
+        #app-main { padding-left: .55rem !important; padding-right: .55rem !important; }
+        .multiplayer-view .surface-card { padding: .8rem !important; }
+        .multiplayer-question-nav { grid-template-columns: repeat(5,minmax(0,1fr)); }
+      }
+
       /* Print Styling for Results */
       @media print {
         @page {
@@ -1015,13 +1047,6 @@
             >
               <i data-lucide="door-open" class="w-4 h-4"></i>
               <span>Join Room</span>
-            </button>
-            <button
-              onclick="App.navigate('generate')"
-              class="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium bg-indigo-600 hover:bg-indigo-500 text-white shadow-xs transition-colors whitespace-nowrap"
-            >
-              <i data-lucide="plus" class="w-4 h-4"></i>
-              <span class="hidden xs:inline">New Quiz</span><span class="xs:hidden">Create</span>
             </button>
           </div>
         </header>
