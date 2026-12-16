@@ -2009,6 +2009,10 @@ const Multiplayer = (() => {
   let endBroadcastAttempts = 0;
   let endedAcknowledgements = new Set();
   let reconnectTimer = null;
+  let connectionAttemptTimer = null;
+  let handshakeTimer = null;
+  let guestReconnectAttempts = 0;
+  let signalingReconnectAttempts = 0;
   let textAnswerTimer = null;
   let pendingTextAnswer = null;
   let hostQuizMode = "saved";
@@ -2120,6 +2124,10 @@ const Multiplayer = (() => {
     clearInterval(timerInterval);
     clearInterval(endBroadcastTimer);
     clearTimeout(reconnectTimer);
+    clearTimeout(connectionAttemptTimer);
+    clearTimeout(handshakeTimer);
+    guestReconnectAttempts = 0;
+    signalingReconnectAttempts = 0;
     clearTimeout(textAnswerTimer);
     pendingTextAnswer = null;
     reactionTimers.forEach((timer) => clearTimeout(timer));
@@ -2162,26 +2170,32 @@ const Multiplayer = (() => {
     peerInstance.on("disconnected", () => {
       if (peer !== peerInstance || status === "ended") return;
       setNetworkState("reconnecting");
-      retrySignaling(peerInstance, 1200);
+      signalingReconnectAttempts = 0;
+      retrySignaling(peerInstance);
     });
     peerInstance.on("open", () => {
       if (peer !== peerInstance) return;
-      setNetworkState("connected");
+      signalingReconnectAttempts = 0;
       if (role === "guest" && status !== "ended") connectToHost();
+      else setNetworkState("connected");
     });
   }
 
-  function retrySignaling(peerInstance, delay) {
+  function retrySignaling(peerInstance) {
     clearTimeout(reconnectTimer);
+    if (signalingReconnectAttempts >= 8) {
+      setNetworkState("failed");
+      return;
+    }
+    const delay = Math.min(1000 * (2 ** signalingReconnectAttempts), 8000);
+    signalingReconnectAttempts += 1;
     reconnectTimer = setTimeout(() => {
-      if (peer !== peerInstance || peerInstance.destroyed) return;
-      if (peerInstance.disconnected) {
-        try {
-          peerInstance.reconnect();
-        } catch (error) {
-          console.error("PeerJS signaling reconnect failed:", error);
-        }
-        retrySignaling(peerInstance, 3000);
+      if (peer !== peerInstance || peerInstance.destroyed || !peerInstance.disconnected) return;
+      try {
+        peerInstance.reconnect();
+      } catch (error) {
+        console.error("PeerJS signaling reconnect failed:", error);
+        retrySignaling(peerInstance);
       }
     }, delay);
   }
@@ -2270,6 +2284,7 @@ const Multiplayer = (() => {
     instance.on("connection", hostConnection);
     instance.once("open", () => {
       if (peer !== instance) return;
+      signalingReconnectAttempts = 0;
       networkState = "connected";
       App.renderCurrentView();
       Utils.toast("Room created. Share the code with your friends!", "success");
@@ -2631,53 +2646,86 @@ const Multiplayer = (() => {
   }
 
   function connectToHost() {
-    if (
-      role !== "guest" ||
-      !peer ||
-      !peer.open ||
-      peer.destroyed ||
-      peer.disconnected ||
-      connection
-    )
+    if (role !== "guest" || !peer || !peer.open || peer.destroyed || peer.disconnected || connection || status === "ended") return;
+    clearTimeout(reconnectTimer);
+    clearTimeout(connectionAttemptTimer);
+    clearTimeout(handshakeTimer);
+    setNetworkState(guestReconnectAttempts ? "reconnecting" : "waiting-host");
+    let nextConnection;
+    try {
+      nextConnection = peer.connect(`${PEER_PREFIX}${roomCode.toLowerCase()}`, { reliable: true, serialization: "json" });
+    } catch (error) {
+      console.warn("Could not start room connection:", error);
+      scheduleGuestReconnect();
       return;
-    const nextConnection = peer.connect(
-      `${PEER_PREFIX}${roomCode.toLowerCase()}`,
-      { reliable: true, serialization: "json" },
-    );
+    }
     connection = nextConnection;
+    const abandonAttempt = (reason) => {
+      if (connection !== nextConnection || role !== "guest" || status === "ended") return;
+      clearTimeout(connectionAttemptTimer);
+      clearTimeout(handshakeTimer);
+      connection = null;
+      try { nextConnection.close(); } catch (_) {}
+      console.info("Room pairing attempt ended:", reason);
+      setNetworkState("reconnecting");
+      scheduleGuestReconnect();
+    };
+    connectionAttemptTimer = setTimeout(() => abandonAttempt("connection timeout"), 9000);
     nextConnection.on("open", () => {
       if (connection !== nextConnection) return;
-      networkState = "connected";
-      nextConnection.send({
-        type: "join",
-        playerId,
-        name: playerName,
-        answers,
-        completionMs,
-        spectator: isSpectator,
-      });
+      clearTimeout(connectionAttemptTimer);
+      networkState = "handshaking";
+      try {
+        nextConnection.send({ type: "join", playerId, name: playerName, answers, completionMs, spectator: isSpectator });
+      } catch (error) {
+        abandonAttempt("join handshake send failed");
+        return;
+      }
+      handshakeTimer = setTimeout(() => abandonAttempt("room handshake timeout"), 10000);
       if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
     });
     nextConnection.on("data", handleGuestMessage);
     nextConnection.on("close", () => {
       if (connection !== nextConnection || role !== "guest") return;
+      clearTimeout(connectionAttemptTimer);
+      clearTimeout(handshakeTimer);
       connection = null;
-      if (status !== "ended") {
-        setNetworkState("reconnecting");
-        scheduleGuestReconnect();
-      }
+      if (status !== "ended") { setNetworkState("reconnecting"); scheduleGuestReconnect(); }
     });
     nextConnection.on("error", (error) => {
       console.error("Multiplayer data connection failed:", error);
-      if (role === "guest" && status !== "ended") scheduleGuestReconnect();
+      abandonAttempt(error?.message || "data connection error");
     });
   }
 
   function scheduleGuestReconnect() {
-    clearTimeout(reconnectTimer);
+    if (role !== "guest" || status === "ended" || reconnectTimer) return;
+    if (guestReconnectAttempts >= 10) {
+      setNetworkState("failed");
+      Utils.toast("Could not reach this room. Check the code and connection, then retry.", "error");
+      return;
+    }
+    const delay = Math.min(1000 * (2 ** guestReconnectAttempts), 6000);
+    guestReconnectAttempts += 1;
+    setNetworkState("reconnecting");
     reconnectTimer = setTimeout(() => {
-      if (role === "guest" && status !== "ended") connectToHost();
-    }, 2000);
+      reconnectTimer = null;
+      if (role === "guest" && status !== "ended") {
+        if (peer?.disconnected) retrySignaling(peer);
+        else connectToHost();
+      }
+    }, delay);
+  }
+
+  function retryConnection() {
+    if (role !== "guest" || status === "ended") return;
+    clearTimeout(reconnectTimer);
+    clearTimeout(connectionAttemptTimer);
+    clearTimeout(handshakeTimer);
+    if (connection) { try { connection.close(); } catch (_) {} connection = null; }
+    guestReconnectAttempts = 0;
+    if (peer?.disconnected) retrySignaling(peer);
+    else connectToHost();
   }
 
   function hostConnection(conn) {
@@ -2798,6 +2846,10 @@ const Multiplayer = (() => {
   function handleGuestMessage(message) {
     if (!message || typeof message !== "object") return;
     if (message.type === "snapshot") {
+      clearTimeout(connectionAttemptTimer);
+      clearTimeout(handshakeTimer);
+      guestReconnectAttempts = 0;
+      networkState = "connected";
       publicQuiz = message.quiz || publicQuiz;
       status = message.status || "lobby";
       leaderboard = Array.isArray(message.leaderboard)
@@ -3474,7 +3526,7 @@ const Multiplayer = (() => {
             <div>
               <p class="text-[11px] uppercase tracking-wider text-muted-theme">Room ${role === "host" ? "created" : "joining"}</p>
               <h2 class="font-mono text-3xl sm:text-4xl font-semibold tracking-[0.18em] mt-1">${Utils.escapeHTML(roomCode)}</h2>
-              <p class="text-xs text-muted-theme mt-2">${networkState === "reconnecting" ? "Reconnecting to the room…" : role === "host" ? "Share this code with friends to invite them." : "Waiting for the host to start the quiz."}</p>
+              <p class="text-xs text-muted-theme mt-2">${networkState === "reconnecting" ? "Reconnecting to the room…" : networkState === "waiting-host" ? "Waiting for the host to become available…" : networkState === "handshaking" ? "Connected — syncing room details…" : networkState === "failed" ? "Connection failed. Check the room code or retry." : role === "host" ? "Share this code with friends to invite them." : "Waiting for the host to start the quiz."}${role === "guest" && networkState === "failed" ? ` <button onclick="Multiplayer.retryConnection()" class="ml-2 underline font-semibold">Retry</button>` : ""}</p>
             </div>
             <div class="flex flex-wrap gap-2">
               ${role === "host" ? `<button onclick="Multiplayer.copyRoomCode()" class="px-3 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5"><i data-lucide="copy" class="w-3.5 h-3.5"></i>Copy Code</button><button onclick="Multiplayer.copyInvite()" class="px-3 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5"><i data-lucide="link-2" class="w-3.5 h-3.5"></i>Copy Link</button><button onclick="Multiplayer.shareInvite()" class="px-3 py-2 rounded-lg text-xs font-medium bg-indigo-600 text-white hover:bg-indigo-500 inline-flex items-center gap-1.5"><i data-lucide="share-2" class="w-3.5 h-3.5"></i>Share</button>` : ""}
@@ -3705,6 +3757,7 @@ const Multiplayer = (() => {
     updateHostName,
     generateHostQuiz,
     joinRoom,
+    retryConnection,
     startQuiz,
     finishQuiz,
     confirmEndQuiz,
