@@ -3551,6 +3551,8 @@ const Multiplayer = (() => {
     toggleRoomLock,
     removePlayer,
     toggleShuffleQuestions,
+    selectHostQuiz,
+    filterHostQuizOptions,
     setReady,
     pauseQuiz,
     resumeQuiz,
@@ -6009,7 +6011,7 @@ const App = (() => {
                 </div>
               </div>
 
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-1">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-1">
                 <label class="flex items-center gap-2 p-3 rounded-lg surface-subtle cursor-pointer">
                   <input id="pref-neg" type="checkbox" ${s.negativeMarking ? "checked" : ""} />
                   <span>Enable Negative Marking</span>
@@ -6021,6 +6023,14 @@ const App = (() => {
                 <label class="flex items-center gap-2 p-3 rounded-lg surface-subtle cursor-pointer">
                   <input id="pref-instant" type="checkbox" ${s.instantFeedback ? "checked" : ""} />
                   <span>Instant Feedback by Default</span>
+                </label>
+                <label class="flex items-center gap-2 p-3 rounded-lg surface-subtle cursor-pointer">
+                  <input id="pref-shuffle-q" type="checkbox" ${s.shuffleQuestions ? "checked" : ""} />
+                  <span><strong>Shuffle Questions</strong><small class="block text-muted-theme mt-0.5">Randomize question order in tests and multiplayer</small></span>
+                </label>
+                <label class="flex items-center gap-2 p-3 rounded-lg surface-subtle cursor-pointer">
+                  <input id="pref-shuffle-opt" type="checkbox" ${s.shuffleOptions ? "checked" : ""} />
+                  <span><strong>Shuffle Options</strong><small class="block text-muted-theme mt-0.5">Randomize answer choices in tests and multiplayer</small></span>
                 </label>
               </div>
 
@@ -6112,6 +6122,8 @@ const App = (() => {
       negativeMarking: document.getElementById("pref-neg").checked,
       soundEffects: document.getElementById("pref-sound").checked,
       instantFeedback: document.getElementById("pref-instant").checked,
+      shuffleQuestions: document.getElementById("pref-shuffle-q").checked,
+      shuffleOptions: document.getElementById("pref-shuffle-opt").checked,
     });
     SettingsManager.applyTheme(updated.theme);
     Utils.toast("Default preferences saved.", "success");
