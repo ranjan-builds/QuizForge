@@ -185,9 +185,53 @@ const Utils = (() => {
     URL.revokeObjectURL(url);
   }
 
+  async function createResultCardBlob(data = {}) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1200; canvas.height = 630;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Your browser could not create the result image.");
+    const round = (x,y,w,h,r) => { ctx.beginPath(); ctx.roundRect(x,y,w,h,r); };
+    const score = Math.max(0, Math.min(100, Number(data.score) || 0));
+    const accuracy = Math.max(0, Math.min(100, Number(data.accuracy) || 0));
+    const bg = ctx.createLinearGradient(0,0,1200,630);
+    bg.addColorStop(0,"#0b1224"); bg.addColorStop(.55,"#172554"); bg.addColorStop(1,"#312e81");
+    ctx.fillStyle=bg; round(0,0,1200,630,34); ctx.fill();
+    ctx.fillStyle="rgba(99,102,241,.16)"; ctx.beginPath(); ctx.arc(1080,80,220,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle="rgba(16,185,129,.10)"; ctx.beginPath(); ctx.arc(70,610,240,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle="#a5b4fc"; ctx.font="700 23px Arial"; ctx.fillText("QUIZFORGE AI  •  RESULT CARD",76,76);
+    ctx.fillStyle="#fff"; ctx.font="700 42px Arial"; ctx.fillText(String(data.title || "Quiz completed").slice(0,48),76,150,1040);
+    ctx.fillStyle="#cbd5e1"; ctx.font="22px Arial"; ctx.fillText(String(data.subtitle || "Competitive exam practice").slice(0,90),78,205,1000);
+    ctx.fillStyle="rgba(15,23,42,.72)"; round(76,250,1048,265,24); ctx.fill();
+    if (Array.isArray(data.leaderboard) && data.leaderboard.length) {
+      ctx.fillStyle="#94a3b8"; ctx.font="700 18px Arial"; ctx.fillText("FINAL LEADERBOARD",112,295);
+      data.leaderboard.slice(0,4).forEach((p,i)=>{const y=350+i*39;ctx.fillStyle=i===0?"#fbbf24":"#e2e8f0";ctx.font="700 23px Arial";ctx.fillText((i+1)+". "+String(p.name||"Player").slice(0,28),112,y,650);ctx.textAlign="right";ctx.fillStyle="#a5b4fc";ctx.fillText(String(p.score??0)+"%",1080,y);ctx.textAlign="left";});
+    } else {
+      ctx.fillStyle="#fff";ctx.font="700 86px Arial";ctx.fillText(score+"%",112,425);
+      ctx.fillStyle="#a5b4fc";ctx.font="700 20px Arial";ctx.fillText("SCORE",118,463);
+      const metrics=[["ACCURACY",accuracy+"%"],["CORRECT",String(data.correct??0)],["INCORRECT",String(data.incorrect??0)],["SKIPPED",String(data.skipped??0)],["TIME",String(data.time||"—")]];
+      metrics.forEach((m,i)=>{const x=430+i*135;ctx.fillStyle="#94a3b8";ctx.font="700 15px Arial";ctx.fillText(m[0],x,360);ctx.fillStyle="#f8fafc";ctx.font="700 27px Arial";ctx.fillText(m[1],x,405);});
+    }
+    ctx.fillStyle="#cbd5e1";ctx.font="18px Arial";ctx.fillText("Practice smarter. Improve every day.",78,575);
+    ctx.textAlign="right";ctx.fillStyle="#94a3b8";ctx.fillText("ranjan-builds.github.io/QuizForge",1120,575);ctx.textAlign="left";
+    return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("Could not export the result image.")),"image/png"));
+  }
+  async function shareResultCard(data, filename="quizforge-result.png", forceDownload=false) {
+    const blob=await createResultCardBlob(data);
+    const file=new File([blob],filename,{type:"image/png"});
+    if(!forceDownload && navigator.share && navigator.canShare?.({files:[file]})) {
+      await navigator.share({title:data.title||"QuizForge Result",text:"My QuizForge result",files:[file]});
+      return "shared";
+    }
+    const url=URL.createObjectURL(blob);const link=document.createElement("a");
+    link.href=url;link.download=filename;document.body.appendChild(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1500);return "downloaded";
+  }
+
   return {
     generateId,
     escapeHTML,
+    createResultCardBlob,
+    shareResultCard,
     formatDuration,
     formatDate,
     shuffleArray,
@@ -1959,6 +2003,11 @@ const Multiplayer = (() => {
   let shuffleQuestions = false;
   let countdownTimer = null;
   let countdownCount = null;
+  let discoveryPeer = null;
+  let discoveryName = "";
+  let discoveryStatus = "off";
+  let discoveredPlayers = new Map();
+  let isScanningPlayers = false;
 
   function makePlayerId(code) {
     const key = `quizforge-player-${code}`;
@@ -2043,7 +2092,76 @@ const Multiplayer = (() => {
     };
   }
 
+  function stopDiscoverable(showToast = false) {
+    if (discoveryPeer && !discoveryPeer.destroyed) discoveryPeer.destroy();
+    discoveryPeer = null; discoveryStatus = "off";
+    if (showToast) Utils.toast("You are no longer visible in Player Finder.", "info");
+  }
+  function startDiscoverable() {
+    if (discoveryPeer && !discoveryPeer.destroyed) { stopDiscoverable(true); App.renderCurrentView(); return; }
+    if (typeof window.Peer !== "function") { Utils.toast("PeerJS could not be loaded. Reload and try again.", "error"); return; }
+    const name=String(document.getElementById("multiplayer-discovery-name")?.value || document.getElementById("multiplayer-join-name")?.value || "").trim().slice(0,40);
+    if (!name) { Utils.toast("Enter your display name before becoming discoverable.","warning"); document.getElementById("multiplayer-discovery-name")?.focus(); return; }
+    discoveryName=name; discoveryStatus="connecting";
+    const id="qfplayer-"+Utils.generateId("online").replace(/[^a-z0-9]/gi,"").toLowerCase().slice(-18);
+    try {
+      discoveryPeer=new window.Peer(id,{debug:0});
+      discoveryPeer.on("open",()=>{discoveryStatus="online";if(App.getCurrentRoute()==="multiplayer")App.renderCurrentView();Utils.toast("You are now visible to other QuizForge hosts.","success");});
+      discoveryPeer.on("connection",handleDiscoveryConnection);
+      discoveryPeer.on("error",(error)=>{console.error("Player Finder error:",error);discoveryStatus="off";Utils.toast(error.message||"Could not enable Player Finder.","error");if(App.getCurrentRoute()==="multiplayer")App.renderCurrentView();});
+      discoveryPeer.on("disconnected",()=>{if(discoveryPeer&&!discoveryPeer.destroyed){discoveryStatus="reconnecting";try{discoveryPeer.reconnect();}catch(error){console.warn("Player Finder reconnect failed:",error);}}});
+    } catch(error) { discoveryPeer=null;discoveryStatus="off";Utils.toast(error.message||"Could not enable Player Finder.","error"); }
+    if(App.getCurrentRoute()==="multiplayer")App.renderCurrentView();
+  }
+  function handleDiscoveryConnection(conn) {
+    conn.on("data",(message)=>{
+      if(!message||typeof message!=="object")return;
+      if(message.type==="presence_probe"&&discoveryStatus==="online")conn.send({type:"presence",name:discoveryName,available:true});
+      if(message.type==="room_invite"&&discoveryStatus==="online"){
+        const invite={roomCode:String(message.roomCode||"").replace(/[^A-Z0-9]/gi,"").slice(0,6).toUpperCase(),hostName:String(message.hostName||"QuizForge host").slice(0,40),quizTitle:String(message.quizTitle||"Quiz room").slice(0,100)};
+        if(invite.roomCode.length!==6)return;
+        Utils.openModal({title:"Multiplayer room invitation",bodyHTML:`<p><strong>${Utils.escapeHTML(invite.hostName)}</strong> invited you to join <strong>${Utils.escapeHTML(invite.quizTitle)}</strong>.</p><p class="mt-2 text-xs text-muted-theme">Room code: <span class="font-mono font-bold tracking-widest">${invite.roomCode}</span></p>`,confirmText:"Join Room",cancelText:"Not now",onConfirm:()=>{const name=discoveryName;stopDiscoverable();joinRoom(invite.roomCode,name,false);}});
+      }
+    });
+    conn.on("error",error=>console.warn("Player Finder connection error:",error));
+  }
+  function scanAvailablePlayers() {
+    if(role!=="host"||status!=="lobby"||!peer||!peer.open){Utils.toast("Create a room first to find available players.","info");return;}
+    if(typeof peer.listAllPeers!=="function"){Utils.toast("The current PeerJS signaling server does not support player discovery. Share the room link instead.","warning");return;}
+    if(isScanningPlayers)return;
+    isScanningPlayers=true;discoveredPlayers.forEach(p=>p.conn?.close());discoveredPlayers.clear();App.renderCurrentView();
+    try {
+      peer.listAllPeers((peerIds)=>{
+        const ids=Array.isArray(peerIds)?peerIds.filter(id=>typeof id==="string"&&id.startsWith("qfplayer-")):[];
+        if(!ids.length){isScanningPlayers=false;App.renderCurrentView();Utils.toast("No discoverable players found. Ask friends to turn on Player Finder.","info");return;}
+        let pending=ids.length;
+        const finish=()=>{pending--;if(pending<=0){isScanningPlayers=false;if(App.getCurrentRoute()==="multiplayer")App.renderCurrentView();if(!discoveredPlayers.size)Utils.toast("No available players responded. Ask friends to enable Player Finder.","info");}};
+        ids.forEach(id=>{
+          if(id===discoveryPeer?.id){finish();return;}
+          let conn;try{conn=peer.connect(id,{reliable:true,serialization:"json"});}catch(error){finish();return;}
+          let settled=false;const timeout=setTimeout(()=>{if(settled)return;settled=true;conn.close();finish();},4500);
+          conn.on("open",()=>conn.send({type:"presence_probe"}));
+          conn.on("data",message=>{if(settled||message?.type!=="presence"||message.available!==true)return;settled=true;clearTimeout(timeout);discoveredPlayers.set(id,{id,name:String(message.name||"Available player").slice(0,40),conn});if(App.getCurrentRoute()==="multiplayer")App.renderCurrentView();finish();});
+          conn.on("error",()=>{if(settled)return;settled=true;clearTimeout(timeout);finish();});
+        });
+      });
+    } catch(error){isScanningPlayers=false;console.error("Player Finder scan failed:",error);Utils.toast("Could not scan for players. Share the room link instead.","error");App.renderCurrentView();}
+  }
+  function inviteDiscoveredPlayer(id) {
+    const player=discoveredPlayers.get(id);
+    if(!player?.conn?.open||status!=="lobby"){Utils.toast("That player is no longer available. Scan again.","warning");discoveredPlayers.delete(id);App.renderCurrentView();return;}
+    player.conn.send({type:"room_invite",roomCode,hostName:playerName,quizTitle:canonicalQuiz?.title||"Quiz room"});
+    Utils.toast("Invitation sent to "+player.name+".","success");
+  }
+  function renderDiscoveredPlayers() {
+    if(role!=="host"||status!=="lobby")return "";
+    const rows=[...discoveredPlayers.values()];
+    return `<section class="rounded-xl border border-indigo-500/20 bg-indigo-500/5 p-4 space-y-3"><div class="flex items-center justify-between gap-3"><div><h3 class="text-sm font-semibold">Available players</h3><p class="text-[11px] text-muted-theme mt-0.5">Only people who turned on Player Finder are listed.</p></div><button onclick="Multiplayer.scanAvailablePlayers()" ${isScanningPlayers?"disabled":""} class="px-3 py-2 rounded-lg text-xs font-semibold border border-indigo-500/30 text-indigo-300 disabled:opacity-50">${isScanningPlayers?"Scanning…":"Scan again"}</button></div>${rows.length?`<div class="grid sm:grid-cols-2 gap-2">${rows.map(p=>`<div class="flex items-center justify-between gap-2 rounded-lg surface-card border border-theme p-3"><div class="min-w-0"><p class="text-sm font-medium truncate">${Utils.escapeHTML(p.name)}</p><p class="text-[10px] text-emerald-400">Available now</p></div><button onclick="Multiplayer.inviteDiscoveredPlayer('${Utils.escapeHTML(p.id)}')" class="shrink-0 px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">Invite</button></div>`).join("")}</div>`: `<p class="text-xs text-muted-theme">${isScanningPlayers?"Checking for players who are currently discoverable…":"No scan results yet. Ask friends to enable Player Finder, then scan."}</p>`}</section>`;
+  }
+
   function reset() {
+    stopDiscoverable();
+    discoveredPlayers.forEach(item=>item.conn?.close());discoveredPlayers.clear();isScanningPlayers=false;
     clearInterval(timerInterval);
     clearInterval(endBroadcastTimer);
     clearTimeout(reconnectTimer);
