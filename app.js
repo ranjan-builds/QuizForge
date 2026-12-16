@@ -2068,7 +2068,7 @@ const Multiplayer = (() => {
     endedAcknowledgements = new Set();
     rematchDialogOpen = false;
     roomLocked = false; isPaused = false; pausedRemainingMs = 0;
-    isSpectator = false; shuffleQuestions = false; clearInterval(countdownTimer);
+    isSpectator = false; shuffleQuestions = false; countdownCount = null; clearInterval(countdownTimer);
   }
 
   function setNetworkState(value) {
@@ -3598,7 +3598,19 @@ const Multiplayer = (() => {
     copyInvite,
     shareInvite,
     leaveRoom,
-    renderView,
+    renderView: () => {
+      const view = renderView();
+      if (countdownCount === null) return view;
+      return view + `<div class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md" role="dialog" aria-modal="true" aria-live="assertive" aria-label="Quiz starting countdown">
+        <div class="w-full max-w-xs rounded-3xl border border-indigo-400/30 bg-slate-900 text-white p-8 text-center shadow-2xl shadow-indigo-950/50">
+          <div class="mx-auto mb-4 w-12 h-12 rounded-2xl bg-indigo-500/20 text-indigo-300 flex items-center justify-center"><i data-lucide="timer" class="w-6 h-6"></i></div>
+          <p class="text-xs font-semibold uppercase tracking-[0.22em] text-indigo-200">Get ready</p>
+          <p class="text-sm text-slate-300 mt-2">Quiz starts in</p>
+          <div class="my-3 text-7xl font-black leading-none tabular-nums text-white animate-pulse">${countdownCount}</div>
+          <p class="text-xs text-slate-400">Good luck. Focus and enjoy!</p>
+        </div>
+      </div>`;
+    },
   };
 })();
 
