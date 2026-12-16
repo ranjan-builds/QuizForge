@@ -185,9 +185,53 @@ const Utils = (() => {
     URL.revokeObjectURL(url);
   }
 
+  async function createResultCardBlob(data = {}) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1200; canvas.height = 630;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Your browser could not create the result image.");
+    const round = (x,y,w,h,r) => { ctx.beginPath(); ctx.roundRect(x,y,w,h,r); };
+    const score = Math.max(0, Math.min(100, Number(data.score) || 0));
+    const accuracy = Math.max(0, Math.min(100, Number(data.accuracy) || 0));
+    const bg = ctx.createLinearGradient(0,0,1200,630);
+    bg.addColorStop(0,"#0b1224"); bg.addColorStop(.55,"#172554"); bg.addColorStop(1,"#312e81");
+    ctx.fillStyle=bg; round(0,0,1200,630,34); ctx.fill();
+    ctx.fillStyle="rgba(99,102,241,.16)"; ctx.beginPath(); ctx.arc(1080,80,220,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle="rgba(16,185,129,.10)"; ctx.beginPath(); ctx.arc(70,610,240,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle="#a5b4fc"; ctx.font="700 23px Arial"; ctx.fillText("QUIZFORGE AI  •  RESULT CARD",76,76);
+    ctx.fillStyle="#fff"; ctx.font="700 42px Arial"; ctx.fillText(String(data.title || "Quiz completed").slice(0,48),76,150,1040);
+    ctx.fillStyle="#cbd5e1"; ctx.font="22px Arial"; ctx.fillText(String(data.subtitle || "Competitive exam practice").slice(0,90),78,205,1000);
+    ctx.fillStyle="rgba(15,23,42,.72)"; round(76,250,1048,265,24); ctx.fill();
+    if (Array.isArray(data.leaderboard) && data.leaderboard.length) {
+      ctx.fillStyle="#94a3b8"; ctx.font="700 18px Arial"; ctx.fillText("FINAL LEADERBOARD",112,295);
+      data.leaderboard.slice(0,4).forEach((p,i)=>{const y=350+i*39;ctx.fillStyle=i===0?"#fbbf24":"#e2e8f0";ctx.font="700 23px Arial";ctx.fillText((i+1)+". "+String(p.name||"Player").slice(0,28),112,y,650);ctx.textAlign="right";ctx.fillStyle="#a5b4fc";ctx.fillText(String(p.score??0)+"%",1080,y);ctx.textAlign="left";});
+    } else {
+      ctx.fillStyle="#fff";ctx.font="700 86px Arial";ctx.fillText(score+"%",112,425);
+      ctx.fillStyle="#a5b4fc";ctx.font="700 20px Arial";ctx.fillText("SCORE",118,463);
+      const metrics=[["ACCURACY",accuracy+"%"],["CORRECT",String(data.correct??0)],["INCORRECT",String(data.incorrect??0)],["SKIPPED",String(data.skipped??0)],["TIME",String(data.time||"—")]];
+      metrics.forEach((m,i)=>{const x=430+i*135;ctx.fillStyle="#94a3b8";ctx.font="700 15px Arial";ctx.fillText(m[0],x,360);ctx.fillStyle="#f8fafc";ctx.font="700 27px Arial";ctx.fillText(m[1],x,405);});
+    }
+    ctx.fillStyle="#cbd5e1";ctx.font="18px Arial";ctx.fillText("Practice smarter. Improve every day.",78,575);
+    ctx.textAlign="right";ctx.fillStyle="#94a3b8";ctx.fillText("ranjan-builds.github.io/QuizForge",1120,575);ctx.textAlign="left";
+    return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("Could not export the result image.")),"image/png"));
+  }
+  async function shareResultCard(data, filename="quizforge-result.png", forceDownload=false) {
+    const blob=await createResultCardBlob(data);
+    const file=new File([blob],filename,{type:"image/png"});
+    if(!forceDownload && navigator.share && navigator.canShare?.({files:[file]})) {
+      await navigator.share({title:data.title||"QuizForge Result",text:"My QuizForge result",files:[file]});
+      return "shared";
+    }
+    const url=URL.createObjectURL(blob);const link=document.createElement("a");
+    link.href=url;link.download=filename;document.body.appendChild(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1500);return "downloaded";
+  }
+
   return {
     generateId,
     escapeHTML,
+    createResultCardBlob,
+    shareResultCard,
     formatDuration,
     formatDate,
     shuffleArray,
@@ -1959,6 +2003,14 @@ const Multiplayer = (() => {
   let shuffleQuestions = false;
   let countdownTimer = null;
   let countdownCount = null;
+  let discoveryPeer = null;
+  let discoveryName = "";
+  let discoveryStatus = "off";
+  let discoveredPlayers = new Map();
+  let isScanningPlayers = false;
+
+  // Optional PeerServer config: window.QUIZFORGE_PEER_OPTIONS = { host, port, path, secure, key }
+  function getPeerOptions() { return { ...(window.QUIZFORGE_PEER_OPTIONS || {}), debug: 0 }; }
 
   function makePlayerId(code) {
     const key = `quizforge-player-${code}`;
@@ -2043,7 +2095,77 @@ const Multiplayer = (() => {
     };
   }
 
+  function stopDiscoverable(showToast = false) {
+    if (discoveryPeer && !discoveryPeer.destroyed) discoveryPeer.destroy();
+    discoveryPeer = null; discoveryStatus = "off";
+    if (showToast) Utils.toast("You are no longer visible in Player Finder.", "info");
+  }
+  function startDiscoverable() {
+    if (discoveryPeer && !discoveryPeer.destroyed) { stopDiscoverable(true); App.renderCurrentView(); return; }
+    if (typeof window.Peer !== "function") { Utils.toast("PeerJS could not be loaded. Reload and try again.", "error"); return; }
+    const name=String(document.getElementById("multiplayer-discovery-name")?.value || document.getElementById("multiplayer-join-name")?.value || "").trim().slice(0,40);
+    if (!name) { Utils.toast("Enter your display name before becoming discoverable.","warning"); document.getElementById("multiplayer-discovery-name")?.focus(); return; }
+    discoveryName=name; discoveryStatus="connecting";
+    const id="qfplayer-"+Utils.generateId("online").replace(/[^a-z0-9]/gi,"").toLowerCase().slice(-18);
+    try {
+      discoveryPeer=new window.Peer(id,getPeerOptions());
+      discoveryPeer.on("open",()=>{discoveryStatus="online";if(App.getCurrentRoute()==="multiplayer")App.renderCurrentView();Utils.toast("You are now visible to other QuizForge hosts.","success");});
+      discoveryPeer.on("connection",handleDiscoveryConnection);
+      discoveryPeer.on("error",(error)=>{console.error("Player Finder error:",error);discoveryStatus="off";Utils.toast(error.message||"Could not enable Player Finder.","error");if(App.getCurrentRoute()==="multiplayer")App.renderCurrentView();});
+      discoveryPeer.on("disconnected",()=>{if(discoveryPeer&&!discoveryPeer.destroyed){discoveryStatus="reconnecting";try{discoveryPeer.reconnect();}catch(error){console.warn("Player Finder reconnect failed:",error);}}});
+    } catch(error) { discoveryPeer=null;discoveryStatus="off";Utils.toast(error.message||"Could not enable Player Finder.","error"); }
+    if(App.getCurrentRoute()==="multiplayer")App.renderCurrentView();
+  }
+  function handleDiscoveryConnection(conn) {
+    conn.on("data",(message)=>{
+      if(!message||typeof message!=="object")return;
+      if(message.type==="presence_probe"&&discoveryStatus==="online")conn.send({type:"presence",name:discoveryName,available:true});
+      if(message.type==="room_invite"&&discoveryStatus==="online"){
+        const invite={roomCode:String(message.roomCode||"").replace(/[^A-Z0-9]/gi,"").slice(0,6).toUpperCase(),hostName:String(message.hostName||"QuizForge host").slice(0,40),quizTitle:String(message.quizTitle||"Quiz room").slice(0,100)};
+        if(invite.roomCode.length!==6)return;
+        Utils.openModal({title:"Multiplayer room invitation",bodyHTML:`<p><strong>${Utils.escapeHTML(invite.hostName)}</strong> invited you to join <strong>${Utils.escapeHTML(invite.quizTitle)}</strong>.</p><p class="mt-2 text-xs text-muted-theme">Room code: <span class="font-mono font-bold tracking-widest">${invite.roomCode}</span></p>`,confirmText:"Join Room",cancelText:"Not now",onConfirm:()=>{const name=discoveryName;stopDiscoverable();joinRoom(invite.roomCode,name,false);}});
+      }
+    });
+    conn.on("error",error=>console.warn("Player Finder connection error:",error));
+  }
+  function scanAvailablePlayers() {
+    if(role!=="host"||status!=="lobby"||!peer||!peer.open){Utils.toast("Create a room first to find available players.","info");return;}
+    if (window.QUIZFORGE_PEER_DISCOVERY_ENABLED !== true) { Utils.toast("Player Finder needs peer listing enabled on the signaling server. Default PeerJS Cloud does not enable this by default. Configure a PeerServer with allow_discovery:true or request cloud enablement; share the room link meanwhile.", "warning"); return; }
+    if(typeof peer.listAllPeers!=="function"){Utils.toast("This PeerJS client does not support player discovery. Share the room link instead.","warning");return;}
+    if(isScanningPlayers)return;
+    isScanningPlayers=true;discoveredPlayers.forEach(p=>p.conn?.close());discoveredPlayers.clear();App.renderCurrentView();
+    try {
+      peer.listAllPeers((peerIds)=>{
+        const ids=Array.isArray(peerIds)?peerIds.filter(id=>typeof id==="string"&&id.startsWith("qfplayer-")):[];
+        if(!ids.length){isScanningPlayers=false;App.renderCurrentView();Utils.toast("No discoverable players found. Ask friends to turn on Player Finder.","info");return;}
+        let pending=ids.length;
+        const finish=()=>{pending--;if(pending<=0){isScanningPlayers=false;if(App.getCurrentRoute()==="multiplayer")App.renderCurrentView();if(!discoveredPlayers.size)Utils.toast("No available players responded. Ask friends to enable Player Finder.","info");}};
+        ids.forEach(id=>{
+          if(id===discoveryPeer?.id){finish();return;}
+          let conn;try{conn=peer.connect(id,{reliable:true,serialization:"json"});}catch(error){finish();return;}
+          let settled=false;const timeout=setTimeout(()=>{if(settled)return;settled=true;conn.close();finish();},4500);
+          conn.on("open",()=>conn.send({type:"presence_probe"}));
+          conn.on("data",message=>{if(settled||message?.type!=="presence"||message.available!==true)return;settled=true;clearTimeout(timeout);discoveredPlayers.set(id,{id,name:String(message.name||"Available player").slice(0,40),conn});if(App.getCurrentRoute()==="multiplayer")App.renderCurrentView();finish();});
+          conn.on("error",()=>{if(settled)return;settled=true;clearTimeout(timeout);finish();});
+        });
+      });
+    } catch(error){isScanningPlayers=false;console.error("Player Finder scan failed:",error);Utils.toast("Could not scan for players. Share the room link instead.","error");App.renderCurrentView();}
+  }
+  function inviteDiscoveredPlayer(id) {
+    const player=discoveredPlayers.get(id);
+    if(!player?.conn?.open||status!=="lobby"){Utils.toast("That player is no longer available. Scan again.","warning");discoveredPlayers.delete(id);App.renderCurrentView();return;}
+    player.conn.send({type:"room_invite",roomCode,hostName:playerName,quizTitle:canonicalQuiz?.title||"Quiz room"});
+    Utils.toast("Invitation sent to "+player.name+".","success");
+  }
+  function renderDiscoveredPlayers() {
+    if(role!=="host"||status!=="lobby")return "";
+    const rows=[...discoveredPlayers.values()];
+    return `<section class="rounded-xl border border-indigo-500/20 bg-indigo-500/5 p-4 space-y-3"><div class="flex items-center justify-between gap-3"><div><h3 class="text-sm font-semibold">Available players</h3><p class="text-[11px] text-muted-theme mt-0.5">Only people who turned on Player Finder are listed.</p></div><button onclick="Multiplayer.scanAvailablePlayers()" ${isScanningPlayers?"disabled":""} class="px-3 py-2 rounded-lg text-xs font-semibold border border-indigo-500/30 text-indigo-300 disabled:opacity-50">${isScanningPlayers?"Scanning…":"Scan again"}</button></div>${rows.length?`<div class="grid sm:grid-cols-2 gap-2">${rows.map(p=>`<div class="flex items-center justify-between gap-2 rounded-lg surface-card border border-theme p-3"><div class="min-w-0"><p class="text-sm font-medium truncate">${Utils.escapeHTML(p.name)}</p><p class="text-[10px] text-emerald-400">Available now</p></div><button onclick="Multiplayer.inviteDiscoveredPlayer('${Utils.escapeHTML(p.id)}')" class="shrink-0 px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">Invite</button></div>`).join("")}</div>`: `<p class="text-xs text-muted-theme">${isScanningPlayers?"Checking for players who are currently discoverable…":"No scan results yet. Ask friends to enable Player Finder, then scan."}</p>`}</section>`;
+  }
+
   function reset() {
+    stopDiscoverable();
+    discoveredPlayers.forEach(item=>item.conn?.close());discoveredPlayers.clear();isScanningPlayers=false;
     clearInterval(timerInterval);
     clearInterval(endBroadcastTimer);
     clearTimeout(reconnectTimer);
@@ -2119,7 +2241,7 @@ const Multiplayer = (() => {
         "PeerJS could not be loaded. Check your connection and reload the page.",
       );
     }
-    const instance = new window.Peer(id, { debug: 0 });
+    const instance = new window.Peer(id, getPeerOptions());
     peer = instance;
     handlePeerNetwork(instance);
     instance.on("error", (error) => {
@@ -2258,16 +2380,25 @@ const Multiplayer = (() => {
     else copyToClipboard(text, "Results copied.", "Could not copy results.");
   }
 
-  function downloadResultsCard() {
+  async function shareResultsCard(forceDownload = false) {
     if (status !== "ended" || !leaderboard.length) return;
-    const title = Utils.escapeHTML(canonicalQuiz?.title || "QuizForge Multiplayer");
-    const podium = leaderboard.slice(0, 3).map((p, i) => `<text x="80" y="${330 + i * 76}" fill="#f8fafc" font-size="24">${["🥇", "🥈", "🥉"][i]}  ${Utils.escapeHTML(p.name)}</text><text x="720" y="${330 + i * 76}" fill="#a5b4fc" font-size="24" text-anchor="end">${p.score}%</text>`).join("");
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="620" viewBox="0 0 900 620"><defs><linearGradient id="bg" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#111827"/><stop offset="1" stop-color="#312e81"/></linearGradient></defs><rect width="900" height="620" rx="32" fill="url(#bg)"/><text x="80" y="100" fill="#a5b4fc" font-size="22" font-family="Arial">QUIZFORGE MULTIPLAYER</text><text x="80" y="170" fill="#ffffff" font-size="38" font-weight="700" font-family="Arial">${title}</text><text x="80" y="230" fill="#cbd5e1" font-size="20" font-family="Arial">FINAL LEADERBOARD</text>${podium}<text x="80" y="560" fill="#94a3b8" font-size="18" font-family="Arial">Challenge your friends. Learn together.</text></svg>`;
-    const link = document.createElement("a");
-    link.href = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
-    link.download = "quizforge-multiplayer-results.svg";
-    document.body.appendChild(link); link.click(); link.remove();
+    try {
+      const mode = await Utils.shareResultCard({
+        title: canonicalQuiz?.title || "QuizForge Multiplayer",
+        subtitle: "Multiplayer final leaderboard",
+        score: leaderboard[0]?.score || 0,
+        accuracy: leaderboard[0]?.accuracy || 0,
+        leaderboard: leaderboard.slice(0, 4),
+      }, "quizforge-multiplayer-results.png", forceDownload);
+      Utils.toast(mode === "shared" ? "Result image shared." : "Result image downloaded.", "success");
+    } catch (error) {
+      if (error?.name !== "AbortError") {
+        console.error("Could not share multiplayer result image:", error);
+        Utils.toast(error.message || "Could not create the result image.", "error");
+      }
+    }
   }
+  function downloadResultsCard() { return shareResultsCard(true); }
   function openRematchDialog() {
     if (role !== "host" || status !== "ended") return;
     hostQuizMode = StorageService.getQuizzes().length ? "saved" : (PreloadedQuestions.getQuizSets().length ? "preloaded" : "generate");
@@ -3373,7 +3504,7 @@ const Multiplayer = (() => {
               <p class="text-xs text-muted-theme mt-2">${networkState === "reconnecting" ? "Reconnecting to the room…" : role === "host" ? "Share this code with friends to invite them." : "Waiting for the host to start the quiz."}</p>
             </div>
             <div class="flex flex-wrap gap-2">
-              ${role === "host" ? `<button onclick="Multiplayer.copyRoomCode()" class="px-3 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5"><i data-lucide="copy" class="w-3.5 h-3.5"></i>Copy Code</button><button onclick="Multiplayer.copyInvite()" class="px-3 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5"><i data-lucide="link-2" class="w-3.5 h-3.5"></i>Copy Link</button><button onclick="Multiplayer.shareInvite()" class="px-3 py-2 rounded-lg text-xs font-medium bg-indigo-600 text-white hover:bg-indigo-500 inline-flex items-center gap-1.5"><i data-lucide="share-2" class="w-3.5 h-3.5"></i>Share</button>` : ""}
+              ${role === "host" ? `<button onclick="Multiplayer.scanAvailablePlayers()" class="px-3 py-2 rounded-lg text-xs font-medium border border-indigo-500/30 text-indigo-300 hover:bg-indigo-500/10 inline-flex items-center gap-1.5"><i data-lucide="users" class="w-3.5 h-3.5"></i>Find Players</button><button onclick="Multiplayer.copyRoomCode()" class="px-3 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5"><i data-lucide="copy" class="w-3.5 h-3.5"></i>Copy Code</button><button onclick="Multiplayer.copyInvite()" class="px-3 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5"><i data-lucide="link-2" class="w-3.5 h-3.5"></i>Copy Link</button><button onclick="Multiplayer.shareInvite()" class="px-3 py-2 rounded-lg text-xs font-medium bg-indigo-600 text-white hover:bg-indigo-500 inline-flex items-center gap-1.5"><i data-lucide="share-2" class="w-3.5 h-3.5"></i>Share</button>` : ""}
               <button onclick="Multiplayer.leaveRoom()" class="px-3.5 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10">Leave</button>
             </div>
           </div>
@@ -3382,7 +3513,7 @@ const Multiplayer = (() => {
             <div><p class="text-sm font-medium">${Utils.escapeHTML(canonicalQuiz?.title || publicQuiz?.title || "Quiz room")}</p><p class="text-xs text-muted-theme mt-1">${role === "host" ? `${canonicalQuiz?.questions.length || 0} questions · ${playerName}` : `${playerName} · ${networkState}`}</p></div>
             ${role === "host" ? `<div class="flex gap-2"><button onclick="Multiplayer.toggleRoomLock()" class="px-3 py-2 rounded-lg text-xs border border-theme">${roomLocked ? "Unlock Room" : "Lock Room"}</button><button onclick="Multiplayer.startQuiz()" ${networkState !== "connected" || [...players.values()].some(p => p.connected && !p.isHost && !p.isSpectator && !p.ready) ? "disabled" : ""} class="px-4 py-2.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50">Start Quiz</button><label class="flex items-center gap-1.5 text-[11px] text-muted-theme"><input type="checkbox" ${shuffleQuestions ? "checked" : ""} onchange="Multiplayer.toggleShuffleQuestions(this.checked)" /> Shuffle questions for this room</label></div>` : isSpectator ? `<span class="text-xs text-amber-400">Spectator · Watching only</span>` : `<button onclick="Multiplayer.setReady(${!isReady})" class="px-4 py-2.5 rounded-lg text-xs font-bold border ${isReady ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400" : "border-rose-500 bg-rose-600 text-white animate-pulse shadow-lg shadow-rose-500/20"}">${isReady ? "Ready ✓" : "🔴 READY UP"}</button><span class="text-xs text-muted-theme">${networkState === "connected" ? "Connected" : "Connecting…"}</span>`}
           </div>
-          <section><div class="flex items-center justify-between mb-3"><h3 class="text-xs font-semibold uppercase tracking-wider text-muted-theme">Players</h3><span class="text-xs text-muted-theme">${progressLeaderboardForView().length} joined</span></div>${renderLeaderboard()}</section>
+          <section><div class="flex items-center justify-between mb-3"><h3 class="text-xs font-semibold uppercase tracking-wider text-muted-theme">Players</h3><span class="text-xs text-muted-theme">${progressLeaderboardForView().length} joined</span></div>${renderLeaderboard()}</section>${renderDiscoveredPlayers()}
           ${role === "host" ? '<p class="text-[11px] text-muted-theme">The quiz starts with a synchronized timer. Scores and correct answers stay hidden until the room ends.</p>' : ""}
         </div>
       </div>`;
@@ -3455,6 +3586,11 @@ const Multiplayer = (() => {
           ${showHostQuizGenerator ? `<button id="multiplayer-generate-button" onclick="Multiplayer.generateHostQuiz()" ${isGeneratingHostQuiz ? "disabled" : ""} class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-50">${isGeneratingHostQuiz ? "Generating quiz…" : "Generate Quiz & Create Room"}</button>` : showPreloadedQuiz ? `<button id="multiplayer-preloaded-create" onclick="Multiplayer.createRoomFromPreloaded(null, document.getElementById('multiplayer-host-name').value)" class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Create Room</button>` : `<button onclick="Multiplayer.createRoom('${hostSelectedSavedQuizId}', document.getElementById('multiplayer-host-name').value)" class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Create Room</button>`}
         </section>
       </div>
+      <section class="surface-card rounded-2xl p-5 sm:p-6 border border-emerald-500/20 space-y-3">
+        <div class="flex items-center gap-3"><span class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center"><i data-lucide="radar" class="w-5 h-5"></i></span><div><h3 class="font-semibold">Player Finder</h3><p class="text-xs text-muted-theme">Let friends discover and invite you to their live rooms.</p></div></div>
+        <div class="flex flex-col sm:flex-row gap-2"><input id="multiplayer-discovery-name" type="text" maxlength="40" value="${Utils.escapeHTML(discoveryName)}" placeholder="Your display name" class="min-w-0 flex-1 px-3 py-3 rounded-xl surface-subtle border border-theme text-sm" /><button onclick="Multiplayer.startDiscoverable()" class="px-4 py-3 rounded-xl text-xs font-semibold ${discoveryStatus === "online" ? "border border-rose-500/30 text-rose-300 hover:bg-rose-500/10" : "bg-emerald-600 hover:bg-emerald-500 text-white"}">${discoveryStatus === "online" ? "Stop being discoverable" : discoveryStatus === "connecting" || discoveryStatus === "reconnecting" ? "Connecting…" : "Appear in Player Finder"}</button></div>
+        <p class="text-[11px] ${discoveryStatus === "online" ? "text-emerald-400" : "text-muted-theme"}">${discoveryStatus === "online" ? "You are visible to other hosts while this page stays open." : "Discovery is opt-in. Your name is shared only while this feature is enabled. You can turn it off anytime."}</p>
+      </section>
       <p class="text-[11px] text-muted-theme">Multiplayer uses PeerJS for signaling and WebRTC for direct peer connections. A stable internet connection is required.</p>
     </div>`;
   }
@@ -3543,7 +3679,7 @@ const Multiplayer = (() => {
       <section class="surface-card rounded-xl p-5 sm:p-6 space-y-4"><div><h3 class="font-semibold">Your answer review</h3><p class="text-xs text-muted-theme mt-1">Only your own responses are shown here.</p></div>${personalReview}</section>
       <div class="flex flex-wrap justify-end gap-2">
         <button onclick="Multiplayer.shareResults()" class="px-4 py-2.5 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10">Share Results</button>
-        <button onclick="Multiplayer.downloadResultsCard()" class="px-4 py-2.5 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10">Download Result Card</button>
+        <button onclick="Multiplayer.shareResultsCard()" class="px-4 py-2.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Share Result Image</button><button onclick="Multiplayer.downloadResultsCard()" class="px-4 py-2.5 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10">Download Result Image</button>
         ${role === "host" ? `<button onclick="Multiplayer.openRematchDialog()" class="px-4 py-2.5 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-500 text-white inline-flex items-center gap-2"><i data-lucide="refresh-cw" class="w-4 h-4"></i>Rematch with Same Players</button>` : ""}
         <button onclick="Multiplayer.leaveRoom()" class="px-4 py-2.5 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10">Back to Multiplayer</button>
       </div>
@@ -3605,7 +3741,11 @@ const Multiplayer = (() => {
     finishQuiz,
     confirmEndQuiz,
     shareResults,
+    shareResultsCard,
     downloadResultsCard,
+    startDiscoverable,
+    scanAvailablePlayers,
+    inviteDiscoveredPlayer,
     toggleRoomLock,
     removePlayer,
     toggleShuffleQuestions,
@@ -5247,6 +5387,30 @@ const App = (() => {
   // ------------------------------------------------------------------------
   // VIEW 4: QUIZ RESULTS & QUESTION-WISE REVIEW
   // ------------------------------------------------------------------------
+  async function shareResultCard(attemptId) {
+    const attempts = StorageService.getAttempts();
+    const attempt = attempts.find((item) => item.id === attemptId) || attempts[0];
+    if (!attempt) { Utils.toast("No quiz result is available to share.", "warning"); return; }
+    try {
+      const mode = await Utils.shareResultCard({
+        title: attempt.quizTitle,
+        subtitle: `${attempt.subject || "General"} · ${attempt.difficulty || "Mixed"} · ${Utils.formatDate(attempt.completedAt)}`,
+        score: attempt.scorePercentage,
+        accuracy: attempt.accuracy,
+        correct: attempt.correctCount,
+        incorrect: attempt.incorrectCount,
+        skipped: attempt.unattemptedCount,
+        time: Utils.formatDuration(attempt.totalTimeTaken),
+      }, "quizforge-result.png");
+      Utils.toast(mode === "shared" ? "Result image shared." : "Result image downloaded. You can now attach it to a message.", "success");
+    } catch (error) {
+      if (error?.name !== "AbortError") {
+        console.error("Could not share result image:", error);
+        Utils.toast(error.message || "Could not create the result image.", "error");
+      }
+    }
+  }
+
   function renderResultsView(attemptId) {
     const attempts = StorageService.getAttempts();
     const attempt = attempts.find((a) => a.id === attemptId) || attempts[0];
@@ -5283,7 +5447,7 @@ const App = (() => {
                     <i data-lucide="award" class="w-3.5 h-3.5"></i>
                     <span>Certificate</span>
                   </button>
-                  <button onclick="window.print()" class="px-3.5 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5">
+                  <button onclick="App.shareResultCard(&quot;${attempt.id}&quot;)" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white inline-flex items-center gap-1.5"><i data-lucide="image" class="w-3.5 h-3.5"></i><span>Share Result Image</span></button><button onclick="window.print()" class="px-3.5 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5">
                     <i data-lucide="printer" class="w-3.5 h-3.5"></i>
                     <span>Print</span>
                   </button>
@@ -6560,6 +6724,7 @@ const App = (() => {
     updateSidebarBadges,
     renderCurrentView,
     viewResult,
+    shareResultCard,
     toggleApiKeyVisibility,
     saveApiConfiguration,
     testApiConnection,
