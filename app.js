@@ -2940,6 +2940,40 @@ const Multiplayer = (() => {
   }
   function setReady(value) { if (role !== "guest" || status !== "lobby" || isSpectator) return; isReady = Boolean(value); if (connection?.open) connection.send({ type: "ready", ready: isReady }); App.renderCurrentView(); }
   function toggleShuffleQuestions(value) { if (role === "host" && status === "lobby") shuffleQuestions = Boolean(value); }
+  function selectHostQuiz(id, type) {
+    if (type === "preloaded") hostSelectedPreloadedPath = String(id || "");
+    else hostSelectedSavedQuizId = String(id || "");
+    App.renderCurrentView();
+  }
+
+  function filterHostQuizOptions(query) {
+    const term = String(query || "").trim().toLowerCase();
+    document.querySelectorAll("[data-host-quiz-option]").forEach((option) => {
+      option.hidden = term && !option.dataset.searchText.includes(term);
+    });
+  }
+
+  function renderHostQuizPicker(items, type) {
+    const preloaded = type === "preloaded";
+    const selected = preloaded ? hostSelectedPreloadedPath : hostSelectedSavedQuizId;
+    const selectedItem = items.find((item) => (preloaded ? item.path : item.id) === selected);
+    const cards = items.map((item) => {
+      const id = preloaded ? item.path : item.id;
+      const title = preloaded ? item.name : item.title;
+      const count = preloaded ? (item.metadataLoaded ? item.questionCount : "…") : item.questions.length;
+      const active = id === selected;
+      const detail = count + " questions";
+      return '<button type="button" data-host-quiz-option data-quiz-id="' + Utils.escapeHTML(id) + '" data-search-text="' + Utils.escapeHTML((title + " " + detail).toLowerCase()) + '" aria-pressed="' + active + '" onclick="Multiplayer.selectHostQuiz(this.dataset.quizId, \' ' + type + '\')" class="w-full text-left p-3 rounded-xl border transition-colors ' + (active ? "border-indigo-500 bg-indigo-500/10 ring-1 ring-indigo-500/30" : "border-theme surface-subtle hover:border-indigo-500/40") + '">' +
+        '<span class="flex items-center justify-between gap-3"><span class="min-w-0 text-sm font-semibold truncate">' + Utils.escapeHTML(title) + '</span><span class="text-[10px] text-muted-theme shrink-0">' + detail + '</span></span>' +
+        (active ? '<span class="text-[10px] text-indigo-400 mt-1 inline-flex items-center gap-1">✓ Selected</span>' : '') +
+        '</button>';
+    }).join("");
+    return '<div class="space-y-2"><div class="flex items-center justify-between gap-2"><label class="text-xs font-medium text-muted-theme">' + (preloaded ? "Choose from Test Series" : "Choose a saved quiz") + '</label><span class="text-[10px] text-muted-theme">' + items.length + ' available</span></div>' +
+      '<input type="search" oninput="Multiplayer.filterHostQuizOptions(this.value)" placeholder="Search ' + (preloaded ? "question sets" : "saved quizzes") + '…" aria-label="Search quiz library" class="w-full px-3.5 py-3 rounded-xl surface-subtle border border-theme text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40">' +
+      '<div data-host-quiz-list class="max-h-64 overflow-y-auto overscroll-contain space-y-2 pr-1">' + (cards || '<p class="text-xs text-muted-theme p-3">No quizzes available.</p>') + '</div>' +
+      '<p class="text-[11px] text-muted-theme">Selected: <strong class="text-current">' + Utils.escapeHTML(selectedItem ? (preloaded ? selectedItem.name : selectedItem.title) : "None") + '</strong></p></div>';
+  }
+
   function removePlayer(id) { if (role !== "host" || (status !== "lobby" && status !== "playing") || !id || id === playerId || !players.has(id)) return; hostConnections.forEach((peerId, conn) => { if (peerId === id) { if (conn.open) conn.send({ type: "removed", reason: "The host removed you from this room." }); conn.close(); } }); players.delete(id); publishProgress(); App.renderCurrentView(); }
 
   function pauseQuiz() {
