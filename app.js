@@ -2219,11 +2219,11 @@ const Multiplayer = (() => {
 
   async function createRoomFromPreloaded(path, name) {
     if (!TestSeriesAccess.isOwner()) { Utils.toast("Only the owner can host a Test Series.", "warning"); return; }
+    path = path || hostSelectedPreloadedPath;
     if (!path) {
       Utils.toast("Choose a preloaded question set first.", "warning");
       return;
     }
-    path = path || hostSelectedPreloadedPath;
     const button = document.getElementById("multiplayer-preloaded-create");
     if (button) {
       button.disabled = true;
@@ -3356,7 +3356,7 @@ const Multiplayer = (() => {
           <div class="p-4 rounded-lg surface-subtle flex flex-wrap items-center justify-between gap-3">
 
             <div><p class="text-sm font-medium">${Utils.escapeHTML(canonicalQuiz?.title || publicQuiz?.title || "Quiz room")}</p><p class="text-xs text-muted-theme mt-1">${role === "host" ? `${canonicalQuiz?.questions.length || 0} questions · ${playerName}` : `${playerName} · ${networkState}`}</p></div>
-            ${role === "host" ? `<div class="flex gap-2"><button onclick="Multiplayer.toggleRoomLock()" class="px-3 py-2 rounded-lg text-xs border border-theme">${roomLocked ? "Unlock Room" : "Lock Room"}</button><button onclick="Multiplayer.startQuiz()" ${networkState !== "connected" || [...players.values()].some(p => p.connected && !p.isHost && !p.isSpectator && !p.ready) ? "disabled" : ""} class="px-4 py-2.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50">Start Quiz</button><label class="flex items-center gap-1.5 text-[11px] text-muted-theme"><input type="checkbox" ${shuffleQuestions ? "checked" : ""} onchange="Multiplayer.toggleShuffleQuestions(this.checked)" /> Shuffle</label></div>` : isSpectator ? `<span class="text-xs text-amber-400">Spectator · Watching only</span>` : `<button onclick="Multiplayer.setReady(${!isReady})" class="px-4 py-2.5 rounded-lg text-xs font-bold border ${isReady ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400" : "border-rose-500 bg-rose-600 text-white animate-pulse shadow-lg shadow-rose-500/20"}">${isReady ? "Ready ✓" : "🔴 READY UP"}</button><span class="text-xs text-muted-theme">${networkState === "connected" ? "Connected" : "Connecting…"}</span>`}
+            ${role === "host" ? `<div class="flex gap-2"><button onclick="Multiplayer.toggleRoomLock()" class="px-3 py-2 rounded-lg text-xs border border-theme">${roomLocked ? "Unlock Room" : "Lock Room"}</button><button onclick="Multiplayer.startQuiz()" ${networkState !== "connected" || [...players.values()].some(p => p.connected && !p.isHost && !p.isSpectator && !p.ready) ? "disabled" : ""} class="px-4 py-2.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50">Start Quiz</button><label class="flex items-center gap-1.5 text-[11px] text-muted-theme"><input type="checkbox" ${shuffleQuestions ? "checked" : ""} onchange="Multiplayer.toggleShuffleQuestions(this.checked)" /> Shuffle questions for this room</label></div>` : isSpectator ? `<span class="text-xs text-amber-400">Spectator · Watching only</span>` : `<button onclick="Multiplayer.setReady(${!isReady})" class="px-4 py-2.5 rounded-lg text-xs font-bold border ${isReady ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400" : "border-rose-500 bg-rose-600 text-white animate-pulse shadow-lg shadow-rose-500/20"}">${isReady ? "Ready ✓" : "🔴 READY UP"}</button><span class="text-xs text-muted-theme">${networkState === "connected" ? "Connected" : "Connecting…"}</span>`}
           </div>
           <section><div class="flex items-center justify-between mb-3"><h3 class="text-xs font-semibold uppercase tracking-wider text-muted-theme">Players</h3><span class="text-xs text-muted-theme">${progressLeaderboardForView().length} joined</span></div>${renderLeaderboard()}</section>
           ${role === "host" ? '<p class="text-[11px] text-muted-theme">The quiz starts with a synchronized timer. Scores and correct answers stay hidden until the room ends.</p>' : ""}
@@ -4685,12 +4685,12 @@ const App = (() => {
                     <span>Negative Marking (-${settings.negativeMarkValue})</span>
                   </label>
                   <label class="flex items-center gap-2.5 p-3 rounded-lg surface-subtle cursor-pointer">
-                    <input id="opt-shuffle-q" type="checkbox" checked class="rounded text-indigo-600 focus:ring-indigo-500" />
-                    <span>Shuffle Questions</span>
+                    <input id="opt-shuffle-q" type="checkbox" ${settings.shuffleQuestions ? "checked" : ""} disabled class="rounded text-indigo-600 focus:ring-indigo-500" />
+                    <span>Shuffle Questions <small class="block text-muted-theme mt-0.5">Controlled in Settings</small></span>
                   </label>
                   <label class="flex items-center gap-2.5 p-3 rounded-lg surface-subtle cursor-pointer">
-                    <input id="opt-shuffle-opt" type="checkbox" checked class="rounded text-indigo-600 focus:ring-indigo-500" />
-                    <span>Shuffle Options</span>
+                    <input id="opt-shuffle-opt" type="checkbox" ${settings.shuffleOptions ? "checked" : ""} disabled class="rounded text-indigo-600 focus:ring-indigo-500" />
+                    <span>Shuffle Options <small class="block text-muted-theme mt-0.5">Controlled in Settings</small></span>
                   </label>
                   <label class="flex items-center gap-2.5 p-3 rounded-lg surface-subtle cursor-pointer">
                     <input id="opt-instant" type="checkbox" ${settings.instantFeedback ? "checked" : ""} class="rounded text-indigo-600 focus:ring-indigo-500" />
@@ -4768,8 +4768,8 @@ const App = (() => {
           includeLabels: document.getElementById("opt-labels").checked,
           includeReferences: document.getElementById("opt-references").checked,
           negativeMarking: document.getElementById("opt-negative").checked,
-          shuffleQuestions: document.getElementById("opt-shuffle-q").checked,
-          shuffleOptions: document.getElementById("opt-shuffle-opt").checked,
+          shuffleQuestions: Boolean(StorageService.getSettings().shuffleQuestions),
+          shuffleOptions: Boolean(StorageService.getSettings().shuffleOptions),
           instantFeedback: document.getElementById("opt-instant").checked,
           customInstructions: document
             .getElementById("gen-instructions")
