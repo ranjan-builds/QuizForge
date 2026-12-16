@@ -235,6 +235,8 @@ const StorageService = (() => {
     negativeMarkValue: 0.25,
     soundEffects: true,
     instantFeedback: false,
+    shuffleQuestions: false,
+    shuffleOptions: false,
   };
 
   function openDatabase() {
@@ -1453,6 +1455,13 @@ const QuizEngine = (() => {
         ? options.timerMinutes
         : (quiz.config?.timerMinutes ?? settings.defaultTimerMinutes);
     const totalSeconds = Math.max(0, Number(timerMinutes) * 60);
+    quiz = {
+      ...quiz,
+      questions: QuizGenerator.prepareQuestions(quiz.questions, {
+        shuffleQuestions: Boolean(settings.shuffleQuestions),
+        shuffleOptions: Boolean(settings.shuffleOptions),
+      }),
+    };
 
     state = {
       quiz,
@@ -1927,6 +1936,8 @@ const Multiplayer = (() => {
   let pendingTextAnswer = null;
   let hostQuizMode = "saved";
   let hostNameDraft = "";
+  let hostSelectedSavedQuizId = "";
+  let hostSelectedPreloadedPath = "";
   let preloadedCatalogSyncStarted = false;
   let isGeneratingHostQuiz = false;
   let rematchDialogOpen = false;
@@ -2140,7 +2151,13 @@ const Multiplayer = (() => {
     role = "host";
     playerName = String(name || "").trim().slice(0, 40) || "Host";
     playerId = Utils.generateId("player");
+    const shuffleSettings = StorageService.getSettings();
     canonicalQuiz = JSON.parse(JSON.stringify(quiz));
+    canonicalQuiz.questions = QuizGenerator.prepareQuestions(canonicalQuiz.questions, {
+      shuffleQuestions: false,
+      shuffleOptions: Boolean(shuffleSettings.shuffleOptions),
+    });
+    shuffleQuestions = Boolean(shuffleSettings.shuffleQuestions);
     publicQuiz = stripAnswers(canonicalQuiz);
     roomCode = Array.from({ length: 6 }, () =>
       "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".charAt(
@@ -2206,6 +2223,7 @@ const Multiplayer = (() => {
       Utils.toast("Choose a preloaded question set first.", "warning");
       return;
     }
+    path = path || hostSelectedPreloadedPath;
     const button = document.getElementById("multiplayer-preloaded-create");
     if (button) {
       button.disabled = true;
@@ -2302,8 +2320,8 @@ const Multiplayer = (() => {
       includeLabels: true,
       includeReferences: false,
       negativeMarking: settings.negativeMarking,
-      shuffleQuestions: true,
-      shuffleOptions: true,
+      shuffleQuestions: Boolean(settings.shuffleQuestions),
+      shuffleOptions: Boolean(settings.shuffleOptions),
       instantFeedback: false,
       customInstructions: "",
     };
@@ -2388,7 +2406,13 @@ const Multiplayer = (() => {
     clearInterval(endBroadcastTimer);
     endBroadcastTimer = null;
     endedAcknowledgements = new Set();
+    const shuffleSettings = StorageService.getSettings();
     canonicalQuiz = JSON.parse(JSON.stringify(quiz));
+    canonicalQuiz.questions = QuizGenerator.prepareQuestions(canonicalQuiz.questions, {
+      shuffleQuestions: false,
+      shuffleOptions: Boolean(shuffleSettings.shuffleOptions),
+    });
+    shuffleQuestions = Boolean(shuffleSettings.shuffleQuestions);
     publicQuiz = stripAnswers(canonicalQuiz);
     answers = {};
     completionMs = null;
@@ -2465,8 +2489,8 @@ const Multiplayer = (() => {
       includeLabels: true,
       includeReferences: false,
       negativeMarking: settings.negativeMarking,
-      shuffleQuestions: true,
-      shuffleOptions: true,
+      shuffleQuestions: Boolean(settings.shuffleQuestions),
+      shuffleOptions: Boolean(settings.shuffleOptions),
       instantFeedback: false,
       customInstructions: "",
     };
@@ -2737,7 +2761,7 @@ const Multiplayer = (() => {
     } else if (message.type === "room_lock") { roomLocked = Boolean(message.locked);
     } else if (message.type === "paused") { isPaused = true; pausedRemainingMs = Math.max(0, Number(message.remainingMs) || 0); clearInterval(timerInterval);
     } else if (message.type === "resumed") { isPaused = false; deadlineAt = Date.now() + Math.max(0, Number(message.remainingMs) || 0); startAt = deadlineAt - Math.max(0, Number(message.durationMs) || 0); startTimerDisplay();
-    } else if (message.type === "countdown") { countdownCount = Number(message.count) > 0 ? Number(message.count) : null; Utils.toast(message.count > 0 ? "Starting in " + message.count + "…" : "GO!", "info"); if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
+    } else if (message.type === "countdown") { countdownCount = Number(message.count) > 0 ? Number(message.count) : null; if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
     } else if (message.type === "progress") {
       if (status === "ended") return;
       leaderboard = Array.isArray(message.leaderboard)
@@ -2879,8 +2903,22 @@ const Multiplayer = (() => {
     if (role !== "host" || status !== "lobby") return;
     const waiting = [...players.values()].filter((p) => p.connected && !p.isHost && !p.isSpectator && !p.ready);
     if (waiting.length) { Utils.toast(waiting.length + " player(s) are not ready yet.", "warning"); return; }
-    let count = 3; const tick = () => { countdownCount = count > 0 ? count : null; hostConnections.forEach((id, conn) => { if (id && conn.open) conn.send({ type: "countdown", count }); }); if (count <= 0) { clearInterval(countdownTimer); countdownTimer = null; if (role === "host" && status === "lobby") beginCurrentQuiz(); return; } Utils.toast("Starting in " + count + "…", "info"); if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView(); count -= 1; };
-    clearInterval(countdownTimer); tick(); countdownTimer = setInterval(tick, 1000);
+    let count = 3;
+    const tick = () => {
+      countdownCount = count > 0 ? count : null;
+      hostConnections.forEach((id, conn) => { if (id && conn.open) conn.send({ type: "countdown", count }); });
+      if (count <= 0) {
+        clearInterval(countdownTimer);
+        countdownTimer = null;
+        if (role === "host" && status === "lobby") beginCurrentQuiz();
+        return;
+      }
+      if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
+      count -= 1;
+    };
+    clearInterval(countdownTimer);
+    tick();
+    countdownTimer = setInterval(tick, 1000);
   }
 
   function startTimerDisplay() {
@@ -6359,8 +6397,8 @@ const App = (() => {
         timerMinutes: 5,
         includeExplanations: true,
         includeHints: true,
-        shuffleQuestions: true,
-        shuffleOptions: true,
+        shuffleQuestions: Boolean(settings.shuffleQuestions),
+      shuffleOptions: Boolean(settings.shuffleOptions),
       });
       QuizEngine.startQuiz(quiz);
     } catch (err) {
@@ -6382,8 +6420,8 @@ const App = (() => {
         timerMinutes: 5,
         includeExplanations: true,
         includeHints: true,
-        shuffleQuestions: true,
-        shuffleOptions: true,
+        shuffleQuestions: Boolean(settings.shuffleQuestions),
+      shuffleOptions: Boolean(settings.shuffleOptions),
       });
       QuizEngine.startQuiz(quiz);
     } catch (err) {
