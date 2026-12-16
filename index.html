@@ -511,7 +511,9 @@
         border-color: rgba(245, 158, 11, 0.48);
         background: rgba(245, 158, 11, 0.075);
       }
-      .leaderboard-player-top { display: flex; align-items: center; gap: 0.7rem; min-width: 0; }
+      .leaderboard-player-top { display: flex; align-items: flex-start; gap: 0.7rem; min-width: 0; width: 100%; }
+      .leaderboard-player-identity { flex: 1 1 auto; width: 100%; min-width: 0; }
+      .leaderboard-player-name { display: block; width: 100%; max-width: 100%; white-space: normal; overflow-wrap: break-word; word-break: normal; hyphens: none; }
       .leaderboard-rank {
         width: 2.15rem; height: 2.15rem; flex: 0 0 2.15rem;
         display: grid; place-items: center; border-radius: 0.7rem;
@@ -523,7 +525,7 @@
       .leaderboard-player-name {
         display: block; min-width: 0; color: var(--text-primary, inherit);
         font-size: 0.92rem; line-height: 1.3; font-weight: 750;
-        overflow-wrap: anywhere; word-break: normal;
+        overflow-wrap: break-word; word-break: normal;
       }
       .leaderboard-player-tags { display: flex; align-items: center; flex-wrap: wrap; gap: 0.3rem; min-width: 0; }
       .leaderboard-tag {
@@ -538,7 +540,7 @@
       .leaderboard-tag-fast { color: #fbbf24; background: rgba(245,158,11,0.14); }
       .leaderboard-remove { padding: 0.1rem 0.35rem; color: #fb7185; font-size: 0.68rem; text-decoration: underline; }
       .leaderboard-player-stats { min-width: 0; display: grid; justify-items: stretch; gap: 0.35rem; text-align: left; padding-left: 2.85rem; }
-      .leaderboard-progress-label { color: var(--text-primary, #e5e7eb); font-size: 0.76rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+      .leaderboard-progress-label { display: block; width: 100%; text-align: left; color: var(--text-primary, #e5e7eb); font-size: 0.76rem; font-weight: 700; font-variant-numeric: tabular-nums; }
       .leaderboard-progress-track { width: 100%; height: 0.48rem; overflow: hidden; border-radius: 999px; background: rgba(148,163,184,0.2); }
       .leaderboard-progress-fill { height: 100%; border-radius: inherit; background: linear-gradient(90deg, #6366f1, #22d3ee); transition: width 250ms ease; }
       .leaderboard-score { color: #a5b4fc; font-size: 0.95rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -563,8 +565,13 @@
       body.quiz-focus-mode > div.min-h-screen { min-height: 100dvh; }
       body.quiz-focus-mode #sidebar,
       body.quiz-focus-mode #mobile-overlay,
+      body.quiz-focus-mode .min-h-screen > aside,
       body.quiz-focus-mode footer,
       body.quiz-focus-mode header { display: none !important; }
+      body.quiz-focus-mode,
+      body.quiz-focus-mode .min-h-screen,
+      body.quiz-focus-mode .min-h-screen > .flex-1 { min-height: 100dvh !important; }
+      body.quiz-focus-mode .min-h-screen > .flex-1 { width: 100% !important; max-width: none !important; }
       body.quiz-focus-mode #app-main {
         width: 100% !important; max-width: none !important; margin: 0 !important;
         padding: clamp(0.75rem, 2vw, 2rem) !important;
