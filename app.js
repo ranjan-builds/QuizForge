@@ -3056,7 +3056,8 @@ const Multiplayer = (() => {
     const selectedItem = items.find((item) => (preloaded ? item.path : item.id) === selected);
     const folders = preloaded ? [...new Set(items.map(item => item.folder || "General"))].sort() : [];
     const filteredItems = preloaded ? items.filter(item =>
-      (hostPreloadedFolderFilter === "ALL" || (item.folder || "General") === hostPreloadedFolderFilter)
+      (hostPreloadedFolderFilter === "ALL" || (item.folder || "General") === hostPreloadedFolderFilter) &&
+      (hostPreloadedSubjectFilter === "ALL" || (item.subject || "General") === hostPreloadedSubjectFilter)
     ) : items;
     const chip = (label, kind, value, active) => '<button type="button" onclick="Multiplayer.setHostQuizFilter(\'' + kind + '\', ' + JSON.stringify(value).replace(/"/g, '&quot;') + ')" aria-pressed="' + active + '" class="shrink-0 px-3 py-1.5 rounded-full text-[11px] font-medium border transition-colors ' + (active ? 'border-indigo-500 bg-indigo-500/15 text-indigo-400' : 'border-theme text-muted-theme hover:border-indigo-500/40') + '">' + Utils.escapeHTML(label) + '</button>';
     const cards = filteredItems.map((item) => {
