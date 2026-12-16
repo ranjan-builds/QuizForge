@@ -7,7 +7,7 @@ const PreloadedQuestions = (() => {
   const CDN_INDEX = `https://data.jsdelivr.com/v1/package/gh/${OWNER}/${REPO}@${BRANCH}`;
   const CDN_RAW = `https://cdn.jsdelivr.net/gh/${OWNER}/${REPO}@${BRANCH}/`;
   const RAW = `https://raw.githubusercontent.com/${OWNER}/${REPO}/${BRANCH}/`;
-  const CACHE_KEY = "quizforge_preloaded_bank_v3";
+  const CACHE_KEY = "quizforge_preloaded_bank_v4";
   let files = [];
   let selectedFolder = "ALL";
   let selectedDifficulty = "ALL";
@@ -142,6 +142,24 @@ const PreloadedQuestions = (() => {
     await Promise.allSettled(workers);
   }
 
+  function validDate(value) {
+    if (!value) return null;
+    const time = Date.parse(value);
+    return Number.isFinite(time) ? new Date(time).toISOString() : null;
+  }
+
+  async function fetchGithubFileDate(path) {
+    // Used only when a quiz JSON has no valid createdAt value.
+    const url = `https://api.github.com/repos/${OWNER}/${REPO}/commits?path=${encodeURIComponent(path)}&per_page=1`;
+    const commits = await fetchJson(url, {
+      headers: { Accept: "application/vnd.github+json" },
+      cache: "no-store"
+    });
+    const date = commits?.[0]?.commit?.committer?.date ||
+      commits?.[0]?.commit?.author?.date;
+    return validDate(date);
+  }
+
   async function loadMetadata(file) {
     try {
       const quiz = await fetchQuestionJson(file.path);
@@ -151,6 +169,25 @@ const PreloadedQuestions = (() => {
       file.difficulty = String(quiz.config?.difficulty || quiz.difficulty || "Mixed");
       const minutes = Number(quiz.config?.timerMinutes);
       file.timerMinutes = Number.isFinite(minutes) && minutes > 0 ? minutes : 0;
+
+      const createdAt = validDate(quiz.createdAt || quiz.created_at);
+      if (createdAt) {
+        file.lastUpdated = createdAt;
+        file.dateLabel = "Created";
+        file.dateSource = "quiz-json";
+      } else {
+        try {
+          const githubDate = await fetchGithubFileDate(file.path);
+          file.lastUpdated = githubDate;
+          file.dateLabel = githubDate ? "Last GitHub update" : "Date not set";
+          file.dateSource = githubDate ? "github-commit" : "none";
+        } catch (dateError) {
+          console.warn(`Could not fetch GitHub commit date for ${file.path}:`, dateError);
+          file.lastUpdated = null;
+          file.dateLabel = "Date not set";
+          file.dateSource = "none";
+        }
+      }
       file.metadataLoaded = true;
     } catch (error) {
       console.warn(`Could not read metadata for ${file.path}:`, error);
@@ -244,16 +281,32 @@ const PreloadedQuestions = (() => {
       (selectedFolder === "ALL" || file.folder === selectedFolder) &&
       (selectedDifficulty === "ALL" || file.difficulty === selectedDifficulty) &&
       (file.name + " " + file.folder + " " + file.path + " " + (file.subject || "") + " " + (file.difficulty || "")).toLowerCase().includes(searchTerm.toLowerCase())
-    ).sort((a, b) => sortOrder === "oldest" ? (Date.parse(a.lastUpdated || 0) || 0) - (Date.parse(b.lastUpdated || 0) || 0) : sortOrder === "az" ? a.name.localeCompare(b.name) : (Date.parse(b.lastUpdated || 0) || 0) - (Date.parse(a.lastUpdated || 0) || 0));
+    ).sort((a, b) => {
+      const dateA = Date.parse(a.lastUpdated || "") || 0;
+      const dateB = Date.parse(b.lastUpdated || "") || 0;
+      const byName = () => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true });
+      switch (sortOrder) {
+        case "oldest": return (dateA || Number.MAX_SAFE_INTEGER) - (dateB || Number.MAX_SAFE_INTEGER) || byName();
+        case "az": return byName();
+        case "za": return byName() * -1;
+        case "most-questions": return (b.questionCount || 0) - (a.questionCount || 0) || dateB - dateA || byName();
+        case "fewest-questions": return (a.questionCount || 0) - (b.questionCount || 0) || dateB - dateA || byName();
+        case "newest":
+        default: return (dateB || -1) - (dateA || -1) || byName();
+      }
+    });
     const cards = filtered.map(file => {
       const details = file.metadataLoaded
         ? `<span class="inline-flex items-center gap-1"><i data-lucide="list-checks" class="w-3.5 h-3.5"></i>${file.questionCount} Questions</span><span class="inline-flex items-center gap-1"><i data-lucide="clock-3" class="w-3.5 h-3.5"></i>${esc(formatTime(file.timerMinutes))}</span>`
         : `<span class="text-muted-theme">Loading quiz details…</span>`;
-      const updated = file.lastUpdated ? new Date(file.lastUpdated).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "Date unavailable";
+      const updated = file.lastUpdated
+        ? new Date(file.lastUpdated).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })
+        : "Date not set";
+      const dateLabel = file.dateLabel || (file.lastUpdated ? "Last updated" : "Date");
       return `
       <article class="surface-card rounded-2xl p-4 sm:p-5 flex flex-col gap-3 border border-theme hover:border-emerald-500/40 hover:-translate-y-0.5 transition-all duration-200">
         <div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="text-[10px] uppercase tracking-wider font-semibold text-emerald-500 mb-1">${esc(file.folder.replace(/[-_]/g, " "))}</p><h3 class="font-semibold text-base break-words">${esc(file.name)}</h3></div><span class="shrink-0 rounded-full px-2 py-1 text-[10px] bg-emerald-500/10 text-emerald-500">${esc(file.difficulty || "Mixed")}</span></div>
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-theme">${details}</div><p class="text-[11px] text-muted-theme">Updated ${esc(updated)}</p>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-theme">${details}</div><p class="text-[11px] text-muted-theme">${esc(dateLabel)} · ${esc(updated)}</p>
         <button type="button" data-preloaded-start="${esc(file.path)}" class="w-full rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold py-3">Test <i data-lucide="arrow-up-right" class="inline w-4 h-4 ml-1"></i></button>
       </article>`;
     }).join("");
@@ -287,7 +340,7 @@ const PreloadedQuestions = (() => {
           <input id="preloaded-search" value="${esc(searchTerm)}" placeholder="Search question sets…" class="sm:col-span-2 min-w-0 surface-subtle rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-emerald-500/30">
           <div class="sm:col-span-2 ts-folder-strip" aria-label="Filter by subject folder">${`<button type="button" data-series-folder="ALL" aria-pressed="${selectedFolder === "ALL"}" class="test-series-chip ${selectedFolder === "ALL" ? "is-active" : ""}">All subjects</button>`}${folderOptions}</div>
           <select id="preloaded-difficulty" aria-label="Filter by difficulty" class="surface-subtle rounded-xl px-3 py-3 text-sm"><option value="ALL">All difficulties</option>${difficultyOptions}</select>
-          <select id="preloaded-sort" aria-label="Sort test series" class="surface-subtle rounded-xl px-3 py-3 text-sm"><option value="newest" ${sortOrder === "newest" ? "selected" : ""}>Newly Added</option><option value="oldest" ${sortOrder === "oldest" ? "selected" : ""}>Oldest added</option><option value="az" ${sortOrder === "az" ? "selected" : ""}>Name A–Z</option></select>
+          <select id="preloaded-sort" aria-label="Sort test series" class="surface-subtle rounded-xl px-3 py-3 text-sm"><option value="newest" ${sortOrder === "newest" ? "selected" : ""}>Newest first</option><option value="oldest" ${sortOrder === "oldest" ? "selected" : ""}>Oldest first</option><option value="most-questions" ${sortOrder === "most-questions" ? "selected" : ""}>Most questions</option><option value="fewest-questions" ${sortOrder === "fewest-questions" ? "selected" : ""}>Fewest questions</option><option value="az" ${sortOrder === "az" ? "selected" : ""}>Name A–Z</option><option value="za" ${sortOrder === "za" ? "selected" : ""}>Name Z–A</option></select>
         </div>
         <div class="flex items-center justify-between gap-3"><h3 class="font-semibold">Available tests</h3><span class="text-xs text-muted-theme">${filtered.length} results</span></div>
         ${filtered.length ? `<div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">${cards}</div>` : `<div class="surface-card rounded-xl p-8 text-center"><i data-lucide="folder-search" class="w-8 h-8 mx-auto text-muted-theme"></i><p class="font-medium mt-3">${files.length ? "No matching question sets" : "No JSON question files found"}</p><p class="text-sm text-muted-theme mt-1">Check the repository or use Sync now to refresh.</p></div>`}
