@@ -2029,11 +2029,6 @@ const Multiplayer = (() => {
   let shuffleQuestions = false;
   let countdownTimer = null;
   let countdownCount = null;
-  let discoveryPeer = null;
-  let discoveryName = "";
-  let discoveryStatus = "off";
-  let discoveredPlayers = new Map();
-  let isScanningPlayers = false;
 
   // Optional PeerServer config: window.QUIZFORGE_PEER_OPTIONS = { host, port, path, secure, key }
   function getPeerOptions() { return { ...(window.QUIZFORGE_PEER_OPTIONS || {}), debug: 0 }; }
@@ -2121,77 +2116,7 @@ const Multiplayer = (() => {
     };
   }
 
-  function stopDiscoverable(showToast = false) {
-    if (discoveryPeer && !discoveryPeer.destroyed) discoveryPeer.destroy();
-    discoveryPeer = null; discoveryStatus = "off";
-    if (showToast) Utils.toast("You are no longer visible in Player Finder.", "info");
-  }
-  function startDiscoverable() {
-    if (discoveryPeer && !discoveryPeer.destroyed) { stopDiscoverable(true); App.renderCurrentView(); return; }
-    if (typeof window.Peer !== "function") { Utils.toast("PeerJS could not be loaded. Reload and try again.", "error"); return; }
-    const name=String(document.getElementById("multiplayer-discovery-name")?.value || document.getElementById("multiplayer-join-name")?.value || "").trim().slice(0,40);
-    if (!name) { Utils.toast("Enter your display name before becoming discoverable.","warning"); document.getElementById("multiplayer-discovery-name")?.focus(); return; }
-    discoveryName=name; discoveryStatus="connecting";
-    const id="qfplayer-"+Utils.generateId("online").replace(/[^a-z0-9]/gi,"").toLowerCase().slice(-18);
-    try {
-      discoveryPeer=new window.Peer(id,getPeerOptions());
-      discoveryPeer.on("open",()=>{discoveryStatus="online";if(App.getCurrentRoute()==="multiplayer")App.renderCurrentView();Utils.toast("You are now visible to other QuizForge hosts.","success");});
-      discoveryPeer.on("connection",handleDiscoveryConnection);
-      discoveryPeer.on("error",(error)=>{console.error("Player Finder error:",error);discoveryStatus="off";Utils.toast(error.message||"Could not enable Player Finder.","error");if(App.getCurrentRoute()==="multiplayer")App.renderCurrentView();});
-      discoveryPeer.on("disconnected",()=>{if(discoveryPeer&&!discoveryPeer.destroyed){discoveryStatus="reconnecting";try{discoveryPeer.reconnect();}catch(error){console.warn("Player Finder reconnect failed:",error);}}});
-    } catch(error) { discoveryPeer=null;discoveryStatus="off";Utils.toast(error.message||"Could not enable Player Finder.","error"); }
-    if(App.getCurrentRoute()==="multiplayer")App.renderCurrentView();
-  }
-  function handleDiscoveryConnection(conn) {
-    conn.on("data",(message)=>{
-      if(!message||typeof message!=="object")return;
-      if(message.type==="presence_probe"&&discoveryStatus==="online")conn.send({type:"presence",name:discoveryName,available:true});
-      if(message.type==="room_invite"&&discoveryStatus==="online"){
-        const invite={roomCode:String(message.roomCode||"").replace(/[^A-Z0-9]/gi,"").slice(0,6).toUpperCase(),hostName:String(message.hostName||"QuizForge host").slice(0,40),quizTitle:String(message.quizTitle||"Quiz room").slice(0,100)};
-        if(invite.roomCode.length!==6)return;
-        Utils.openModal({title:"Multiplayer room invitation",bodyHTML:`<p><strong>${Utils.escapeHTML(invite.hostName)}</strong> invited you to join <strong>${Utils.escapeHTML(invite.quizTitle)}</strong>.</p><p class="mt-2 text-xs text-muted-theme">Room code: <span class="font-mono font-bold tracking-widest">${invite.roomCode}</span></p>`,confirmText:"Join Room",cancelText:"Not now",onConfirm:()=>{const name=discoveryName;stopDiscoverable();joinRoom(invite.roomCode,name,false);}});
-      }
-    });
-    conn.on("error",error=>console.warn("Player Finder connection error:",error));
-  }
-  function scanAvailablePlayers() {
-    if(role!=="host"||status!=="lobby"||!peer||!peer.open){Utils.toast("Create a room first to find available players.","info");return;}
-    if (window.QUIZFORGE_PEER_DISCOVERY_ENABLED !== true) { Utils.toast("Player Finder needs peer listing enabled on the signaling server. Default PeerJS Cloud does not enable this by default. Configure a PeerServer with allow_discovery:true or request cloud enablement; share the room link meanwhile.", "warning"); return; }
-    if(typeof peer.listAllPeers!=="function"){Utils.toast("This PeerJS client does not support player discovery. Share the room link instead.","warning");return;}
-    if(isScanningPlayers)return;
-    isScanningPlayers=true;discoveredPlayers.forEach(p=>p.conn?.close());discoveredPlayers.clear();App.renderCurrentView();
-    try {
-      peer.listAllPeers((peerIds)=>{
-        const ids=Array.isArray(peerIds)?peerIds.filter(id=>typeof id==="string"&&id.startsWith("qfplayer-")):[];
-        if(!ids.length){isScanningPlayers=false;App.renderCurrentView();Utils.toast("No discoverable players found. Ask friends to turn on Player Finder.","info");return;}
-        let pending=ids.length;
-        const finish=()=>{pending--;if(pending<=0){isScanningPlayers=false;if(App.getCurrentRoute()==="multiplayer")App.renderCurrentView();if(!discoveredPlayers.size)Utils.toast("No available players responded. Ask friends to enable Player Finder.","info");}};
-        ids.forEach(id=>{
-          if(id===discoveryPeer?.id){finish();return;}
-          let conn;try{conn=peer.connect(id,{reliable:true,serialization:"json"});}catch(error){finish();return;}
-          let settled=false;const timeout=setTimeout(()=>{if(settled)return;settled=true;conn.close();finish();},4500);
-          conn.on("open",()=>conn.send({type:"presence_probe"}));
-          conn.on("data",message=>{if(settled||message?.type!=="presence"||message.available!==true)return;settled=true;clearTimeout(timeout);discoveredPlayers.set(id,{id,name:String(message.name||"Available player").slice(0,40),conn});if(App.getCurrentRoute()==="multiplayer")App.renderCurrentView();finish();});
-          conn.on("error",()=>{if(settled)return;settled=true;clearTimeout(timeout);finish();});
-        });
-      });
-    } catch(error){isScanningPlayers=false;console.error("Player Finder scan failed:",error);Utils.toast("Could not scan for players. Share the room link instead.","error");App.renderCurrentView();}
-  }
-  function inviteDiscoveredPlayer(id) {
-    const player=discoveredPlayers.get(id);
-    if(!player?.conn?.open||status!=="lobby"){Utils.toast("That player is no longer available. Scan again.","warning");discoveredPlayers.delete(id);App.renderCurrentView();return;}
-    player.conn.send({type:"room_invite",roomCode,hostName:playerName,quizTitle:canonicalQuiz?.title||"Quiz room"});
-    Utils.toast("Invitation sent to "+player.name+".","success");
-  }
-  function renderDiscoveredPlayers() {
-    if(role!=="host"||status!=="lobby")return "";
-    const rows=[...discoveredPlayers.values()];
-    return `<section class="rounded-xl border border-indigo-500/20 bg-indigo-500/5 p-4 space-y-3"><div class="flex items-center justify-between gap-3"><div><h3 class="text-sm font-semibold">Available players</h3><p class="text-[11px] text-muted-theme mt-0.5">Only people who turned on Player Finder are listed.</p></div><button onclick="Multiplayer.scanAvailablePlayers()" ${isScanningPlayers?"disabled":""} class="px-3 py-2 rounded-lg text-xs font-semibold border border-indigo-500/30 text-indigo-300 disabled:opacity-50">${isScanningPlayers?"Scanning…":"Scan again"}</button></div>${rows.length?`<div class="grid sm:grid-cols-2 gap-2">${rows.map(p=>`<div class="flex items-center justify-between gap-2 rounded-lg surface-card border border-theme p-3"><div class="min-w-0"><p class="text-sm font-medium truncate">${Utils.escapeHTML(p.name)}</p><p class="text-[10px] text-emerald-400">Available now</p></div><button onclick="Multiplayer.inviteDiscoveredPlayer('${Utils.escapeHTML(p.id)}')" class="shrink-0 px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">Invite</button></div>`).join("")}</div>`: `<p class="text-xs text-muted-theme">${isScanningPlayers?"Checking for players who are currently discoverable…":"No scan results yet. Ask friends to enable Player Finder, then scan."}</p>`}</section>`;
-  }
-
   function reset() {
-    stopDiscoverable();
-    discoveredPlayers.forEach(item=>item.conn?.close());discoveredPlayers.clear();isScanningPlayers=false;
     clearInterval(timerInterval);
     clearInterval(endBroadcastTimer);
     clearTimeout(reconnectTimer);
@@ -3130,10 +3055,8 @@ const Multiplayer = (() => {
     const selected = preloaded ? hostSelectedPreloadedPath : hostSelectedSavedQuizId;
     const selectedItem = items.find((item) => (preloaded ? item.path : item.id) === selected);
     const folders = preloaded ? [...new Set(items.map(item => item.folder || "General"))].sort() : [];
-    const subjects = preloaded ? [...new Set(items.map(item => item.subject || "General"))].sort() : [];
     const filteredItems = preloaded ? items.filter(item =>
-      (hostPreloadedFolderFilter === "ALL" || (item.folder || "General") === hostPreloadedFolderFilter) &&
-      (hostPreloadedSubjectFilter === "ALL" || (item.subject || "General") === hostPreloadedSubjectFilter)
+      (hostPreloadedFolderFilter === "ALL" || (item.folder || "General") === hostPreloadedFolderFilter)
     ) : items;
     const chip = (label, kind, value, active) => '<button type="button" onclick="Multiplayer.setHostQuizFilter(\'' + kind + '\', ' + JSON.stringify(value).replace(/"/g, '&quot;') + ')" aria-pressed="' + active + '" class="shrink-0 px-3 py-1.5 rounded-full text-[11px] font-medium border transition-colors ' + (active ? 'border-indigo-500 bg-indigo-500/15 text-indigo-400' : 'border-theme text-muted-theme hover:border-indigo-500/40') + '">' + Utils.escapeHTML(label) + '</button>';
     const cards = filteredItems.map((item) => {
@@ -3148,10 +3071,11 @@ const Multiplayer = (() => {
         (active ? '<span class="text-[10px] text-indigo-400 mt-1 inline-flex items-center gap-1">✓ Selected</span>' : '') +
         '</button>';
     }).join("");
-    const filters = preloaded ? '<div class="space-y-2 pt-1"><p class="text-[10px] font-semibold uppercase tracking-wider text-muted-theme">Folder</p><div class="flex gap-1.5 overflow-x-auto pb-1">' + chip("All folders", "folder", "ALL", hostPreloadedFolderFilter === "ALL") + folders.map(folder => chip(folder.replace(/[-_]/g, " "), "folder", folder, hostPreloadedFolderFilter === folder)).join("") + '</div><p class="text-[10px] font-semibold uppercase tracking-wider text-muted-theme">Subject</p><div class="flex gap-1.5 overflow-x-auto pb-1">' + chip("All subjects", "subject", "ALL", hostPreloadedSubjectFilter === "ALL") + subjects.map(subject => chip(subject, "subject", subject, hostPreloadedSubjectFilter === subject)).join("") + '</div></div>' : "";
+    const subjects = preloaded ? [...new Set(items.map(item => item.subject || "General"))].sort() : [];
+    const filters = preloaded ? '<div class="space-y-3 pt-1"><div><p class="text-[10px] font-semibold uppercase tracking-wider text-muted-theme mb-2">Browse folders</p><div class="flex gap-1.5 overflow-x-auto pb-1">' + chip("All folders", "folder", "ALL", hostPreloadedFolderFilter === "ALL") + folders.map(folder => chip(folder.replace(/[-_]/g, " "), "folder", folder, hostPreloadedFolderFilter === folder)).join("") + '</div></div><label class="block text-xs font-medium text-muted-theme">Choose subject<select onchange="Multiplayer.setHostQuizFilter(\'subject\', this.value)" class="mt-1.5 w-full px-3 py-2.5 rounded-xl surface-subtle border border-theme text-sm"><option value="ALL">All subjects</option>' + subjects.map(subject => '<option value="' + Utils.escapeHTML(subject) + '" ' + (hostPreloadedSubjectFilter === subject ? "selected" : "") + '>' + Utils.escapeHTML(subject) + '</option>').join("") + '</select></label></div>' : "";
     return '<div class="space-y-3"><div class="flex items-center justify-between gap-2"><label class="text-xs font-medium text-muted-theme">' + (preloaded ? "Choose from Test Series" : "Choose a saved quiz") + '</label><span class="text-[10px] text-muted-theme">' + filteredItems.length + ' / ' + items.length + ' available</span></div>' +
       '<input type="search" oninput="Multiplayer.filterHostQuizOptions(this.value)" placeholder="Search ' + (preloaded ? "title, folder or subject" : "saved quizzes") + '…" aria-label="Search quiz library" class="w-full px-3.5 py-3 rounded-xl surface-subtle border border-theme text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40">' + filters +
-      '<div data-host-quiz-list class="max-h-64 overflow-y-auto overscroll-contain space-y-2 pr-1">' + (cards || '<p class="text-xs text-muted-theme p-3">No tests match these filters. Try All folders or All subjects.</p>') + '</div>' +
+      '<div data-host-quiz-list class="max-h-64 overflow-y-auto overscroll-contain space-y-2 pr-1">' + (cards || '<p class="text-xs text-muted-theme p-3">No tests match this selection. Choose another folder or subject.</p>') + '</div>' +
       '<p class="text-[11px] text-muted-theme">Selected: <strong class="text-current">' + Utils.escapeHTML(selectedItem ? (preloaded ? selectedItem.name : selectedItem.title) : "None") + '</strong></p></div>';
   }
 
@@ -3539,7 +3463,7 @@ const Multiplayer = (() => {
             <div><p class="text-sm font-medium">${Utils.escapeHTML(canonicalQuiz?.title || publicQuiz?.title || "Quiz room")}</p><p class="text-xs text-muted-theme mt-1">${role === "host" ? `${canonicalQuiz?.questions.length || 0} questions · ${playerName}` : `${playerName} · ${networkState}`}</p></div>
             ${role === "host" ? `<div class="flex gap-2"><button onclick="Multiplayer.toggleRoomLock()" class="px-3 py-2 rounded-lg text-xs border border-theme">${roomLocked ? "Unlock Room" : "Lock Room"}</button><button onclick="Multiplayer.startQuiz()" ${networkState !== "connected" || [...players.values()].some(p => p.connected && !p.isHost && !p.isSpectator && !p.ready) ? "disabled" : ""} class="px-4 py-2.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50">Start Quiz</button><label class="flex items-center gap-1.5 text-[11px] text-muted-theme"><input type="checkbox" ${shuffleQuestions ? "checked" : ""} onchange="Multiplayer.toggleShuffleQuestions(this.checked)" /> Shuffle questions for this room</label></div>` : isSpectator ? `<span class="text-xs text-amber-400">Spectator · Watching only</span>` : `<button onclick="Multiplayer.setReady(${!isReady})" class="px-4 py-2.5 rounded-lg text-xs font-bold border ${isReady ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400" : "border-rose-500 bg-rose-600 text-white animate-pulse shadow-lg shadow-rose-500/20"}">${isReady ? "Ready ✓" : "🔴 READY UP"}</button><span class="text-xs text-muted-theme">${networkState === "connected" ? "Connected" : "Connecting…"}</span>`}
           </div>
-          <section><div class="flex items-center justify-between mb-3"><h3 class="text-xs font-semibold uppercase tracking-wider text-muted-theme">Players</h3><span class="text-xs text-muted-theme">${progressLeaderboardForView().length} joined</span></div>${renderLeaderboard()}</section>${renderDiscoveredPlayers()}
+          <section><div class="flex items-center justify-between mb-3"><h3 class="text-xs font-semibold uppercase tracking-wider text-muted-theme">Players</h3><span class="text-xs text-muted-theme">${progressLeaderboardForView().length} joined</span></div>${renderLeaderboard()}</section>
           ${role === "host" ? '<p class="text-[11px] text-muted-theme">The quiz starts with a synchronized timer. Scores and correct answers stay hidden until the room ends.</p>' : ""}
         </div>
       </div>`;
@@ -3612,11 +3536,6 @@ const Multiplayer = (() => {
           ${showHostQuizGenerator ? `<button id="multiplayer-generate-button" onclick="Multiplayer.generateHostQuiz()" ${isGeneratingHostQuiz ? "disabled" : ""} class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-50">${isGeneratingHostQuiz ? "Generating quiz…" : "Generate Quiz & Create Room"}</button>` : showPreloadedQuiz ? `<button id="multiplayer-preloaded-create" onclick="Multiplayer.createRoomFromPreloaded(null, document.getElementById('multiplayer-host-name').value)" class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Create Room</button>` : `<button onclick="Multiplayer.createRoom('${hostSelectedSavedQuizId}', document.getElementById('multiplayer-host-name').value)" class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Create Room</button>`}
         </section>
       </div>
-      <section class="surface-card rounded-2xl p-5 sm:p-6 border border-emerald-500/20 space-y-3">
-        <div class="flex items-center gap-3"><span class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center"><i data-lucide="radar" class="w-5 h-5"></i></span><div><h3 class="font-semibold">Player Finder</h3><p class="text-xs text-muted-theme">Let friends discover and invite you to their live rooms.</p></div></div>
-        <div class="flex flex-col sm:flex-row gap-2"><input id="multiplayer-discovery-name" type="text" maxlength="40" value="${Utils.escapeHTML(discoveryName)}" placeholder="Your display name" class="min-w-0 flex-1 px-3 py-3 rounded-xl surface-subtle border border-theme text-sm" /><button onclick="Multiplayer.startDiscoverable()" class="px-4 py-3 rounded-xl text-xs font-semibold ${discoveryStatus === "online" ? "border border-rose-500/30 text-rose-300 hover:bg-rose-500/10" : "bg-emerald-600 hover:bg-emerald-500 text-white"}">${discoveryStatus === "online" ? "Stop being discoverable" : discoveryStatus === "connecting" || discoveryStatus === "reconnecting" ? "Connecting…" : "Appear in Player Finder"}</button></div>
-        <p class="text-[11px] ${discoveryStatus === "online" ? "text-emerald-400" : "text-muted-theme"}">${discoveryStatus === "online" ? "You are visible to other hosts while this page stays open." : "Discovery is opt-in. Your name is shared only while this feature is enabled. You can turn it off anytime."}</p>
-      </section>
       <p class="text-[11px] text-muted-theme">Multiplayer uses PeerJS for signaling and WebRTC for direct peer connections. A stable internet connection is required.</p>
     </div>`;
   }
@@ -3769,9 +3688,6 @@ const Multiplayer = (() => {
     shareResults,
     shareResultsCard,
     downloadResultsCard,
-    startDiscoverable,
-    scanAvailablePlayers,
-    inviteDiscoveredPlayer,
     toggleRoomLock,
     removePlayer,
     toggleShuffleQuestions,
