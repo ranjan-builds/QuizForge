@@ -2963,7 +2963,7 @@ const Multiplayer = (() => {
       const count = preloaded ? (item.metadataLoaded ? item.questionCount : "…") : item.questions.length;
       const active = id === selected;
       const detail = count + " questions";
-      return '<button type="button" data-host-quiz-option data-quiz-id="' + Utils.escapeHTML(id) + '" data-search-text="' + Utils.escapeHTML((title + " " + detail).toLowerCase()) + '" aria-pressed="' + active + '" onclick="Multiplayer.selectHostQuiz(this.dataset.quizId, \' ' + type + '\')" class="w-full text-left p-3 rounded-xl border transition-colors ' + (active ? "border-indigo-500 bg-indigo-500/10 ring-1 ring-indigo-500/30" : "border-theme surface-subtle hover:border-indigo-500/40") + '">' +
+      return '<button type="button" data-host-quiz-option data-quiz-id="' + Utils.escapeHTML(id) + '" data-quiz-type="' + type + '" data-search-text="' + Utils.escapeHTML((title + " " + detail).toLowerCase()) + '" aria-pressed="' + active + '" onclick="Multiplayer.selectHostQuiz(this.dataset.quizId, this.dataset.quizType)" class="w-full text-left p-3 rounded-xl border transition-colors ' + (active ? "border-indigo-500 bg-indigo-500/10 ring-1 ring-indigo-500/30" : "border-theme surface-subtle hover:border-indigo-500/40") + '">' +
         '<span class="flex items-center justify-between gap-3"><span class="min-w-0 text-sm font-semibold truncate">' + Utils.escapeHTML(title) + '</span><span class="text-[10px] text-muted-theme shrink-0">' + detail + '</span></span>' +
         (active ? '<span class="text-[10px] text-indigo-400 mt-1 inline-flex items-center gap-1">✓ Selected</span>' : '') +
         '</button>';
@@ -3369,6 +3369,8 @@ const Multiplayer = (() => {
     const preloadedSets = typeof PreloadedQuestions !== "undefined"
       ? PreloadedQuestions.getQuizSets()
       : [];
+    if (!preloadedSets.some((file) => file.path === hostSelectedPreloadedPath)) hostSelectedPreloadedPath = preloadedSets[0]?.path || "";
+    if (!quizzes.some((quiz) => quiz.id === hostSelectedSavedQuizId)) hostSelectedSavedQuizId = quizzes[0]?.id || "";
     if (TestSeriesAccess.isOwner() && !preloadedCatalogSyncStarted && typeof PreloadedQuestions !== "undefined") {
       preloadedCatalogSyncStarted = true;
       PreloadedQuestions.sync().then(() => {
@@ -3419,16 +3421,11 @@ const Multiplayer = (() => {
               <p class="text-[11px] text-muted-theme sm:col-span-2">Uses the Gemini API key in Settings. The generated quiz is saved and a room opens automatically.</p>
             </div>
           ` : showPreloadedQuiz ? `
-            <label class="block text-xs font-medium text-muted-theme">Preloaded question set
-              <select id="multiplayer-preloaded-quiz" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm">
-                <option value="">Select a question set</option>
-                ${preloadedSets.map((file) => `<option value="${Utils.escapeHTML(file.path)}">${Utils.escapeHTML(file.name)} · ${file.metadataLoaded ? file.questionCount + " questions" : "Loading details…"}</option>`).join("")}
-              </select>
-            </label>
+            ${renderHostQuizPicker(preloadedSets, "preloaded")}
             <p class="text-[11px] text-muted-theme">Choose a question set synced from QuizForgeQuestions. The full quiz is loaded before the room is created.</p>
-          ` : quizzes.length ? `<label class="block text-xs font-medium text-muted-theme">Quiz<select id="multiplayer-quiz" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm">${quizzes.map((quiz) => `<option value="${Utils.escapeHTML(quiz.id)}">${Utils.escapeHTML(quiz.title)} · ${quiz.questions.length} questions</option>`).join("")}</select></label>` : ""}
+          ` : quizzes.length ? renderHostQuizPicker(quizzes, "saved") : ""}
           <label class="block text-xs font-medium text-muted-theme">Your name<input id="multiplayer-host-name" type="text" maxlength="40" value="${Utils.escapeHTML(hostNameDraft)}" oninput="Multiplayer.updateHostName(this.value)" placeholder="Host name" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm" /></label>
-          ${showHostQuizGenerator ? `<button id="multiplayer-generate-button" onclick="Multiplayer.generateHostQuiz()" ${isGeneratingHostQuiz ? "disabled" : ""} class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-50">${isGeneratingHostQuiz ? "Generating quiz…" : "Generate Quiz & Create Room"}</button>` : showPreloadedQuiz ? `<button id="multiplayer-preloaded-create" onclick="Multiplayer.createRoomFromPreloaded(document.getElementById('multiplayer-preloaded-quiz')?.value, document.getElementById('multiplayer-host-name').value)" class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Create Room</button>` : `<button onclick="Multiplayer.createRoom(document.getElementById('multiplayer-quiz')?.value, document.getElementById('multiplayer-host-name').value)" class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Create Room</button>`}
+          ${showHostQuizGenerator ? `<button id="multiplayer-generate-button" onclick="Multiplayer.generateHostQuiz()" ${isGeneratingHostQuiz ? "disabled" : ""} class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-50">${isGeneratingHostQuiz ? "Generating quiz…" : "Generate Quiz & Create Room"}</button>` : showPreloadedQuiz ? `<button id="multiplayer-preloaded-create" onclick="Multiplayer.createRoomFromPreloaded(null, document.getElementById('multiplayer-host-name').value)" class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Create Room</button>` : `<button onclick="Multiplayer.createRoom('${hostSelectedSavedQuizId}', document.getElementById('multiplayer-host-name').value)" class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Create Room</button>`}
         </section>
       </div>
       <p class="text-[11px] text-muted-theme">Multiplayer uses PeerJS for signaling and WebRTC for direct peer connections. A stable internet connection is required.</p>
