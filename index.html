@@ -617,6 +617,42 @@
         .multiplayer-question-nav { grid-template-columns: repeat(5,minmax(0,1fr)); }
       }
 
+      /* Multiplayer Focus Mode mirrors the standard Test Series focus workspace. */
+      body.quiz-focus-mode .multiplayer-game-layout {
+        grid-template-columns: minmax(0, 1fr) !important;
+      }
+      body.quiz-focus-mode .multiplayer-game-side {
+        display: none !important;
+      }
+      body.quiz-focus-mode .multiplayer-game-main {
+        width: 100%;
+        max-width: none;
+      }
+
+      /* Keep host setup and question navigation controls easy to tap on phones. */
+      @media (max-width: 640px) {
+        .multiplayer-host-step-actions {
+          display: grid !important;
+          grid-template-columns: minmax(0, 1fr);
+          gap: 0.65rem !important;
+        }
+        .multiplayer-host-step-actions button {
+          width: 100%;
+          min-height: 2.85rem;
+          justify-content: center;
+        }
+        .multiplayer-action-row {
+          display: grid !important;
+          grid-template-columns: minmax(0, 1fr);
+          gap: 0.65rem !important;
+        }
+        .multiplayer-action-row button {
+          width: 100%;
+          min-height: 3rem;
+          justify-content: center;
+        }
+      }
+
       /* Print Styling for Results */
       @media print {
         @page {
