@@ -2011,6 +2011,7 @@ const Multiplayer = (() => {
   let countdownCount = null;
   let incomingQuizTransfers = new Map();
   let outgoingQuizTransferAcks = new Map();
+  let outgoingQuizTransferQueues = new WeakMap();
   let heartbeatTimer = null;
   let heartbeatLastPongAt = 0;
   let heartbeatSequence = 0;
@@ -2136,7 +2137,14 @@ const Multiplayer = (() => {
     });
   }
 
-  async function sendRoomMessage(conn, message) {
+  function sendRoomMessage(conn, message) {
+    const previous = outgoingQuizTransferQueues.get(conn) || Promise.resolve();
+    const queued = previous.catch(() => false).then(() => sendRoomMessageNow(conn, message));
+    outgoingQuizTransferQueues.set(conn, queued);
+    return queued;
+  }
+
+  async function sendRoomMessageNow(conn, message) {
     if (!conn?.open) return false;
     if (!message?.quiz) {
       try { conn.send(message); return true; }
