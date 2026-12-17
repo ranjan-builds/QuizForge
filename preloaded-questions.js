@@ -220,7 +220,7 @@ const PreloadedQuestions = (() => {
         const folder = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "General";
         // A manual Sync now must re-read JSON metadata instead of reusing stale
         // cached counts, difficulty and timer values.
-        const unchanged = !force && old && old.metadataLoaded && old.questionCount !== undefined;
+        const unchanged = !force && old && old.metadataLoaded && old.questionCount !== undefined && Array.isArray(old.topics);
         return {
           path,
           sha: old?.sha || null,
