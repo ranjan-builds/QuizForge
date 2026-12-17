@@ -2336,6 +2336,12 @@ const Multiplayer = (() => {
     });
   }
 
+  function createSelectedRoom() {
+    const name = document.getElementById("multiplayer-host-name")?.value || hostNameDraft;
+    if (hostQuizMode === "preloaded") return createRoomFromPreloaded(hostSelectedPreloadedPath, name);
+    return createRoom(hostSelectedSavedQuizId, name);
+  }
+
   function setHostSetupStep(step) {
     const next = Math.max(1, Math.min(3, Number(step) || 1));
     if (next >= 2 && hostQuizMode === "preloaded" && !TestSeriesAccess.isOwner()) return;
@@ -3170,7 +3176,7 @@ const Multiplayer = (() => {
       (!preloaded || hostPreloadedFolderFilter === "ALL" || (item.folder || "General") === hostPreloadedFolderFilter) &&
       (hostPreloadedSubjectFilter === "ALL" || (item.subject || "General") === hostPreloadedSubjectFilter)
     );
-    const chip = (label, kind, value, active, count) => '<button type="button" onclick="Multiplayer.setHostQuizFilter(\\'' + kind + '\\', ' + JSON.stringify(value).replace(/"/g, '&quot;') + ')" aria-pressed="' + active + '" class="shrink-0 px-3 py-2 rounded-xl text-[11px] font-semibold border transition-colors ' + (active ? 'border-indigo-500 bg-indigo-500/15 text-indigo-400' : 'border-theme text-muted-theme hover:border-indigo-500/40') + '">' + Utils.escapeHTML(label) + (count === undefined ? '' : ' <span class="opacity-70">· ' + count + '</span>') + '</button>';
+    const chip = (label, kind, value, active, count) => '<button type="button" data-filter-kind="' + kind + '" data-filter-value="' + Utils.escapeHTML(value) + '" onclick="Multiplayer.setHostQuizFilter(this.dataset.filterKind, this.dataset.filterValue)" aria-pressed="' + active + '" class="shrink-0 px-3 py-2 rounded-xl text-[11px] font-semibold border transition-colors ' + (active ? 'border-indigo-500 bg-indigo-500/15 text-indigo-400' : 'border-theme text-muted-theme hover:border-indigo-500/40') + '">' + Utils.escapeHTML(label) + (count === undefined ? '' : ' <span class="opacity-70">· ' + count + '</span>') + '</button>';
     const cards = filteredItems.map((item) => {
       const id = preloaded ? item.path : item.id;
       const title = preloaded ? item.name : item.title;
@@ -3684,8 +3690,7 @@ const Multiplayer = (() => {
           <div class="flex items-center justify-between gap-2 pt-3 border-t border-theme">
             <button type="button" onclick="Multiplayer.setHostSetupStep(${hostSetupStep - 1})" ${hostSetupStep === 1 ? "disabled" : ""} class="px-4 py-2.5 rounded-xl text-xs font-semibold border border-theme disabled:opacity-30">Back</button>
             ${hostSetupStep < 3 ? '<button type="button" onclick="Multiplayer.setHostSetupStep(' + (hostSetupStep + 1) + ')" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Continue <span aria-hidden="true">→</span></button>' :
-              showPreloadedQuiz ? '<button id="multiplayer-preloaded-create" onclick="Multiplayer.createRoomFromPreloaded(null, document.getElementById(\'multiplayer-host-name\').value)" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Create Room</button>' :
-              '<button onclick="Multiplayer.createRoom(\'' + hostSelectedSavedQuizId.replace(/\\/g, "\\\\").replace(/'/g, "\\'") + '\', document.getElementById(\'multiplayer-host-name\').value)" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Create Room</button>'}
+              '<button id="multiplayer-create-room" onclick="Multiplayer.createSelectedRoom()" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Create Room</button>'
           </div>
         </section>
       </div>
@@ -3847,6 +3852,7 @@ const Multiplayer = (() => {
     createRoomFromPreloaded,
     setHostQuizMode,
     setHostSetupStep,
+    createSelectedRoom,
     openRematchDialog,
     closeRematchDialog,
     startSavedRematch,
