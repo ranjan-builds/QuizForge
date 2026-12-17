@@ -2522,7 +2522,7 @@ const Multiplayer = (() => {
         10,
     );
     const durationMinutes = Math.min(180, Math.max(1, configuredMinutes));
-    if (shuffleQuestions) canonicalQuiz.questions = shuffleArray(canonicalQuiz.questions);
+    if (shuffleQuestions) canonicalQuiz.questions = Utils.shuffleArray(canonicalQuiz.questions);
     publicQuiz = stripAnswers(canonicalQuiz); answers = {};
     const hostPlayer = players.get(playerId); if (hostPlayer) { hostPlayer.answers = {}; hostPlayer.completionMs = null; }
     startAt = Date.now();
