@@ -2113,6 +2113,7 @@ const Multiplayer = (() => {
     catch (error) { console.error("Could not serialize multiplayer quiz:", error); return false; }
     if (serialized.length > QUIZ_TRANSFER_MAX_BYTES) {
       console.error("Multiplayer quiz payload exceeds the 12 MB transfer limit.");
+      Utils.toast("This quiz is too large to send to players (12 MB maximum).", "error");
       return false;
     }
     if (serialized.length <= 32 * 1024) {
@@ -2133,6 +2134,7 @@ const Multiplayer = (() => {
       return true;
     } catch (error) {
       console.error("Large multiplayer quiz transfer failed:", error);
+      Utils.toast("Could not send the full quiz. Check the connection and try again.", "error");
       return false;
     }
   }
