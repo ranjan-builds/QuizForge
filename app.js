@@ -2029,13 +2029,12 @@ const Multiplayer = (() => {
   let pausedRemainingMs = 0;
   let showQuestionGrid = false;
   let isSpectator = false;
-  let isReady = false;
   let shuffleQuestions = false;
   let countdownTimer = null;
   let countdownCount = null;
 
   // Optional PeerServer config: window.QUIZFORGE_PEER_OPTIONS = { host, port, path, secure, key }
-  function getPeerOptions() { return { ...(window.QUIZFORGE_PEER_OPTIONS || {}), debug: 0 }; }
+  function getPeerOptions() { return { host: "0.peerjs.com", port: 443, path: "/", secure: true, ...(window.QUIZFORGE_PEER_OPTIONS || {}), debug: 0 }; }
 
   function makePlayerId(code) {
     const key = `quizforge-player-${code}`;
@@ -2166,24 +2165,30 @@ const Multiplayer = (() => {
     if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
   }
 
+  function hasActiveRoomConnection() {
+    if (role === "guest") return Boolean(connection?.open);
+    if (role === "host") return [...hostConnections.keys()].some((conn) => conn.open);
+    return false;
+  }
+
   function handlePeerNetwork(peerInstance) {
     peerInstance.on("disconnected", () => {
       if (peer !== peerInstance || status === "ended") return;
-      setNetworkState("reconnecting");
-      signalingReconnectAttempts = 0;
+      // Signaling and WebRTC data channels are separate; preserve a live room.
+      setNetworkState(hasActiveRoomConnection() ? "connected" : "reconnecting");
       retrySignaling(peerInstance);
     });
     peerInstance.on("open", () => {
       if (peer !== peerInstance) return;
       signalingReconnectAttempts = 0;
-      if (role === "guest" && status !== "ended") connectToHost();
-      else setNetworkState("connected");
+      setNetworkState("connected");
+      if (role === "guest" && status !== "ended" && !connection) connectToHost();
+      if (role === "host") publishProgress();
     });
   }
-
   function retrySignaling(peerInstance) {
     clearTimeout(reconnectTimer);
-    if (signalingReconnectAttempts >= 8) {
+    if (signalingReconnectAttempts >= 10) {
       setNetworkState("failed");
       return;
     }
@@ -2270,7 +2275,7 @@ const Multiplayer = (() => {
       completionMs: null,
       connected: true,
       isHost: true,
-      ready: true,
+      // Ready confirmation is no longer required.
       isSpectator: false,
     });
     let instance;
@@ -2772,7 +2777,7 @@ const Multiplayer = (() => {
           connected: true,
           isHost: false,
           isSpectator: Boolean(message.spectator),
-          ready: Boolean(message.spectator),
+          // Ready confirmation is no longer required.
           lastReactionAt: 0,
         };
         players.set(id, player);
@@ -2797,7 +2802,7 @@ const Multiplayer = (() => {
         player.completionMs = restoredCompletion;
       }
       hostConnections.set(conn, id);
-      conn.send({ type: "ready_state", playerId: id, ready: Boolean(player.ready), spectator: Boolean(player.isSpectator) });
+      // Send the room snapshot immediately after the join handshake.
       sendSnapshot(conn);
       if (status === "ended") scheduleEndBroadcast();
       publishProgress();
@@ -2812,7 +2817,7 @@ const Multiplayer = (() => {
       if (status === "ended") scheduleEndBroadcast();
       return;
     }
-    if (message.type === "ready" && status === "lobby") { player.ready = Boolean(message.ready); hostConnections.forEach((pid, peerConn) => { if (pid && peerConn.open) peerConn.send({ type: "ready_state", playerId: id, ready: player.ready, spectator: Boolean(player.isSpectator) }); }); publishProgress(); if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView(); return; }
+    // Legacy Ready messages are ignored.
     if (!player || !player.connected || status !== "playing" || player.isSpectator) return;
     if (message.type === "reaction") {
       if (!REACTIONS.includes(message.emoji)) return;
@@ -2861,7 +2866,7 @@ const Multiplayer = (() => {
       leaderboard = Array.isArray(message.leaderboard)
         ? message.leaderboard
         : [];
-      if (message.ready !== undefined) isReady = Boolean(message.ready);
+      // Ready confirmation is no longer part of the room protocol.
       if (message.spectator !== undefined) isSpectator = Boolean(message.spectator);
       if (status === "playing") {
         const remainingMs = Math.max(0, Number(message.remainingMs) || 0);
@@ -2905,7 +2910,6 @@ const Multiplayer = (() => {
         : [];
       startTimerDisplay();
     } else if (message.type === "rejected") { Utils.toast(message.reason || "Room unavailable.", "error"); reset(); App.renderCurrentView(); return;
-    } else if (message.type === "ready_state") { if (message.playerId === playerId) { isReady = Boolean(message.ready); if (message.spectator !== undefined) isSpectator = Boolean(message.spectator); } const p = players.get(message.playerId); if (p) { p.ready = Boolean(message.ready); if (message.spectator !== undefined) p.isSpectator = Boolean(message.spectator); }
     } else if (message.type === "removed") { Utils.toast(message.reason || "The host removed you.", "warning"); reset(); App.renderCurrentView(); return;
     } else if (message.type === "room_lock") { roomLocked = Boolean(message.locked);
     } else if (message.type === "paused") { isPaused = true; pausedRemainingMs = Math.max(0, Number(message.remainingMs) || 0); clearInterval(timerInterval);
@@ -2966,7 +2970,7 @@ const Multiplayer = (() => {
       remainingMs:
         status === "playing" ? Math.max(0, deadlineAt - Date.now()) : 0,
       durationMs: deadlineAt - startAt,
-      ready: Boolean(players.get(hostConnections.get(conn))?.ready),
+      // No Ready state is sent to clients.
       spectator: Boolean(players.get(hostConnections.get(conn))?.isSpectator),
       leaderboard: progressLeaderboard(),
     });
@@ -3024,7 +3028,7 @@ const Multiplayer = (() => {
           canonicalQuiz.questions.length,
         connected: player.connected,
         isHost: player.isHost,
-        ready: Boolean(player.ready), isSpectator: Boolean(player.isSpectator),
+        isSpectator: Boolean(player.isSpectator),
         rankProgress: canonicalQuiz.questions.length ? countAnswered(player.answers, canonicalQuiz.questions.length) / canonicalQuiz.questions.length : 0,
       }))
       .sort((a, b) => b.answered - a.answered || a.name.localeCompare(b.name));
@@ -3050,8 +3054,7 @@ const Multiplayer = (() => {
 
   function startQuiz() {
     if (role !== "host" || status !== "lobby") return;
-    const waiting = [...players.values()].filter((p) => p.connected && !p.isHost && !p.isSpectator && !p.ready);
-    if (waiting.length) { Utils.toast(waiting.length + " player(s) are not ready yet.", "warning"); return; }
+    // Players are eligible to start as soon as they join the room.
     let count = 3;
     const tick = () => {
       countdownCount = count > 0 ? count : null;
@@ -3087,7 +3090,6 @@ const Multiplayer = (() => {
     hostConnections.forEach((id, conn) => { if (id && conn.open) conn.send({ type: "room_lock", locked: roomLocked }); });
     App.renderCurrentView(); Utils.toast(roomLocked ? "Room locked." : "Room unlocked.", "success");
   }
-  function setReady(value) { if (role !== "guest" || status !== "lobby" || isSpectator) return; isReady = Boolean(value); if (connection?.open) connection.send({ type: "ready", ready: isReady }); App.renderCurrentView(); }
   function toggleShuffleQuestions(value) { if (role === "host" && status === "lobby") shuffleQuestions = Boolean(value); }
   function selectHostQuiz(id, type) {
     if (type === "preloaded") hostSelectedPreloadedPath = String(id || "");
@@ -3481,8 +3483,8 @@ const Multiplayer = (() => {
           final && fastest?.id === player.id ? '<span class="leaderboard-tag leaderboard-tag-fast">⚡ Fastest</span>' : "",
           !final && player.isHost ? '<span class="leaderboard-tag leaderboard-tag-host">HOST</span>' : "",
           !final && player.isSpectator ? '<span class="leaderboard-tag leaderboard-tag-spectator">Spectator</span>' : "",
-          !final && !player.isSpectator && player.ready ? '<span class="leaderboard-tag leaderboard-tag-ready">Ready</span>' : "",
-          !final && !player.isSpectator && !player.ready && !player.isHost ? '<span class="leaderboard-tag leaderboard-tag-waiting">Not ready</span>' : "",
+
+
           !final && player.isComplete ? '<span class="leaderboard-tag leaderboard-tag-ready">Complete</span>' : "",
           !final && !player.connected ? '<span class="leaderboard-tag leaderboard-tag-waiting">Offline</span>' : "",
         ].filter(Boolean).join("");
@@ -3542,7 +3544,7 @@ const Multiplayer = (() => {
           <div class="p-4 rounded-lg surface-subtle flex flex-wrap items-center justify-between gap-3">
 
             <div><p class="text-sm font-medium">${Utils.escapeHTML(canonicalQuiz?.title || publicQuiz?.title || "Quiz room")}</p><p class="text-xs text-muted-theme mt-1">${role === "host" ? `${canonicalQuiz?.questions.length || 0} questions · ${playerName}` : `${playerName} · ${networkState}`}</p></div>
-            ${role === "host" ? `<div class="flex gap-2"><button onclick="Multiplayer.toggleRoomLock()" class="px-3 py-2 rounded-lg text-xs border border-theme">${roomLocked ? "Unlock Room" : "Lock Room"}</button><button onclick="Multiplayer.startQuiz()" ${networkState !== "connected" || [...players.values()].some(p => p.connected && !p.isHost && !p.isSpectator && !p.ready) ? "disabled" : ""} class="px-4 py-2.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50">Start Quiz</button><label class="flex items-center gap-1.5 text-[11px] text-muted-theme"><input type="checkbox" ${shuffleQuestions ? "checked" : ""} onchange="Multiplayer.toggleShuffleQuestions(this.checked)" /> Shuffle questions for this room</label></div>` : isSpectator ? `<span class="text-xs text-amber-400">Spectator · Watching only</span>` : `<button onclick="Multiplayer.setReady(${!isReady})" class="px-4 py-2.5 rounded-lg text-xs font-bold border ${isReady ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400" : "border-rose-500 bg-rose-600 text-white animate-pulse shadow-lg shadow-rose-500/20"}">${isReady ? "Ready ✓" : "🔴 READY UP"}</button><span class="text-xs text-muted-theme">${networkState === "connected" ? "Connected" : "Connecting…"}</span>`}
+            ${role === "host" ? `<div class="flex gap-2"><button onclick="Multiplayer.toggleRoomLock()" class="px-3 py-2 rounded-lg text-xs border border-theme">${roomLocked ? "Unlock Room" : "Lock Room"}</button><button onclick="Multiplayer.startQuiz()" ${networkState !== "connected" ? "disabled" : ""} class="px-4 py-2.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50">Start Quiz</button><label class="flex items-center gap-1.5 text-[11px] text-muted-theme"><input type="checkbox" ${shuffleQuestions ? "checked" : ""} onchange="Multiplayer.toggleShuffleQuestions(this.checked)" /> Shuffle questions for this room</label></div>` : isSpectator ? `<span class="text-xs text-amber-400">Spectator · Watching only</span>` : `<span class="text-xs font-medium ${networkState === "connected" ? "text-emerald-500" : "text-amber-500"}">${networkState === "connected" ? "Connected to room" : "Connecting to room…"}</span>`}
           </div>
           <section><div class="flex items-center justify-between mb-3"><h3 class="text-xs font-semibold uppercase tracking-wider text-muted-theme">Players</h3><span class="text-xs text-muted-theme">${progressLeaderboardForView().length} joined</span></div>${renderLeaderboard()}</section>
           ${role === "host" ? '<p class="text-[11px] text-muted-theme">The quiz starts with a synchronized timer. Scores and correct answers stay hidden until the room ends.</p>' : ""}
@@ -3776,7 +3778,6 @@ const Multiplayer = (() => {
     selectHostQuiz,
     filterHostQuizOptions,
     setHostQuizFilter,
-    setReady,
     pauseQuiz,
     resumeQuiz,
     toggleQuestionGrid,
