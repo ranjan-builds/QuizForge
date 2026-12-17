@@ -390,7 +390,12 @@ const PreloadedQuestions = (() => {
     if (!wantedId) throw new Error("The host did not provide a valid Test Series quiz ID.");
     let matches = files.filter(file => file.quizId === wantedId && (!path || file.path === path));
     if (!matches.length) {
-      await sync(true);
+      const refreshed = await sync(true);
+      if (!refreshed && syncing) {
+        const deadline = Date.now() + 60000;
+        while (syncing && Date.now() < deadline)
+          await new Promise(resolve => setTimeout(resolve, 100));
+      }
       matches = files.filter(file => file.quizId === wantedId && (!path || file.path === path));
     }
     if (!matches.length) throw new Error("This quiz is not available in your GitHub Test Series library. Sync the library and try again.");
