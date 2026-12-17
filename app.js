@@ -3462,6 +3462,17 @@ const Multiplayer = (() => {
       if (count <= 0) {
         clearInterval(countdownTimer);
         countdownTimer = null;
+        if (roomQuizReference) {
+          const stillLoading = [...players.values()].filter(player =>
+            !player.isHost && !player.isSpectator && player.connected && !player.isReady
+          );
+          if (stillLoading.length) {
+            countdownCount = null;
+            Utils.toast("The quiz was not started because " + stillLoading.map(player => player.name).join(", ") + " is still loading it.", "warning");
+            if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
+            return;
+          }
+        }
         if (role === "host" && status === "lobby") beginCurrentQuiz();
         return;
       }
