@@ -2042,7 +2042,6 @@ const Multiplayer = (() => {
   let hostSelectedSavedQuizId = "";
   let hostSelectedPreloadedPath = "";
   let hostPreloadedFolderFilter = "ALL";
-  let hostPreloadedSubjectFilter = "ALL";
   let preloadedCatalogSyncStarted = false;
   let isGeneratingHostQuiz = false;
   let rematchDialogOpen = false;
@@ -3162,7 +3161,6 @@ const Multiplayer = (() => {
 
   function setHostQuizFilter(kind, value) {
     if (kind === "folder") hostPreloadedFolderFilter = value;
-    if (kind === "subject") hostPreloadedSubjectFilter = value;
     App.renderCurrentView();
   }
 
@@ -3682,7 +3680,7 @@ const Multiplayer = (() => {
               <p class="text-[11px] text-muted-theme">After creating the room, share its code or invite link with your friends.</p>
             </div>
           `}
-          <div class="flex items-center justify-between gap-2 pt-3 border-t border-theme">
+          <div class="multiplayer-host-step-actions flex items-center justify-between gap-2 pt-3 border-t border-theme">
             <button type="button" onclick="Multiplayer.setHostSetupStep(${hostSetupStep - 1})" ${hostSetupStep === 1 ? "disabled" : ""} class="px-4 py-2.5 rounded-xl text-xs font-semibold border border-theme disabled:opacity-30">Back</button>
             ${hostSetupStep < 3 ? '<button type="button" onclick="Multiplayer.setHostSetupStep(' + (hostSetupStep + 1) + ')" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Continue <span aria-hidden="true">→</span></button>' :
               '<button id="multiplayer-create-room" onclick="Multiplayer.createSelectedRoom()" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Create Room</button>'}
@@ -3701,7 +3699,7 @@ const Multiplayer = (() => {
     return `<div class="multiplayer-view max-w-6xl mx-auto space-y-4">
       <div class="surface-card rounded-xl p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div class="min-w-0 w-full sm:flex-1"><div class="flex flex-wrap items-center gap-2"><span class="px-2 py-1 rounded-full bg-indigo-500/10 text-indigo-400 text-[10px] font-semibold uppercase tracking-wide">${Utils.escapeHTML(quiz.subject || "Quiz")}</span><span class="text-[10px] text-muted-theme rounded-full surface-subtle px-2 py-1">Question ${gameIndex + 1}/${quiz.questions.length}</span></div><h2 class="text-base sm:text-lg font-bold leading-snug mt-2 whitespace-normal break-words">${Utils.escapeHTML(quiz.title)}</h2><p class="text-[11px] sm:text-xs text-muted-theme mt-1">${answeredCount} answered by you</p></div>
-        <div class="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-3"><div class="flex items-center gap-2 px-3 py-2 rounded-lg surface-subtle font-mono text-sm"><i data-lucide="timer" class="w-4 h-4 text-indigo-400"></i><span id="multiplayer-timer">${Utils.formatDuration(Math.max(0, Math.ceil((deadlineAt - Date.now()) / 1000)))}</span></div><span class="hidden sm:inline text-xs ${networkState === "connected" ? "text-emerald-400" : "text-amber-400"}">${networkState === "connected" ? "Connected" : "Reconnecting…"}</span></div>
+        <div class="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-2"><button type="button" onclick="App.toggleFullscreen()" class="px-3 py-2 rounded-lg border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5 text-xs font-medium" title="Toggle Focus Mode" aria-label="Toggle Focus Mode"><i data-lucide="maximize-2" class="w-4 h-4"></i><span>Focus Mode</span></button><div class="flex items-center gap-2 px-3 py-2 rounded-lg surface-subtle font-mono text-sm"><i data-lucide="timer" class="w-4 h-4 text-indigo-400"></i><span id="multiplayer-timer">${Utils.formatDuration(Math.max(0, Math.ceil((deadlineAt - Date.now()) / 1000)))}</span></div><span class="hidden sm:inline text-xs ${networkState === "connected" ? "text-emerald-400" : "text-amber-400"}">${networkState === "connected" ? "Connected" : "Reconnecting…"}</span></div>
       </div>
       <div class="w-full h-1.5 rounded-full bg-zinc-500/20 overflow-hidden"><div class="h-full bg-indigo-600" style="width:${Math.round(((gameIndex + 1) / quiz.questions.length) * 100)}%"></div></div>
       <div class="space-y-1" aria-live="polite">${reactionFeed.map((reaction) => `<div class="inline-flex items-center gap-2 px-3 py-2 mr-2 rounded-full surface-card border border-theme text-sm"><span aria-hidden="true">${reaction.emoji}</span><span>${Utils.escapeHTML(reaction.name)} reacted</span></div>`).join("")}</div>
@@ -5269,30 +5267,6 @@ const App = (() => {
                         </div>
                       </div>
 
-                      ${
-                        quiz.config && currentIndex === total - 1
-                          ? `<div class="p-4 rounded-xl border border-indigo-500/25 bg-indigo-500/5 space-y-3">
-                              <div>
-                                <h3 class="text-sm font-semibold">You reached the last question</h3>
-                                <p class="text-xs text-muted-theme mt-1">Generate fresh questions for this topic without restarting or losing your progress.</p>
-                              </div>
-                              <div class="flex flex-wrap items-center gap-2">
-                                <button onclick="QuizEngine.generateMoreQuestions(10)" ${isGeneratingMore ? "disabled" : ""} class="px-3.5 py-2 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white">
-                                  ${isGeneratingMore ? "Generating..." : "Generate 10 More"}
-                                </button>
-                                <button onclick="QuizEngine.generateMoreQuestions(20)" ${isGeneratingMore ? "disabled" : ""} class="px-3.5 py-2 rounded-lg text-xs font-medium border border-indigo-500/40 text-indigo-400 hover:bg-indigo-500/10 disabled:opacity-50">
-                                  Generate 20 More
-                                </button>
-                                <div class="flex items-center gap-2">
-                                  <input id="more-question-count" type="number" min="1" max="100" value="15" aria-label="Custom number of questions" class="w-20 px-3 py-2 rounded-lg surface-subtle border border-theme text-xs" />
-                                  <button onclick="QuizEngine.generateMoreQuestions(document.getElementById('more-question-count').value)" ${isGeneratingMore ? "disabled" : ""} class="px-3.5 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 disabled:opacity-50">
-                                    Generate Custom
-                                  </button>
-                                </div>
-                              </div>
-                            </div>`
-                          : ""
-                      }
                     </div>
 
                     <!-- Question Palette Sidebar (1 Col) -->
