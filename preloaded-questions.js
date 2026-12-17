@@ -166,6 +166,17 @@ const PreloadedQuestions = (() => {
       if (!quiz || !Array.isArray(quiz.questions)) throw new Error("Invalid question JSON");
       file.questionCount = quiz.questions.length;
       file.subject = String(quiz.subject || quiz.category || file.folder || "General");
+      const topicValues = [
+        quiz.topic, quiz.subtopic, quiz.chapter, quiz.unit,
+        ...(Array.isArray(quiz.topics) ? quiz.topics : []),
+        ...quiz.questions.flatMap(question => [
+          question?.topic, question?.subtopic, question?.chapter,
+          ...(Array.isArray(question?.topics) ? question.topics : [])
+        ])
+      ];
+      file.topics = [...new Set(topicValues
+        .filter(value => typeof value === "string" && value.trim())
+        .map(value => value.trim()))];
       file.difficulty = String(quiz.config?.difficulty || quiz.difficulty || "Mixed");
       const minutes = Number(quiz.config?.timerMinutes);
       file.timerMinutes = Number.isFinite(minutes) && minutes > 0 ? minutes : 0;
@@ -219,6 +230,7 @@ const PreloadedQuestions = (() => {
           ...(unchanged ? {
             questionCount: old.questionCount,
             subject: old.subject,
+            topics: Array.isArray(old.topics) ? old.topics : [],
             difficulty: old.difficulty,
             timerMinutes: old.timerMinutes,
             lastUpdated: old.lastUpdated || null,
@@ -282,7 +294,7 @@ const PreloadedQuestions = (() => {
     const filtered = files.filter(file =>
       (selectedFolder === "ALL" || file.folder === selectedFolder) &&
       (selectedDifficulty === "ALL" || file.difficulty === selectedDifficulty) &&
-      (file.name + " " + file.folder + " " + file.path + " " + (file.subject || "") + " " + (file.difficulty || "")).toLowerCase().includes(searchTerm.toLowerCase())
+      (file.name + " " + file.folder + " " + file.path + " " + (file.subject || "") + " " + (file.topics || []).join(" ") + " " + (file.difficulty || "")).toLowerCase().includes(searchTerm.trim().toLowerCase())
     ).sort((a, b) => {
       const dateA = Date.parse(a.lastUpdated || "") || 0;
       const dateB = Date.parse(b.lastUpdated || "") || 0;
@@ -339,7 +351,7 @@ const PreloadedQuestions = (() => {
           ${syncWarning ? `<div class="mt-3 rounded-xl border border-amber-500/25 bg-amber-500/5 px-3 py-2.5 text-xs text-amber-600 dark:text-amber-400" role="status"><i data-lucide="alert-triangle" class="inline w-3.5 h-3.5 mr-1"></i>${esc(syncWarning)}</div>` : ""}
         </div>
         <div class="surface-card ts-panel rounded-2xl p-3 sm:p-4 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-          <input id="preloaded-search" value="${esc(searchTerm)}" placeholder="Search question sets…" class="sm:col-span-2 min-w-0 surface-subtle rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-emerald-500/30">
+          <input id="preloaded-search" value="${esc(searchTerm)}" placeholder="Search test name, English topic, or subject…" class="sm:col-span-2 min-w-0 surface-subtle rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-emerald-500/30">
           <div class="sm:col-span-2 ts-folder-strip" aria-label="Filter by subject folder">${`<button type="button" data-series-folder="ALL" aria-pressed="${selectedFolder === "ALL"}" class="test-series-chip ${selectedFolder === "ALL" ? "is-active" : ""}">All subjects</button>`}${folderOptions}</div>
           <select id="preloaded-difficulty" aria-label="Filter by difficulty" class="surface-subtle rounded-xl px-3 py-3 text-sm"><option value="ALL">All difficulties</option>${difficultyOptions}</select>
           <select id="preloaded-sort" aria-label="Sort test series" class="surface-subtle rounded-xl px-3 py-3 text-sm"><option value="newest" ${sortOrder === "newest" ? "selected" : ""}>Newest first</option><option value="oldest" ${sortOrder === "oldest" ? "selected" : ""}>Oldest first</option><option value="most-questions" ${sortOrder === "most-questions" ? "selected" : ""}>Most questions</option><option value="fewest-questions" ${sortOrder === "fewest-questions" ? "selected" : ""}>Fewest questions</option><option value="az" ${sortOrder === "az" ? "selected" : ""}>Name A–Z</option><option value="za" ${sortOrder === "za" ? "selected" : ""}>Name Z–A</option></select>
@@ -412,7 +424,7 @@ const PreloadedQuestions = (() => {
     renderView,
     bindEvents,
     sync,
-    getQuizSets: () => files.map(file => ({ path: file.path, name: file.name, folder: file.folder || "General", subject: file.subject || file.folder || "General", questionCount: file.questionCount, timerMinutes: file.timerMinutes, metadataLoaded: file.metadataLoaded, lastUpdated: file.lastUpdated })),
+    getQuizSets: () => files.map(file => ({ path: file.path, name: file.name, folder: file.folder || "General", subject: file.subject || file.folder || "General", topics: file.topics || [], questionCount: file.questionCount, timerMinutes: file.timerMinutes, metadataLoaded: file.metadataLoaded, lastUpdated: file.lastUpdated })),
     loadQuiz,
   };
 })();
