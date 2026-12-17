@@ -3599,6 +3599,11 @@ const Multiplayer = (() => {
           <div class="grid grid-cols-3 gap-2" aria-label="Host setup progress">
             ${[1,2,3].map((step) => '<div class="h-1.5 rounded-full ' + (hostSetupStep >= step ? 'bg-emerald-500' : 'surface-subtle') + '"></div>').join("")}
           </div>
+          <div class="multiplayer-host-step-actions flex items-center justify-between gap-2 pt-3 border-t border-theme">
+            <button type="button" onclick="Multiplayer.setHostSetupStep(${hostSetupStep - 1})" ${hostSetupStep === 1 ? "disabled" : ""} class="px-4 py-2.5 rounded-xl text-xs font-semibold border border-theme disabled:opacity-30">Back</button>
+            ${hostSetupStep < 3 ? '<button type="button" onclick="Multiplayer.setHostSetupStep(' + (hostSetupStep + 1) + ')" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Continue <span aria-hidden="true">→</span></button>' :
+              '<button id="multiplayer-create-room" onclick="Multiplayer.createSelectedRoom()" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Create Room</button>'}
+          </div>
           ${hostSetupStep === 1 ? `
             <div class="space-y-2"><p class="text-sm font-semibold">1. Choose your quiz source</p><p class="text-xs text-muted-theme">Where should the questions come from?</p>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -3622,11 +3627,6 @@ const Multiplayer = (() => {
               <p class="text-[11px] text-muted-theme">After creating the room, share its code or invite link with your friends.</p>
             </div>
           `}
-          <div class="multiplayer-host-step-actions flex items-center justify-between gap-2 pt-3 border-t border-theme">
-            <button type="button" onclick="Multiplayer.setHostSetupStep(${hostSetupStep - 1})" ${hostSetupStep === 1 ? "disabled" : ""} class="px-4 py-2.5 rounded-xl text-xs font-semibold border border-theme disabled:opacity-30">Back</button>
-            ${hostSetupStep < 3 ? '<button type="button" onclick="Multiplayer.setHostSetupStep(' + (hostSetupStep + 1) + ')" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Continue <span aria-hidden="true">→</span></button>' :
-              '<button id="multiplayer-create-room" onclick="Multiplayer.createSelectedRoom()" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Create Room</button>'}
-          </div>
         </section>` : ""}
       </div>
       <p class="text-[11px] text-muted-theme">Multiplayer uses PeerJS for signaling and WebRTC for direct peer connections. A stable internet connection is required.</p>
