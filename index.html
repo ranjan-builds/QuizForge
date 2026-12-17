@@ -441,21 +441,25 @@
           transform: scale(0.99);
         }
 
+        .quiz-utility-actions {
+          margin-top: 1rem;
+          padding-bottom: 0.25rem;
+        }
+
         .quiz-action-bar {
           position: fixed;
-          z-index: 45;
+          z-index: 60;
           left: 0;
           right: 0;
           bottom: 0;
-          display: grid !important;
-          grid-template-columns: minmax(0, 1fr);
-          gap: 0.65rem !important;
-          padding: 0.7rem 0.85rem calc(0.7rem + env(safe-area-inset-bottom)) !important;
+          display: flex !important;
+          align-items: center;
+          padding: 0.65rem 0.85rem calc(0.65rem + env(safe-area-inset-bottom)) !important;
           margin: 0 !important;
           border: 0 !important;
           border-top: 1px solid var(--border-color) !important;
           border-radius: 1rem 1rem 0 0;
-          background: color-mix(in srgb, var(--bg-card) 94%, transparent);
+          background: color-mix(in srgb, var(--bg-card) 96%, transparent);
           -webkit-backdrop-filter: blur(18px);
           backdrop-filter: blur(18px);
           box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.22);
@@ -466,31 +470,17 @@
           min-width: 0;
           display: flex;
           align-items: center;
-          gap: 0.55rem !important;
+          justify-content: space-between;
+          gap: 0.75rem !important;
         }
 
         .quiz-action-bar button {
-          min-height: 2.85rem;
+          flex: 1 1 0;
+          min-width: 0;
+          min-height: 3rem;
           justify-content: center;
           touch-action: manipulation;
-        }
-
-        .quiz-action-bar > div:first-child button {
-          flex: 1 1 0;
-          padding-left: 0.65rem !important;
-          padding-right: 0.65rem !important;
-          font-size: 0.72rem !important;
-        }
-
-        .quiz-action-bar > div:last-child button {
-          flex: 1 1 0;
-          min-height: 3rem;
-          font-size: 0.82rem !important;
-        }
-
-        .quiz-action-bar > div:last-child button:last-child {
-          flex: 1.35 1 0;
-          font-weight: 700;
+          font-size: 0.85rem !important;
         }
       }
 
