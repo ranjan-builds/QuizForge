@@ -48,10 +48,11 @@ const PreloadedQuestions = (() => {
   }
 
   async function fetchJson(url, options = {}) {
+    const { timeoutMs = 15000, ...fetchOptions } = options;
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15000);
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const response = await fetch(url, { ...options, signal: controller.signal });
+      const response = await fetch(url, { ...fetchOptions, signal: controller.signal });
       if (!response.ok) {
         const error = new Error(`Request failed (${response.status})`);
         error.status = response.status;
@@ -121,12 +122,12 @@ const PreloadedQuestions = (() => {
   async function fetchQuestionJson(path) {
     let cdnError = null;
     try {
-      return await fetchJson(rawUrl(path), { cache: "no-cache" });
+      return await fetchJson(rawUrl(path), { cache: "no-cache", timeoutMs: 45000 });
     } catch (error) {
       cdnError = error;
     }
     try {
-      return await fetchJson(RAW + encodedPath(path), { cache: "no-cache" });
+      return await fetchJson(RAW + encodedPath(path), { cache: "no-cache", timeoutMs: 45000 });
     } catch (error) {
       throw new Error(`Could not load "${path}" from the CDN or GitHub raw host. ${error.message || cdnError?.message || "Check your connection."}`);
     }
