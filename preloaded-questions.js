@@ -367,20 +367,19 @@ const PreloadedQuestions = (() => {
   async function loadQuiz(path) {
     const file = files.find(item => item.path === path);
     if (!file) throw new Error("Choose a question set from the preloaded library.");
-    if (quizCache.has(path)) return JSON.parse(JSON.stringify(quizCache.get(path)));
-    try {
-      const quiz = await fetchQuestionJson(path);
-      if (!quiz || !Array.isArray(quiz.questions) || !quiz.questions.length)
-        throw new Error("Invalid question JSON: questions array is missing or empty.");
-      quizCache.set(path, quiz);
-      return JSON.parse(JSON.stringify(quiz));
-    } catch (error) {
-      if (quizCache.has(path)) {
-        console.warn("Using the in-memory cached quiz after a network failure:", path, error);
-        return JSON.parse(JSON.stringify(quizCache.get(path)));
-      }
-      throw error;
+    if (quizCache.has(path)) {
+      const cachedQuiz = quizCache.get(path);
+      quizCache.delete(path);
+      quizCache.set(path, cachedQuiz);
+      return JSON.parse(JSON.stringify(cachedQuiz));
     }
+    const quiz = await fetchQuestionJson(path);
+    if (!quiz || !Array.isArray(quiz.questions) || !quiz.questions.length)
+      throw new Error("Invalid question JSON: questions array is missing or empty.");
+    quizCache.set(path, quiz);
+    // Keep a small LRU cache so offline reuse does not grow memory without bound.
+    while (quizCache.size > 3) quizCache.delete(quizCache.keys().next().value);
+    return JSON.parse(JSON.stringify(quiz));
   }
 
   async function start(path) {
