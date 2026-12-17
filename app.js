@@ -1949,6 +1949,9 @@ const Multiplayer = (() => {
   let players = new Map();
   let canonicalQuiz = null;
   let publicQuiz = null;
+  let roomQuizReference = null;
+  let roomQuestionOrder = null;
+  let roomQuestionOrderApplied = false;
   let answers = {};
   let status = "idle";
   let networkState = "connected";
@@ -2109,6 +2112,89 @@ const Multiplayer = (() => {
     };
   }
 
+  function quizContentFingerprint(quiz) {
+    const serialized = JSON.stringify(quiz);
+    let hash = 2166136261;
+    for (let i = 0; i < serialized.length; i += 1) {
+      hash ^= serialized.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    return (hash >>> 0).toString(16).padStart(8, "0");
+  }
+
+  function buildOptionOrders(originalQuestions, preparedQuestions) {
+    return originalQuestions.map((original, index) => {
+      const prepared = preparedQuestions[index] || {};
+      const orderFor = (before, after) => {
+        if (!Array.isArray(before) || !Array.isArray(after) || before.length !== after.length) return null;
+        const used = new Set();
+        return after.map(value => {
+          const found = before.findIndex((item, itemIndex) => !used.has(itemIndex) && JSON.stringify(item) === JSON.stringify(value));
+          if (found >= 0) used.add(found);
+          return found;
+        });
+      };
+      return { options: orderFor(original.options, prepared.options), shuffledRight: orderFor(original.shuffledRight, prepared.shuffledRight) };
+    });
+  }
+
+  function applyOptionOrders(quiz, optionOrders) {
+    const copy = JSON.parse(JSON.stringify(quiz));
+    if (!Array.isArray(optionOrders)) return copy;
+    copy.questions = copy.questions.map((question, index) => {
+      const order = optionOrders[index] || {};
+      const next = { ...question };
+      if (Array.isArray(order.options) && Array.isArray(question.options) &&
+          order.options.length === question.options.length &&
+          order.options.every(value => Number.isInteger(value) && value >= 0 && value < question.options.length) &&
+          new Set(order.options).size === order.options.length) {
+        const oldCorrect = question.correctAnswer;
+        const oldCorrects = Array.isArray(question.correctAnswers) ? question.correctAnswers : null;
+        next.options = order.options.map(optionIndex => question.options[optionIndex]);
+        if (Number.isInteger(oldCorrect)) next.correctAnswer = order.options.indexOf(oldCorrect);
+        if (oldCorrects) next.correctAnswers = oldCorrects.map(value => order.options.indexOf(value)).filter(value => value >= 0).sort((a,b) => a-b);
+      }
+      if (Array.isArray(order.shuffledRight) && Array.isArray(question.shuffledRight) &&
+          order.shuffledRight.length === question.shuffledRight.length &&
+          order.shuffledRight.every(value => Number.isInteger(value) && value >= 0 && value < question.shuffledRight.length) &&
+          new Set(order.shuffledRight).size === order.shuffledRight.length) {
+        const oldMapping = Array.isArray(question.correctMapping) ? question.correctMapping : [];
+        next.shuffledRight = order.shuffledRight.map(rightIndex => question.shuffledRight[rightIndex]);
+        next.correctMapping = oldMapping.map(oldIndex => order.shuffledRight.indexOf(oldIndex));
+      }
+      return next;
+    });
+    return copy;
+  }
+
+  function applyRoomQuestionOrder(order) {
+    if (!canonicalQuiz || !Array.isArray(order) || roomQuestionOrderApplied) return;
+    if (order.length !== canonicalQuiz.questions.length || !order.every(index => Number.isInteger(index) && index >= 0 && index < order.length))
+      throw new Error("The host sent an invalid question order.");
+    canonicalQuiz.questions = order.map(index => canonicalQuiz.questions[index]);
+    publicQuiz = stripAnswers(canonicalQuiz);
+    roomQuestionOrder = [...order];
+    roomQuestionOrderApplied = true;
+  }
+
+  async function loadReferencedRoomQuiz(reference, questionOrder = null) {
+    if (!reference || reference.kind !== "github-test-series" || !reference.quizId || !reference.path)
+      throw new Error("The host sent an invalid GitHub quiz reference.");
+    let quiz = await PreloadedQuestions.loadQuizById(reference.quizId, reference.path);
+    if (quizContentFingerprint(quiz) !== reference.fingerprint) {
+      quiz = await PreloadedQuestions.loadQuizById(reference.quizId, reference.path, true);
+      if (quizContentFingerprint(quiz) !== reference.fingerprint)
+        throw new Error("This Test Series quiz has changed since the host created the room. Ask the host to create a new room.");
+    }
+    canonicalQuiz = applyOptionOrders(quiz, reference.optionOrders);
+    publicQuiz = stripAnswers(canonicalQuiz);
+    roomQuizReference = reference;
+    roomQuestionOrder = null;
+    roomQuestionOrderApplied = false;
+    if (Array.isArray(questionOrder)) applyRoomQuestionOrder(questionOrder);
+    return true;
+  }
+
   // Quiz transfers are paced in small acknowledged windows so a slow WebRTC
   // channel is never flooded with the entire payload at once.
   function waitForDataChannelDrain(conn) {
@@ -2218,6 +2304,9 @@ const Multiplayer = (() => {
     players = new Map();
     canonicalQuiz = null;
     publicQuiz = null;
+    roomQuizReference = null;
+    roomQuestionOrder = null;
+    roomQuestionOrderApplied = false;
     answers = {};
     status = "idle";
     networkState = "connected";
@@ -2364,7 +2453,7 @@ const Multiplayer = (() => {
     createRoomWithQuiz(quiz, name);
   }
 
-  function createRoomWithQuiz(quiz, name) {
+  function createRoomWithQuiz(quiz, name, quizReference = null) {
     name = requirePlayerName(name);
     if (!name) return;
     if (!quiz || !Array.isArray(quiz.questions) || !quiz.questions.length) {
@@ -2382,6 +2471,13 @@ const Multiplayer = (() => {
       shuffleOptions: Boolean(shuffleSettings.shuffleOptions),
     });
     shuffleQuestions = Boolean(shuffleSettings.shuffleQuestions);
+    roomQuizReference = quizReference ? {
+      kind: "github-test-series", quizId: String(quiz.id || ""),
+      path: String(quizReference.path || ""), fingerprint: quizContentFingerprint(quiz),
+      questionCount: quiz.questions.length, optionOrders: buildOptionOrders(quiz.questions, canonicalQuiz.questions),
+    } : null;
+    roomQuestionOrder = null;
+    roomQuestionOrderApplied = false;
     publicQuiz = stripAnswers(canonicalQuiz);
     roomCode = Array.from({ length: 6 }, () =>
       "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".charAt(
@@ -2475,7 +2571,8 @@ const Multiplayer = (() => {
     }
     try {
       const quiz = await PreloadedQuestions.loadQuiz(path);
-      createRoomWithQuiz(quiz, name);
+      if (!quiz.id) throw new Error("This Test Series JSON is missing its quiz ID.");
+      createRoomWithQuiz(quiz, name, { path });
     } catch (error) {
       console.error("Could not load preloaded multiplayer quiz:", error);
       Utils.toast(error.message || "Could not load this question set.", "error");
@@ -2631,7 +2728,12 @@ const Multiplayer = (() => {
         10,
     );
     const durationMinutes = Math.min(180, Math.max(1, configuredMinutes));
-    if (shuffleQuestions) canonicalQuiz.questions = Utils.shuffleArray(canonicalQuiz.questions);
+    if (roomQuizReference) {
+      const indexes = canonicalQuiz.questions.map((_, index) => index);
+      roomQuestionOrder = shuffleQuestions ? Utils.shuffleArray(indexes) : indexes;
+      canonicalQuiz.questions = roomQuestionOrder.map(index => canonicalQuiz.questions[index]);
+      roomQuestionOrderApplied = true;
+    } else if (shuffleQuestions) canonicalQuiz.questions = Utils.shuffleArray(canonicalQuiz.questions);
     publicQuiz = stripAnswers(canonicalQuiz); answers = {};
     const hostPlayer = players.get(playerId); if (hostPlayer) { hostPlayer.answers = {}; hostPlayer.completionMs = null; }
     startAt = Date.now();
@@ -2646,6 +2748,7 @@ const Multiplayer = (() => {
           remainingMs: deadlineAt - Date.now(),
           durationMs,
           leaderboard,
+          ...(roomQuizReference ? { questionOrder: roomQuestionOrder } : {}),
         });
       }
     });
@@ -2668,6 +2771,9 @@ const Multiplayer = (() => {
       shuffleOptions: Boolean(shuffleSettings.shuffleOptions),
     });
     shuffleQuestions = Boolean(shuffleSettings.shuffleQuestions);
+    roomQuizReference = null;
+    roomQuestionOrder = null;
+    roomQuestionOrderApplied = false;
     publicQuiz = stripAnswers(canonicalQuiz);
     answers = {};
     completionMs = null;
@@ -2943,6 +3049,7 @@ const Multiplayer = (() => {
           connected: true,
           isHost: false,
           isSpectator: Boolean(message.spectator),
+          isReady: !roomQuizReference || Boolean(message.spectator),
           // Ready confirmation is no longer required.
           lastReactionAt: 0,
         };
@@ -2953,6 +3060,7 @@ const Multiplayer = (() => {
           .slice(0, 40);
         player.connected = true;
         player.isSpectator = Boolean(message.spectator);
+        if (roomQuizReference && !player.isSpectator) player.isReady = false;
       }
       player.answers = {
         ...player.answers,
@@ -2978,6 +3086,20 @@ const Multiplayer = (() => {
 
     const id = hostConnections.get(conn);
     const player = id && players.get(id);
+    if (message.type === "quiz_ready" && id && roomQuizReference && String(message.quizId || "") === roomQuizReference.quizId) {
+      player.isReady = true;
+      try { conn.send({ type: "quiz_ready_ack", quizId: roomQuizReference.quizId }); } catch (_) {}
+      publishProgress();
+      if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
+      return;
+    }
+    if (message.type === "quiz_load_failed" && id && roomQuizReference) {
+      player.isReady = false;
+      console.warn("A guest could not load the assigned GitHub quiz:", message.reason || "Unknown error");
+      publishProgress();
+      if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
+      return;
+    }
     if (message.type === "quiz_transfer_ack" && id) {
       const pending = outgoingQuizTransferAcks.get(conn);
       if (pending?.transferId === message.transferId && Number(message.received) >= pending.expectedReceived) pending.resolve();
@@ -3029,7 +3151,7 @@ const Multiplayer = (() => {
     }
   }
 
-  function handleGuestMessage(message) {
+  async function handleGuestMessage(message) {
     if (!message || typeof message !== "object") return;
     if (message.type === "quiz_transfer_start") {
       if (!message.transferId || !Number.isInteger(message.totalChunks) ||
@@ -3083,7 +3205,7 @@ const Multiplayer = (() => {
         if (serialized.length !== transfer.totalBytes) throw new Error("Quiz transfer size did not match.");
         const quiz = JSON.parse(serialized);
         if (!quiz || !Array.isArray(quiz.questions) || !quiz.questions.length) throw new Error("The received quiz is invalid.");
-        handleGuestMessage({ ...transfer.metadata, type: transfer.originalType, quiz });
+        await handleGuestMessage({ ...transfer.metadata, type: transfer.originalType, quiz });
       } catch (error) {
         console.error("Could not assemble multiplayer quiz:", error);
         Utils.toast("Could not load the complete quiz. Please reconnect.", "error");
@@ -3095,11 +3217,27 @@ const Multiplayer = (() => {
       return;
     }
     if (message.type === "snapshot") {
+      if (message.quizRef) {
+        networkState = "handshaking";
+        status = "connecting";
+        if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
+        try {
+          await loadReferencedRoomQuiz(message.quizRef, message.questionOrder);
+          if (connection?.open) connection.send({ type: "quiz_ready", quizId: message.quizRef.quizId });
+        } catch (error) {
+          console.error("Could not resolve the host's GitHub Test Series quiz:", error);
+          if (connection?.open) connection.send({ type: "quiz_load_failed", reason: error.message || "Quiz unavailable" });
+          networkState = "failed";
+          status = "lobby";
+          Utils.toast(error.message || "Could not load the host's selected Test Series quiz.", "error");
+          if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
+          return;
+        }
+      } else publicQuiz = message.quiz || publicQuiz;
       clearTimeout(connectionAttemptTimer);
       clearTimeout(handshakeTimer);
       guestReconnectAttempts = 0;
       networkState = "connected";
-      publicQuiz = message.quiz || publicQuiz;
       status = message.status || "lobby";
       leaderboard = Array.isArray(message.leaderboard)
         ? message.leaderboard
@@ -3116,8 +3254,8 @@ const Multiplayer = (() => {
         startAt = deadlineAt - durationMs;
         startTimerDisplay();
       }
-      if (status === "ended" && message.quiz) {
-        canonicalQuiz = message.quiz;
+      if (status === "ended" && (message.quiz || message.quizRef)) {
+        if (message.quiz) canonicalQuiz = message.quiz;
         answers = { ...safeAnswers(message.answers), ...answers };
         completionMs =
           normalizeCompletion(message.completionMs) ?? completionMs;
@@ -3125,7 +3263,10 @@ const Multiplayer = (() => {
           connection.send({ type: "ended_ack" });
       }
     } else if (message.type === "start") {
-      // Quiz data arrives with the join snapshot; start only sends live state.
+      if (message.questionOrder && canonicalQuiz && !roomQuestionOrderApplied) {
+        try { applyRoomQuestionOrder(message.questionOrder); }
+        catch (error) { Utils.toast(error.message || "The host's question order is invalid.", "error"); return; }
+      }
       status = "playing";
       answers = {};
       completionMs = null;
@@ -3159,6 +3300,16 @@ const Multiplayer = (() => {
         ? message.leaderboard
         : [];
     } else if (message.type === "ended") {
+      if (message.quizRef && (!canonicalQuiz || !roomQuizReference)) {
+        try { await loadReferencedRoomQuiz(message.quizRef, message.questionOrder); }
+        catch (error) {
+          console.error("Could not load the completed GitHub quiz:", error);
+          Utils.toast(error.message || "Could not load the completed quiz review.", "error");
+          return;
+        }
+      } else if (message.questionOrder && canonicalQuiz && !roomQuestionOrderApplied) {
+        try { applyRoomQuestionOrder(message.questionOrder); } catch (error) { console.warn(error); }
+      }
       if (status === "ended") {
         if (connection?.open)
           connection.send({ type: "ended_ack" });
@@ -3194,7 +3345,7 @@ const Multiplayer = (() => {
       void sendRoomMessage(conn, {
         type: "snapshot",
         status,
-        quiz: canonicalQuiz,
+        ...(roomQuizReference ? { quizRef: roomQuizReference, questionOrder: roomQuestionOrder } : { quiz: canonicalQuiz }),
         leaderboard,
         answers: player?.answers || {},
         completionMs: player?.completionMs ?? null,
@@ -3204,7 +3355,7 @@ const Multiplayer = (() => {
     void sendRoomMessage(conn, {
       type: "snapshot",
       status,
-      quiz: publicQuiz,
+      ...(roomQuizReference ? { quizRef: roomQuizReference, questionOrder: roomQuestionOrder } : { quiz: publicQuiz }),
       remainingMs:
         status === "playing" ? Math.max(0, deadlineAt - Date.now()) : 0,
       durationMs: deadlineAt - startAt,
@@ -3222,7 +3373,7 @@ const Multiplayer = (() => {
     const player = players.get(hostConnections.get(conn));
     void sendRoomMessage(conn, {
       type: "ended",
-      quiz: canonicalQuiz,
+      ...(roomQuizReference ? { quizRef: roomQuizReference, questionOrder: roomQuestionOrder } : { quiz: canonicalQuiz }),
       leaderboard,
       answers: player?.answers || {},
       completionMs: player?.completionMs ?? null,
@@ -3270,6 +3421,7 @@ const Multiplayer = (() => {
         connected: player.connected,
         isHost: player.isHost,
         isSpectator: Boolean(player.isSpectator),
+        isReady: player.isHost || player.isSpectator || !roomQuizReference || Boolean(player.isReady),
         rankProgress: canonicalQuiz.questions.length ? countAnswered(player.answers, canonicalQuiz.questions.length) / canonicalQuiz.questions.length : 0,
       }))
       .sort((a, b) => b.answered - a.answered || a.name.localeCompare(b.name));
@@ -3295,6 +3447,13 @@ const Multiplayer = (() => {
 
   function startQuiz() {
     if (role !== "host" || status !== "lobby") return;
+    if (roomQuizReference) {
+      const waiting = [...players.values()].filter(player => !player.isHost && !player.isSpectator && player.connected && !player.isReady);
+      if (waiting.length) {
+        Utils.toast("Waiting for " + waiting.map(player => player.name).join(", ") + " to load the selected Test Series quiz.", "info");
+        return;
+      }
+    }
     // Players are eligible to start as soon as they join the room.
     let count = 3;
     const tick = () => {
@@ -3727,6 +3886,8 @@ const Multiplayer = (() => {
           !final && player.isSpectator ? '<span class="leaderboard-tag leaderboard-tag-spectator">Spectator</span>' : "",
 
 
+          !final && role === "host" && roomQuizReference && !player.isHost && !player.isSpectator
+            ? (player.isReady ? '<span class="leaderboard-tag leaderboard-tag-ready">Quiz loaded</span>' : '<span class="leaderboard-tag leaderboard-tag-waiting">Loading quiz</span>') : "",
           !final && player.isComplete ? '<span class="leaderboard-tag leaderboard-tag-ready">Complete</span>' : "",
           !final && !player.connected ? '<span class="leaderboard-tag leaderboard-tag-waiting">Offline</span>' : "",
         ].filter(Boolean).join("");
