@@ -3171,10 +3171,8 @@ const Multiplayer = (() => {
     const selected = preloaded ? hostSelectedPreloadedPath : hostSelectedSavedQuizId;
     const selectedItem = items.find((item) => (preloaded ? item.path : item.id) === selected);
     const folders = preloaded ? [...new Set(items.map(item => item.folder || "General"))].sort() : [];
-    const subjects = [...new Set(items.map(item => item.subject || "General"))].sort();
     const filteredItems = items.filter(item =>
-      (!preloaded || hostPreloadedFolderFilter === "ALL" || (item.folder || "General") === hostPreloadedFolderFilter) &&
-      (hostPreloadedSubjectFilter === "ALL" || (item.subject || "General") === hostPreloadedSubjectFilter)
+      !preloaded || hostPreloadedFolderFilter === "ALL" || (item.folder || "General") === hostPreloadedFolderFilter
     );
     const chip = (label, kind, value, active, count) => '<button type="button" data-filter-kind="' + kind + '" data-filter-value="' + Utils.escapeHTML(value) + '" onclick="Multiplayer.setHostQuizFilter(this.dataset.filterKind, this.dataset.filterValue)" aria-pressed="' + active + '" class="shrink-0 px-3 py-2 rounded-xl text-[11px] font-semibold border transition-colors ' + (active ? 'border-indigo-500 bg-indigo-500/15 text-indigo-400' : 'border-theme text-muted-theme hover:border-indigo-500/40') + '">' + Utils.escapeHTML(label) + (count === undefined ? '' : ' <span class="opacity-70">· ' + count + '</span>') + '</button>';
     const cards = filteredItems.map((item) => {
@@ -3189,17 +3187,14 @@ const Multiplayer = (() => {
         (active ? '<span class="text-[10px] text-indigo-400 mt-1 inline-flex items-center gap-1">✓ Selected</span>' : '') +
         '</button>';
     }).join("");
-    const subjectChips = chip("All subjects", "subject", "ALL", hostPreloadedSubjectFilter === "ALL", items.length) +
-      subjects.map(subject => chip(subject, "subject", subject, hostPreloadedSubjectFilter === subject, items.filter(item => (item.subject || "General") === subject).length)).join("");
     const folderFilters = preloaded ? '<div><p class="text-[10px] font-semibold uppercase tracking-wider text-muted-theme mb-2">Folder</p><div class="flex flex-wrap gap-2">' +
       chip("All folders", "folder", "ALL", hostPreloadedFolderFilter === "ALL") +
       folders.map(folder => chip(folder.replace(/[-_]/g, " "), "folder", folder, hostPreloadedFolderFilter === folder)).join("") +
       '</div></div>' : "";
     return '<div class="space-y-4"><div class="flex items-center justify-between gap-2"><label class="text-xs font-semibold text-muted-theme">' + (preloaded ? "Test Series library" : "Saved quizzes") + '</label><span class="text-[10px] text-muted-theme">' + filteredItems.length + ' of ' + items.length + '</span></div>' +
-      '<div><p class="text-[10px] font-semibold uppercase tracking-wider text-muted-theme mb-2">Choose subject</p><div class="flex flex-wrap gap-2">' + subjectChips + '</div></div>' +
       folderFilters +
-      '<input type="search" oninput="Multiplayer.filterHostQuizOptions(this.value)" placeholder="Search by quiz title, folder or subject…" aria-label="Search quiz library" class="w-full px-3.5 py-3 rounded-xl surface-subtle border border-theme text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40">' +
-      '<div data-host-quiz-list class="max-h-72 overflow-y-auto overscroll-contain space-y-2 pr-1">' + (cards || '<p class="text-xs text-muted-theme p-4 text-center rounded-xl surface-subtle">No quizzes in this subject. Try another subject or folder.</p>') + '</div>' +
+      '<input type="search" oninput="Multiplayer.filterHostQuizOptions(this.value)" placeholder="Search quizzes by title or folder…" aria-label="Search quiz library" class="w-full px-3.5 py-3 rounded-xl surface-subtle border border-theme text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40">' +
+      '<div data-host-quiz-list class="max-h-72 overflow-y-auto overscroll-contain space-y-2 pr-1">' + (cards || '<p class="text-xs text-muted-theme p-4 text-center rounded-xl surface-subtle">No quizzes found. Try another folder or search term.</p>') + '</div>' +
       '<p class="text-[11px] text-muted-theme">Selected: <strong class="text-current">' + Utils.escapeHTML(selectedItem ? (preloaded ? selectedItem.name : selectedItem.title) : "None") + '</strong></p></div>';
   }
 
@@ -3638,7 +3633,7 @@ const Multiplayer = (() => {
         <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight mt-3">Challenge your friends</h2>
         <p class="text-sm text-muted-theme mt-2 max-w-2xl">Choose a saved quiz or a Test Series set, then invite friends with a 6-character code. Everyone answers privately while the host keeps time and shares the final leaderboard.</p>
       </div>
-      <div class="grid lg:grid-cols-2 gap-5">
+      <div class="${TestSeriesAccess.isOwner() ? "grid lg:grid-cols-2 gap-5" : "grid grid-cols-1 gap-5"}">
         <section class="surface-card rounded-2xl p-5 sm:p-6 space-y-5 border border-indigo-500/30 ring-1 ring-indigo-500/10">
           <div class="flex items-start gap-3">
             <span class="w-11 h-11 rounded-xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center shrink-0"><i data-lucide="door-open" class="w-5 h-5"></i></span>
@@ -3656,7 +3651,7 @@ const Multiplayer = (() => {
           </form>
           <div class="flex items-center gap-2 text-[10px] text-muted-theme"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-500"></i>Your answers stay private until the quiz ends.</div>
         </section>
-        <section class="surface-card rounded-2xl p-5 sm:p-6 space-y-5 border border-emerald-500/25">
+        ${TestSeriesAccess.isOwner() ? `<section class="surface-card rounded-2xl p-5 sm:p-6 space-y-5 border border-emerald-500/25">
           <div class="flex items-center justify-between gap-3">
             <div class="flex items-center gap-3"><span class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center"><i data-lucide="radio-tower" class="w-5 h-5"></i></span><div><h3 class="font-semibold">Host a Quiz</h3><p class="text-xs text-muted-theme">Set up your room in three simple steps</p></div></div>
             <span class="text-[10px] font-semibold text-emerald-400">STEP ${hostSetupStep} OF 3</span>
@@ -3692,7 +3687,7 @@ const Multiplayer = (() => {
             ${hostSetupStep < 3 ? '<button type="button" onclick="Multiplayer.setHostSetupStep(' + (hostSetupStep + 1) + ')" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Continue <span aria-hidden="true">→</span></button>' :
               '<button id="multiplayer-create-room" onclick="Multiplayer.createSelectedRoom()" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Create Room</button>'}
           </div>
-        </section>
+        </section>` : ""}
       </div>
       <p class="text-[11px] text-muted-theme">Multiplayer uses PeerJS for signaling and WebRTC for direct peer connections. A stable internet connection is required.</p>
     </div>`;
