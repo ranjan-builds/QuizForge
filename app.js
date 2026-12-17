@@ -2010,9 +2010,17 @@ const Multiplayer = (() => {
   let countdownTimer = null;
   let countdownCount = null;
   let incomingQuizTransfers = new Map();
+  let outgoingQuizTransferAcks = new Map();
+  let heartbeatTimer = null;
+  let heartbeatLastPongAt = 0;
+  let heartbeatSequence = 0;
   let endedSendTimes = new WeakMap();
-  const QUIZ_TRANSFER_CHUNK_SIZE = 16 * 1024;
+  const QUIZ_TRANSFER_CHUNK_SIZE = 8 * 1024;
+  const QUIZ_TRANSFER_WINDOW_CHUNKS = 4;
+  const QUIZ_TRANSFER_ACK_TIMEOUT = 8000;
   const QUIZ_TRANSFER_MAX_BYTES = 12 * 1024 * 1024;
+  const HEARTBEAT_INTERVAL = 12000;
+  const HEARTBEAT_TIMEOUT = 36000;
 
   // Optional PeerServer config: window.QUIZFORGE_PEER_OPTIONS = { host, port, path, secure, key }
   function getPeerOptions() { return { host: "0.peerjs.com", port: 443, path: "/", secure: true, ...(window.QUIZFORGE_PEER_OPTIONS || {}), debug: 0 }; }
@@ -2100,9 +2108,35 @@ const Multiplayer = (() => {
     };
   }
 
-  // PeerJS reliable data connections preserve message order. Large quiz payloads
-  // are split into bounded JSON-safe chunks to avoid oversized single messages.
-  function sendRoomMessage(conn, message) {
+  // Quiz transfers are paced in small acknowledged windows so a slow WebRTC
+  // channel is never flooded with the entire payload at once.
+  function waitForDataChannelDrain(conn) {
+    return new Promise((resolve, reject) => {
+      const startedAt = Date.now();
+      const check = () => {
+        if (!conn?.open) return reject(new Error("Connection closed during quiz transfer."));
+        if (Number(conn.dataChannel?.bufferedAmount || 0) <= 256 * 1024) return resolve();
+        if (Date.now() - startedAt > 30000) return reject(new Error("Data channel remained congested."));
+        setTimeout(check, 100);
+      };
+      check();
+    });
+  }
+
+  function waitForQuizTransferAck(conn, transferId, expectedReceived) {
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        if (outgoingQuizTransferAcks.get(conn)?.transferId === transferId) outgoingQuizTransferAcks.delete(conn);
+        reject(new Error("Quiz transfer acknowledgement timed out."));
+      }, QUIZ_TRANSFER_ACK_TIMEOUT);
+      outgoingQuizTransferAcks.set(conn, {
+        transferId, expectedReceived,
+        resolve: () => { clearTimeout(timeout); outgoingQuizTransferAcks.delete(conn); resolve(); },
+      });
+    });
+  }
+
+  async function sendRoomMessage(conn, message) {
     if (!conn?.open) return false;
     if (!message?.quiz) {
       try { conn.send(message); return true; }
@@ -2112,7 +2146,6 @@ const Multiplayer = (() => {
     try { serialized = JSON.stringify(message.quiz); }
     catch (error) { console.error("Could not serialize multiplayer quiz:", error); return false; }
     if (serialized.length > QUIZ_TRANSFER_MAX_BYTES) {
-      console.error("Multiplayer quiz payload exceeds the 12 MB transfer limit.");
       Utils.toast("This quiz is too large to send to players (12 MB maximum).", "error");
       return false;
     }
@@ -2125,16 +2158,32 @@ const Multiplayer = (() => {
     delete metadata.quiz;
     const totalChunks = Math.ceil(serialized.length / QUIZ_TRANSFER_CHUNK_SIZE);
     try {
+      await waitForDataChannelDrain(conn);
       conn.send({ type: "quiz_transfer_start", transferId, originalType: message.type, metadata, totalChunks, totalBytes: serialized.length });
-      for (let index = 0; index < totalChunks; index += 1) {
-        const start = index * QUIZ_TRANSFER_CHUNK_SIZE;
-        conn.send({ type: "quiz_transfer_chunk", transferId, index, data: serialized.slice(start, start + QUIZ_TRANSFER_CHUNK_SIZE) });
+      for (let first = 0; first < totalChunks; first += QUIZ_TRANSFER_WINDOW_CHUNKS) {
+        const last = Math.min(totalChunks, first + QUIZ_TRANSFER_WINDOW_CHUNKS);
+        let acknowledged = false;
+        for (let attempt = 0; attempt < 3 && !acknowledged; attempt += 1) {
+          if (!conn.open) throw new Error("Connection closed during quiz transfer.");
+          const ackPromise = waitForQuizTransferAck(conn, transferId, last);
+          for (let index = first; index < last; index += 1) {
+            const offset = index * QUIZ_TRANSFER_CHUNK_SIZE;
+            conn.send({ type: "quiz_transfer_chunk", transferId, index, data: serialized.slice(offset, offset + QUIZ_TRANSFER_CHUNK_SIZE) });
+          }
+          await waitForDataChannelDrain(conn);
+          try { await ackPromise; acknowledged = true; }
+          catch (error) {
+            if (attempt === 2) throw error;
+            console.warn("Retrying unacknowledged quiz chunk window:", first, last);
+          }
+        }
       }
       conn.send({ type: "quiz_transfer_end", transferId });
       return true;
     } catch (error) {
-      console.error("Large multiplayer quiz transfer failed:", error);
-      Utils.toast("Could not send the full quiz. Check the connection and try again.", "error");
+      outgoingQuizTransferAcks.delete(conn);
+      console.error("Acknowledged quiz transfer failed:", error);
+      Utils.toast("Quiz transfer was interrupted. Reconnect to retry the quiz.", "error");
       return false;
     }
   }
@@ -2179,12 +2228,42 @@ const Multiplayer = (() => {
     roomLocked = false; isPaused = false; pausedRemainingMs = 0;
     isSpectator = false; shuffleQuestions = false; countdownCount = null; clearInterval(countdownTimer);
     incomingQuizTransfers.clear();
+    outgoingQuizTransferAcks.clear();
+    clearInterval(heartbeatTimer);
+    heartbeatTimer = null;
+    heartbeatLastPongAt = 0;
     endedSendTimes = new WeakMap();
   }
 
   function setNetworkState(value) {
     networkState = value;
     if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
+  }
+
+  function startGuestHeartbeat(activeConnection) {
+    clearInterval(heartbeatTimer);
+    heartbeatLastPongAt = Date.now();
+    heartbeatTimer = setInterval(() => {
+      if (role !== "guest" || connection !== activeConnection || !activeConnection.open) {
+        clearInterval(heartbeatTimer);
+        heartbeatTimer = null;
+        return;
+      }
+      if (Date.now() - heartbeatLastPongAt > HEARTBEAT_TIMEOUT) {
+        console.warn("Multiplayer heartbeat timed out; replacing stale data connection.");
+        clearInterval(heartbeatTimer);
+        heartbeatTimer = null;
+        clearTimeout(handshakeTimer);
+        try { activeConnection.close(); } catch (_) {}
+        return;
+      }
+      heartbeatSequence += 1;
+      try { activeConnection.send({ type: "heartbeat_ping", sequence: heartbeatSequence, at: Date.now() }); }
+      catch (error) {
+        console.warn("Multiplayer heartbeat failed:", error);
+        try { activeConnection.close(); } catch (_) {}
+      }
+    }, HEARTBEAT_INTERVAL);
   }
 
   function hasActiveRoomConnection() {
@@ -2554,9 +2633,8 @@ const Multiplayer = (() => {
     leaderboard = progressLeaderboard();
     hostConnections.forEach((id, conn) => {
       if (id && conn.open) {
-        sendRoomMessage(conn, {
+        conn.send({
           type: "start",
-          quiz: publicQuiz,
           remainingMs: deadlineAt - Date.now(),
           durationMs,
           leaderboard,
@@ -2744,6 +2822,7 @@ const Multiplayer = (() => {
     nextConnection.on("open", () => {
       if (connection !== nextConnection) return;
       clearTimeout(connectionAttemptTimer);
+      startGuestHeartbeat(nextConnection);
       networkState = "handshaking";
       try {
         nextConnection.send({ type: "join", playerId, name: playerName, answers, completionMs, spectator: isSpectator });
@@ -2758,6 +2837,8 @@ const Multiplayer = (() => {
     nextConnection.on("data", handleGuestMessage);
     nextConnection.on("close", () => {
       if (connection !== nextConnection || role !== "guest") return;
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = null;
       incomingQuizTransfers.clear();
       clearTimeout(connectionAttemptTimer);
       clearTimeout(handshakeTimer);
@@ -2818,6 +2899,7 @@ const Multiplayer = (() => {
   function hostConnection(conn) {
     hostConnections.set(conn, null);
     conn.on("data", (message) => handleHostMessage(conn, message));
+    conn.on("close", () => outgoingQuizTransferAcks.delete(conn));
     conn.on("close", () => {
       const id = hostConnections.get(conn);
       hostConnections.delete(conn);
@@ -2888,6 +2970,15 @@ const Multiplayer = (() => {
 
     const id = hostConnections.get(conn);
     const player = id && players.get(id);
+    if (message.type === "quiz_transfer_ack" && id) {
+      const pending = outgoingQuizTransferAcks.get(conn);
+      if (pending?.transferId === message.transferId && Number(message.received) >= pending.expectedReceived) pending.resolve();
+      return;
+    }
+    if (message.type === "heartbeat_ping" && id) {
+      try { conn.send({ type: "heartbeat_pong", at: message.at }); } catch (_) {}
+      return;
+    }
     if (message.type === "ended_ack" && id) {
       endedAcknowledgements.add(id);
       if (status === "ended") scheduleEndBroadcast();
@@ -2959,6 +3050,17 @@ const Multiplayer = (() => {
         transfer.chunks[message.index] = message.data;
         transfer.received += 1;
       }
+      clearTimeout(handshakeTimer);
+      handshakeTimer = setTimeout(() => {
+        if (connection?.open && networkState === "handshaking") {
+          console.warn("Quiz transfer made no progress before the handshake timeout.");
+          try { connection.close(); } catch (_) {}
+        }
+      }, 45000);
+      if ((message.index + 1) % QUIZ_TRANSFER_WINDOW_CHUNKS === 0 || message.index + 1 === transfer.totalChunks) {
+        try { connection?.send({ type: "quiz_transfer_ack", transferId: message.transferId, received: transfer.received }); }
+        catch (error) { console.warn("Could not acknowledge quiz chunks:", error); }
+      }
       return;
     }
     if (message.type === "quiz_transfer_end") {
@@ -2978,6 +3080,10 @@ const Multiplayer = (() => {
         console.error("Could not assemble multiplayer quiz:", error);
         Utils.toast("Could not load the complete quiz. Please reconnect.", "error");
       }
+      return;
+    }
+    if (message.type === "heartbeat_pong") {
+      heartbeatLastPongAt = Date.now();
       return;
     }
     if (message.type === "snapshot") {
@@ -3011,7 +3117,7 @@ const Multiplayer = (() => {
           connection.send({ type: "ended_ack" });
       }
     } else if (message.type === "start") {
-      publicQuiz = message.quiz || publicQuiz;
+      // Quiz data arrives with the join snapshot; start only sends live state.
       status = "playing";
       answers = {};
       completionMs = null;
@@ -3077,7 +3183,7 @@ const Multiplayer = (() => {
   function sendSnapshot(conn) {
     if (status === "ended") {
       const player = players.get(hostConnections.get(conn));
-      sendRoomMessage(conn, {
+      void sendRoomMessage(conn, {
         type: "snapshot",
         status,
         quiz: canonicalQuiz,
@@ -3087,7 +3193,7 @@ const Multiplayer = (() => {
       });
       return;
     }
-    sendRoomMessage(conn, {
+    void sendRoomMessage(conn, {
       type: "snapshot",
       status,
       quiz: publicQuiz,
@@ -3106,7 +3212,7 @@ const Multiplayer = (() => {
     if (Date.now() - lastSentAt < 10000) return;
     endedSendTimes.set(conn, Date.now());
     const player = players.get(hostConnections.get(conn));
-    sendRoomMessage(conn, {
+    void sendRoomMessage(conn, {
       type: "ended",
       quiz: canonicalQuiz,
       leaderboard,
@@ -3915,7 +4021,14 @@ const Multiplayer = (() => {
   // Pause reconnect attempts while offline; resume when connectivity returns.
   window.addEventListener("offline", () => {
     if (!role || status === "ended") return;
-    setNetworkState(hasActiveRoomConnection() ? "connected" : "reconnecting");
+    if (role === "guest" && connection) {
+      const staleConnection = connection;
+      connection = null;
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = null;
+      try { staleConnection.close(); } catch (_) {}
+    }
+    setNetworkState("reconnecting");
   });
   window.addEventListener("online", () => {
     if (!role || status === "ended") return;
