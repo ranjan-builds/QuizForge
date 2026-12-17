@@ -2709,7 +2709,12 @@ const Multiplayer = (() => {
   }
 
   function connectToHost() {
-    if (role !== "guest" || !peer || !peer.open || peer.destroyed || peer.disconnected || connection || status === "ended") return;
+    if (role !== "guest" || status === "ended") return;
+    if (navigator.onLine === false) {
+      setNetworkState("reconnecting");
+      return;
+    }
+    if (!peer || !peer.open || peer.destroyed || peer.disconnected || connection) return;
     clearTimeout(reconnectTimer);
     clearTimeout(connectionAttemptTimer);
     clearTimeout(handshakeTimer);
@@ -2788,6 +2793,11 @@ const Multiplayer = (() => {
 
   function retryConnection() {
     if (!role || status === "ended") return;
+    if (navigator.onLine === false) {
+      setNetworkState("reconnecting");
+      Utils.toast("Your device is offline. QuizForge will retry when you're back online.", "info");
+      return;
+    }
     clearTimeout(reconnectTimer);
     signalingReconnectAttempts = 0;
     if (role === "host") {
