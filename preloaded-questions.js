@@ -216,6 +216,7 @@ const PreloadedQuestions = (() => {
     if (refresh) { refresh.disabled = true; refresh.classList.add("opacity-60"); }
     try {
       const index = await fetchQuestionIndex();
+      if (force) quizCache.clear();
       const previous = new Map(files.map(file => [file.path, file]));
       files = index.paths.map(path => {
         const old = previous.get(path);
