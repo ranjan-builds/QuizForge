@@ -5174,8 +5174,8 @@ const App = (() => {
                         }
                       </div>
 
-                      <!-- Bottom Question Action Bar -->
-                      <div class="quiz-action-bar pt-4 border-t border-theme flex flex-wrap items-center justify-between gap-3">
+                      <!-- Question utilities remain in the scrollable content; navigation is pinned on mobile. -->
+                      <div class="quiz-utility-actions flex flex-wrap items-center gap-2 pt-4">
                         <div class="flex items-center gap-2">
                           <button onclick="QuizEngine.toggleMarkForReview()" class="px-3 py-2 rounded-lg text-xs font-medium border ${
                             markedForReview[currentIndex]
@@ -5189,8 +5189,11 @@ const App = (() => {
                             Clear
                           </button>
                         </div>
+                      </div>
 
-                        <div class="flex items-center gap-2">
+                      <!-- Bottom Question Navigation -->
+                      <div class="quiz-action-bar pt-4 border-t border-theme flex items-center justify-end gap-3">
+                        <div class="flex items-center justify-between gap-2 w-full">
                           <button onclick="QuizEngine.goToQuestion(${currentIndex - 1})" ${currentIndex === 0 ? "disabled" : ""} class="px-3.5 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 disabled:opacity-40 inline-flex items-center gap-1">
                             <i data-lucide="chevron-left" class="w-4 h-4"></i>
                             <span>Previous</span>
