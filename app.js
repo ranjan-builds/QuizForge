@@ -3690,7 +3690,7 @@ const Multiplayer = (() => {
           <div class="flex items-center justify-between gap-2 pt-3 border-t border-theme">
             <button type="button" onclick="Multiplayer.setHostSetupStep(${hostSetupStep - 1})" ${hostSetupStep === 1 ? "disabled" : ""} class="px-4 py-2.5 rounded-xl text-xs font-semibold border border-theme disabled:opacity-30">Back</button>
             ${hostSetupStep < 3 ? '<button type="button" onclick="Multiplayer.setHostSetupStep(' + (hostSetupStep + 1) + ')" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Continue <span aria-hidden="true">→</span></button>' :
-              '<button id="multiplayer-create-room" onclick="Multiplayer.createSelectedRoom()" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Create Room</button>'
+              '<button id="multiplayer-create-room" onclick="Multiplayer.createSelectedRoom()" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Create Room</button>'}
           </div>
         </section>
       </div>
