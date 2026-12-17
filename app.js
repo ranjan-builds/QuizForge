@@ -2016,6 +2016,7 @@ const Multiplayer = (() => {
   let textAnswerTimer = null;
   let pendingTextAnswer = null;
   let hostQuizMode = "saved";
+  let hostSetupStep = 1;
   let hostNameDraft = "";
   const PLAYER_NAME_STORAGE_KEY = "quizforge_multiplayer_player_name_v1";
 
@@ -2333,6 +2334,17 @@ const Multiplayer = (() => {
         App.renderCurrentView();
       }
     });
+  }
+
+  function setHostSetupStep(step) {
+    const next = Math.max(1, Math.min(3, Number(step) || 1));
+    if (next >= 2 && hostQuizMode === "preloaded" && !TestSeriesAccess.isOwner()) return;
+    if (next === 3) {
+      const selected = hostQuizMode === "preloaded" ? hostSelectedPreloadedPath : hostSelectedSavedQuizId;
+      if (!selected) { Utils.toast("Select a quiz before continuing.", "warning"); return; }
+    }
+    hostSetupStep = next;
+    App.renderCurrentView();
   }
 
   function setHostQuizMode(mode) {
@@ -3153,28 +3165,35 @@ const Multiplayer = (() => {
     const selected = preloaded ? hostSelectedPreloadedPath : hostSelectedSavedQuizId;
     const selectedItem = items.find((item) => (preloaded ? item.path : item.id) === selected);
     const folders = preloaded ? [...new Set(items.map(item => item.folder || "General"))].sort() : [];
-    const filteredItems = preloaded ? items.filter(item =>
-      (hostPreloadedFolderFilter === "ALL" || (item.folder || "General") === hostPreloadedFolderFilter) &&
+    const subjects = [...new Set(items.map(item => item.subject || "General"))].sort();
+    const filteredItems = items.filter(item =>
+      (!preloaded || hostPreloadedFolderFilter === "ALL" || (item.folder || "General") === hostPreloadedFolderFilter) &&
       (hostPreloadedSubjectFilter === "ALL" || (item.subject || "General") === hostPreloadedSubjectFilter)
-    ) : items;
-    const chip = (label, kind, value, active) => '<button type="button" onclick="Multiplayer.setHostQuizFilter(\'' + kind + '\', ' + JSON.stringify(value).replace(/"/g, '&quot;') + ')" aria-pressed="' + active + '" class="shrink-0 px-3 py-1.5 rounded-full text-[11px] font-medium border transition-colors ' + (active ? 'border-indigo-500 bg-indigo-500/15 text-indigo-400' : 'border-theme text-muted-theme hover:border-indigo-500/40') + '">' + Utils.escapeHTML(label) + '</button>';
+    );
+    const chip = (label, kind, value, active, count) => '<button type="button" onclick="Multiplayer.setHostQuizFilter(\\'' + kind + '\\', ' + JSON.stringify(value).replace(/"/g, '&quot;') + ')" aria-pressed="' + active + '" class="shrink-0 px-3 py-2 rounded-xl text-[11px] font-semibold border transition-colors ' + (active ? 'border-indigo-500 bg-indigo-500/15 text-indigo-400' : 'border-theme text-muted-theme hover:border-indigo-500/40') + '">' + Utils.escapeHTML(label) + (count === undefined ? '' : ' <span class="opacity-70">· ' + count + '</span>') + '</button>';
     const cards = filteredItems.map((item) => {
       const id = preloaded ? item.path : item.id;
       const title = preloaded ? item.name : item.title;
       const count = preloaded ? (item.metadataLoaded ? item.questionCount : "…") : item.questions.length;
       const active = id === selected;
       const detail = count + " questions";
-      const meta = preloaded ? '<span class="block text-[10px] text-muted-theme mt-1 truncate">' + Utils.escapeHTML((item.folder || "General").replace(/[-_]/g, " ") + " · " + (item.subject || "General")) + '</span>' : "";
-      return '<button type="button" data-host-quiz-option data-quiz-id="' + Utils.escapeHTML(id) + '" data-quiz-type="' + type + '" data-search-text="' + Utils.escapeHTML((title + " " + detail + " " + (item.folder || "") + " " + (item.subject || "")).toLowerCase()) + '" aria-pressed="' + active + '" onclick="Multiplayer.selectHostQuiz(this.dataset.quizId, this.dataset.quizType)" class="w-full text-left p-3 rounded-xl border transition-colors ' + (active ? "border-indigo-500 bg-indigo-500/10 ring-1 ring-indigo-500/30" : "border-theme surface-subtle hover:border-indigo-500/40") + '">' +
+      const meta = preloaded ? '<span class="block text-[10px] text-muted-theme mt-1 truncate">' + Utils.escapeHTML((item.folder || "General").replace(/[-_]/g, " ")) + '</span>' : '<span class="block text-[10px] text-muted-theme mt-1 truncate">' + Utils.escapeHTML(item.subject || "General") + '</span>';
+      return '<button type="button" data-host-quiz-option data-quiz-id="' + Utils.escapeHTML(id) + '" data-quiz-type="' + type + '" data-search-text="' + Utils.escapeHTML((title + " " + detail + " " + (item.folder || "") + " " + (item.subject || "")).toLowerCase()) + '" aria-pressed="' + active + '" onclick="Multiplayer.selectHostQuiz(this.dataset.quizId, this.dataset.quizType)" class="w-full text-left p-3.5 rounded-xl border transition-colors ' + (active ? "border-indigo-500 bg-indigo-500/10 ring-1 ring-indigo-500/30" : "border-theme surface-subtle hover:border-indigo-500/40") + '">' +
         '<span class="flex items-center justify-between gap-3"><span class="min-w-0 text-sm font-semibold truncate">' + Utils.escapeHTML(title) + '</span><span class="text-[10px] text-muted-theme shrink-0">' + detail + '</span></span>' + meta +
         (active ? '<span class="text-[10px] text-indigo-400 mt-1 inline-flex items-center gap-1">✓ Selected</span>' : '') +
         '</button>';
     }).join("");
-    const subjects = preloaded ? [...new Set(items.map(item => item.subject || "General"))].sort() : [];
-    const filters = preloaded ? '<div class="space-y-3 pt-1"><div><p class="text-[10px] font-semibold uppercase tracking-wider text-muted-theme mb-2">Browse folders</p><div class="flex gap-1.5 overflow-x-auto pb-1">' + chip("All folders", "folder", "ALL", hostPreloadedFolderFilter === "ALL") + folders.map(folder => chip(folder.replace(/[-_]/g, " "), "folder", folder, hostPreloadedFolderFilter === folder)).join("") + '</div></div><label class="block text-xs font-medium text-muted-theme">Choose subject<select onchange="Multiplayer.setHostQuizFilter(\'subject\', this.value)" class="mt-1.5 w-full px-3 py-2.5 rounded-xl surface-subtle border border-theme text-sm"><option value="ALL">All subjects</option>' + subjects.map(subject => '<option value="' + Utils.escapeHTML(subject) + '" ' + (hostPreloadedSubjectFilter === subject ? "selected" : "") + '>' + Utils.escapeHTML(subject) + '</option>').join("") + '</select></label></div>' : "";
-    return '<div class="space-y-3"><div class="flex items-center justify-between gap-2"><label class="text-xs font-medium text-muted-theme">' + (preloaded ? "Choose from Test Series" : "Choose a saved quiz") + '</label><span class="text-[10px] text-muted-theme">' + filteredItems.length + ' / ' + items.length + ' available</span></div>' +
-      '<input type="search" oninput="Multiplayer.filterHostQuizOptions(this.value)" placeholder="Search ' + (preloaded ? "title, folder or subject" : "saved quizzes") + '…" aria-label="Search quiz library" class="w-full px-3.5 py-3 rounded-xl surface-subtle border border-theme text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40">' + filters +
-      '<div data-host-quiz-list class="max-h-64 overflow-y-auto overscroll-contain space-y-2 pr-1">' + (cards || '<p class="text-xs text-muted-theme p-3">No tests match this selection. Choose another folder or subject.</p>') + '</div>' +
+    const subjectChips = chip("All subjects", "subject", "ALL", hostPreloadedSubjectFilter === "ALL", items.length) +
+      subjects.map(subject => chip(subject, "subject", subject, hostPreloadedSubjectFilter === subject, items.filter(item => (item.subject || "General") === subject).length)).join("");
+    const folderFilters = preloaded ? '<div><p class="text-[10px] font-semibold uppercase tracking-wider text-muted-theme mb-2">Folder</p><div class="flex flex-wrap gap-2">' +
+      chip("All folders", "folder", "ALL", hostPreloadedFolderFilter === "ALL") +
+      folders.map(folder => chip(folder.replace(/[-_]/g, " "), "folder", folder, hostPreloadedFolderFilter === folder)).join("") +
+      '</div></div>' : "";
+    return '<div class="space-y-4"><div class="flex items-center justify-between gap-2"><label class="text-xs font-semibold text-muted-theme">' + (preloaded ? "Test Series library" : "Saved quizzes") + '</label><span class="text-[10px] text-muted-theme">' + filteredItems.length + ' of ' + items.length + '</span></div>' +
+      '<div><p class="text-[10px] font-semibold uppercase tracking-wider text-muted-theme mb-2">Choose subject</p><div class="flex flex-wrap gap-2">' + subjectChips + '</div></div>' +
+      folderFilters +
+      '<input type="search" oninput="Multiplayer.filterHostQuizOptions(this.value)" placeholder="Search by quiz title, folder or subject…" aria-label="Search quiz library" class="w-full px-3.5 py-3 rounded-xl surface-subtle border border-theme text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40">' +
+      '<div data-host-quiz-list class="max-h-72 overflow-y-auto overscroll-contain space-y-2 pr-1">' + (cards || '<p class="text-xs text-muted-theme p-4 text-center rounded-xl surface-subtle">No quizzes in this subject. Try another subject or folder.</p>') + '</div>' +
       '<p class="text-[11px] text-muted-theme">Selected: <strong class="text-current">' + Utils.escapeHTML(selectedItem ? (preloaded ? selectedItem.name : selectedItem.title) : "None") + '</strong></p></div>';
   }
 
@@ -3631,18 +3650,43 @@ const Multiplayer = (() => {
           </form>
           <div class="flex items-center gap-2 text-[10px] text-muted-theme"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-500"></i>Your answers stay private until the quiz ends.</div>
         </section>
-        <section class="surface-card rounded-xl p-5 sm:p-6 space-y-4">
-          <div class="flex items-center gap-3"><span class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center"><i data-lucide="radio" class="w-5 h-5"></i></span><div><h3 class="font-semibold">Host a quiz</h3><p class="text-xs text-muted-theme">Choose an existing quiz or Test Series</p></div></div>
-          <div class="grid grid-cols-2 gap-2">
-            <button type="button" onclick="Multiplayer.setHostQuizMode('saved')" ${quizzes.length ? "" : "disabled"} class="px-3 py-2 rounded-lg text-xs font-medium border ${hostQuizMode === "saved" && !showHostQuizGenerator ? "border-indigo-500 bg-indigo-500/10 text-indigo-400" : "border-theme text-muted-theme"} disabled:opacity-50">Saved Quiz</button>
-            <button type="button" onclick="Multiplayer.setHostQuizMode('preloaded')" class="px-3 py-2 rounded-lg text-xs font-medium border ${showPreloadedQuiz ? "border-indigo-500 bg-indigo-500/10 text-indigo-400" : "border-theme text-muted-theme"}">Test Series</button>
+        <section class="surface-card rounded-2xl p-5 sm:p-6 space-y-5 border border-emerald-500/25">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3"><span class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center"><i data-lucide="radio-tower" class="w-5 h-5"></i></span><div><h3 class="font-semibold">Host a Quiz</h3><p class="text-xs text-muted-theme">Set up your room in three simple steps</p></div></div>
+            <span class="text-[10px] font-semibold text-emerald-400">STEP ${hostSetupStep} OF 3</span>
           </div>
-          ${showPreloadedQuiz ? `
-            ${renderHostQuizPicker(preloadedSets, "preloaded")}
-            <p class="text-[11px] text-muted-theme">Choose a question set synced from QuizForgeQuestions. The full quiz is loaded before the room is created.</p>
-          ` : quizzes.length ? renderHostQuizPicker(quizzes, "saved") : ""}
-          <label class="block text-xs font-medium text-muted-theme">Your name<input id="multiplayer-host-name" type="text" maxlength="40" required value="${Utils.escapeHTML(hostNameDraft || getSavedPlayerName())}" oninput="Multiplayer.updateHostName(this.value)" placeholder="Your player name" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm" /></label>
-          ${showPreloadedQuiz ? `<button id="multiplayer-preloaded-create" onclick="Multiplayer.createRoomFromPreloaded(null, document.getElementById('multiplayer-host-name').value)" class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Create Room</button>` : `<button onclick="Multiplayer.createRoom('${hostSelectedSavedQuizId}', document.getElementById('multiplayer-host-name').value)" class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Create Room</button>`}
+          <div class="grid grid-cols-3 gap-2" aria-label="Host setup progress">
+            ${[1,2,3].map((step) => '<div class="h-1.5 rounded-full ' + (hostSetupStep >= step ? 'bg-emerald-500' : 'surface-subtle') + '"></div>').join("")}
+          </div>
+          ${hostSetupStep === 1 ? `
+            <div class="space-y-2"><p class="text-sm font-semibold">1. Choose your quiz source</p><p class="text-xs text-muted-theme">Where should the questions come from?</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button type="button" onclick="Multiplayer.setHostQuizMode('saved')" ${quizzes.length ? "" : "disabled"} class="text-left p-4 rounded-xl border ${hostQuizMode === "saved" ? "border-indigo-500 bg-indigo-500/10 ring-1 ring-indigo-500/20" : "border-theme surface-subtle"} disabled:opacity-40">
+                  <span class="flex items-center gap-2 text-sm font-semibold"><i data-lucide="bookmark" class="w-4 h-4"></i>Saved Quizzes</span><span class="block text-[11px] text-muted-theme mt-2">${quizzes.length} quizzes saved on this device</span>
+                </button>
+                <button type="button" onclick="Multiplayer.setHostQuizMode('preloaded')" class="text-left p-4 rounded-xl border ${showPreloadedQuiz ? "border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500/20" : "border-theme surface-subtle"}">
+                  <span class="flex items-center gap-2 text-sm font-semibold"><i data-lucide="library" class="w-4 h-4"></i>Test Series</span><span class="block text-[11px] text-muted-theme mt-2">${preloadedSets.length} question sets from your library</span>
+                </button>
+              </div>
+              ${showPreloadedQuiz ? '<p class="text-[11px] text-emerald-400">Private owner library selected. Friends will only see the quiz after you create the room.</p>' : ''}
+            </div>
+          ` : hostSetupStep === 2 ? `
+            <div class="space-y-3"><div><p class="text-sm font-semibold">2. Select a subject and quiz</p><p class="text-xs text-muted-theme mt-1">Choose a subject chip to narrow the list, then tap the quiz you want to host.</p></div>
+              ${showPreloadedQuiz ? renderHostQuizPicker(preloadedSets, "preloaded") : quizzes.length ? renderHostQuizPicker(quizzes, "saved") : '<p class="text-xs text-muted-theme p-4 rounded-xl surface-subtle">No saved quizzes yet. Go back and choose Test Series.</p>'}
+            </div>
+          ` : `
+            <div class="space-y-4"><div><p class="text-sm font-semibold">3. Review and create your room</p><p class="text-xs text-muted-theme mt-1">Confirm your quiz and enter the name players will see.</p></div>
+              <div class="p-4 rounded-xl surface-subtle border border-emerald-500/20"><p class="text-[10px] uppercase tracking-wider text-muted-theme">Selected quiz</p><p class="text-sm font-semibold mt-1">${Utils.escapeHTML((showPreloadedQuiz ? preloadedSets.find(x => x.path === hostSelectedPreloadedPath)?.name : quizzes.find(x => x.id === hostSelectedSavedQuizId)?.title) || "No quiz selected")}</p><p class="text-[11px] text-muted-theme mt-1">${showPreloadedQuiz ? "Test Series" : "Saved Quiz"}</p></div>
+              <label class="block text-xs font-medium text-muted-theme">Your display name<input id="multiplayer-host-name" type="text" maxlength="40" required value="${Utils.escapeHTML(hostNameDraft || getSavedPlayerName())}" oninput="Multiplayer.updateHostName(this.value)" placeholder="e.g. Ranjan" class="mt-1.5 w-full px-3.5 py-3 rounded-xl surface-subtle border border-theme text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40" /></label>
+              <p class="text-[11px] text-muted-theme">After creating the room, share its code or invite link with your friends.</p>
+            </div>
+          `}
+          <div class="flex items-center justify-between gap-2 pt-3 border-t border-theme">
+            <button type="button" onclick="Multiplayer.setHostSetupStep(${hostSetupStep - 1})" ${hostSetupStep === 1 ? "disabled" : ""} class="px-4 py-2.5 rounded-xl text-xs font-semibold border border-theme disabled:opacity-30">Back</button>
+            ${hostSetupStep < 3 ? '<button type="button" onclick="Multiplayer.setHostSetupStep(' + (hostSetupStep + 1) + ')" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Continue <span aria-hidden="true">→</span></button>' :
+              showPreloadedQuiz ? '<button id="multiplayer-preloaded-create" onclick="Multiplayer.createRoomFromPreloaded(null, document.getElementById(\'multiplayer-host-name\').value)" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Create Room</button>' :
+              '<button onclick="Multiplayer.createRoom(\'' + hostSelectedSavedQuizId.replace(/\\/g, "\\\\").replace(/'/g, "\\'") + '\', document.getElementById(\'multiplayer-host-name\').value)" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Create Room</button>'}
+          </div>
         </section>
       </div>
       <p class="text-[11px] text-muted-theme">Multiplayer uses PeerJS for signaling and WebRTC for direct peer connections. A stable internet connection is required.</p>
@@ -3802,6 +3846,7 @@ const Multiplayer = (() => {
     createRoom,
     createRoomFromPreloaded,
     setHostQuizMode,
+    setHostSetupStep,
     openRematchDialog,
     closeRematchDialog,
     startSavedRematch,
