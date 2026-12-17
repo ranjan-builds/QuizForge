@@ -1995,6 +1995,9 @@ const Multiplayer = (() => {
   let shuffleQuestions = false;
   let countdownTimer = null;
   let countdownCount = null;
+  let incomingQuizTransfers = new Map();
+  const QUIZ_TRANSFER_CHUNK_SIZE = 16 * 1024;
+  const QUIZ_TRANSFER_MAX_BYTES = 12 * 1024 * 1024;
 
   // Optional PeerServer config: window.QUIZFORGE_PEER_OPTIONS = { host, port, path, secure, key }
   function getPeerOptions() { return { host: "0.peerjs.com", port: 443, path: "/", secure: true, ...(window.QUIZFORGE_PEER_OPTIONS || {}), debug: 0 }; }
@@ -2082,6 +2085,43 @@ const Multiplayer = (() => {
     };
   }
 
+  // PeerJS reliable data connections preserve message order. Large quiz payloads
+  // are split into bounded JSON-safe chunks to avoid oversized single messages.
+  function sendRoomMessage(conn, message) {
+    if (!conn?.open) return false;
+    if (!message?.quiz) {
+      try { conn.send(message); return true; }
+      catch (error) { console.error("Could not send multiplayer message:", error); return false; }
+    }
+    let serialized;
+    try { serialized = JSON.stringify(message.quiz); }
+    catch (error) { console.error("Could not serialize multiplayer quiz:", error); return false; }
+    if (serialized.length > QUIZ_TRANSFER_MAX_BYTES) {
+      console.error("Multiplayer quiz payload exceeds the 12 MB transfer limit.");
+      return false;
+    }
+    if (serialized.length <= 32 * 1024) {
+      try { conn.send(message); return true; }
+      catch (error) { console.error("Could not send multiplayer quiz:", error); return false; }
+    }
+    const transferId = String(Date.now().toString(36)) + "-" + Math.random().toString(36).slice(2, 9);
+    const metadata = { ...message };
+    delete metadata.quiz;
+    const totalChunks = Math.ceil(serialized.length / QUIZ_TRANSFER_CHUNK_SIZE);
+    try {
+      conn.send({ type: "quiz_transfer_start", transferId, originalType: message.type, metadata, totalChunks, totalBytes: serialized.length });
+      for (let index = 0; index < totalChunks; index += 1) {
+        const start = index * QUIZ_TRANSFER_CHUNK_SIZE;
+        conn.send({ type: "quiz_transfer_chunk", transferId, index, data: serialized.slice(start, start + QUIZ_TRANSFER_CHUNK_SIZE) });
+      }
+      conn.send({ type: "quiz_transfer_end", transferId });
+      return true;
+    } catch (error) {
+      console.error("Large multiplayer quiz transfer failed:", error);
+      return false;
+    }
+  }
+
   function reset() {
     clearInterval(timerInterval);
     clearInterval(endBroadcastTimer);
@@ -2121,6 +2161,7 @@ const Multiplayer = (() => {
     rematchDialogOpen = false;
     roomLocked = false; isPaused = false; pausedRemainingMs = 0;
     isSpectator = false; shuffleQuestions = false; countdownCount = null; clearInterval(countdownTimer);
+    incomingQuizTransfers.clear();
   }
 
   function setNetworkState(value) {
@@ -2159,6 +2200,10 @@ const Multiplayer = (() => {
   }
   function retrySignaling(peerInstance) {
     clearTimeout(reconnectTimer);
+    if (navigator.onLine === false) {
+      setNetworkState("reconnecting");
+      return;
+    }
     if (signalingReconnectAttempts >= 10) {
       setNetworkState("failed");
       return;
@@ -2491,7 +2536,7 @@ const Multiplayer = (() => {
     leaderboard = progressLeaderboard();
     hostConnections.forEach((id, conn) => {
       if (id && conn.open) {
-        conn.send({
+        sendRoomMessage(conn, {
           type: "start",
           quiz: publicQuiz,
           remainingMs: deadlineAt - Date.now(),
@@ -2702,6 +2747,10 @@ const Multiplayer = (() => {
 
   function scheduleGuestReconnect() {
     if (role !== "guest" || status === "ended" || reconnectTimer) return;
+    if (navigator.onLine === false) {
+      setNetworkState("reconnecting");
+      return;
+    }
     if (guestReconnectAttempts >= 10) {
       setNetworkState("failed");
       Utils.toast("Could not reach this room. Check the code and connection, then retry.", "error");
@@ -2853,6 +2902,54 @@ const Multiplayer = (() => {
 
   function handleGuestMessage(message) {
     if (!message || typeof message !== "object") return;
+    if (message.type === "quiz_transfer_start") {
+      if (!message.transferId || !Number.isInteger(message.totalChunks) ||
+          message.totalChunks < 1 || message.totalChunks > 800 ||
+          !Number.isFinite(message.totalBytes) || message.totalBytes < 1 ||
+          message.totalBytes > QUIZ_TRANSFER_MAX_BYTES) {
+        console.warn("Rejected invalid multiplayer quiz transfer header.");
+        return;
+      }
+      incomingQuizTransfers.set(message.transferId, {
+        originalType: message.originalType,
+        metadata: message.metadata || {},
+        totalChunks: message.totalChunks,
+        totalBytes: message.totalBytes,
+        chunks: new Array(message.totalChunks),
+        received: 0,
+      });
+      return;
+    }
+    if (message.type === "quiz_transfer_chunk") {
+      const transfer = incomingQuizTransfers.get(message.transferId);
+      if (!transfer || !Number.isInteger(message.index) ||
+          message.index < 0 || message.index >= transfer.totalChunks ||
+          typeof message.data !== "string") return;
+      if (transfer.chunks[message.index] === undefined) {
+        transfer.chunks[message.index] = message.data;
+        transfer.received += 1;
+      }
+      return;
+    }
+    if (message.type === "quiz_transfer_end") {
+      const transfer = incomingQuizTransfers.get(message.transferId);
+      incomingQuizTransfers.delete(message.transferId);
+      if (!transfer || transfer.received !== transfer.totalChunks) {
+        Utils.toast("The quiz transfer was incomplete. Reconnecting to the host may help.", "error");
+        return;
+      }
+      try {
+        const serialized = transfer.chunks.join("");
+        if (serialized.length !== transfer.totalBytes) throw new Error("Quiz transfer size did not match.");
+        const quiz = JSON.parse(serialized);
+        if (!quiz || !Array.isArray(quiz.questions) || !quiz.questions.length) throw new Error("The received quiz is invalid.");
+        handleGuestMessage({ ...transfer.metadata, type: transfer.originalType, quiz });
+      } catch (error) {
+        console.error("Could not assemble multiplayer quiz:", error);
+        Utils.toast("Could not load the complete quiz. Please reconnect.", "error");
+      }
+      return;
+    }
     if (message.type === "snapshot") {
       clearTimeout(connectionAttemptTimer);
       clearTimeout(handshakeTimer);
@@ -2950,7 +3047,7 @@ const Multiplayer = (() => {
   function sendSnapshot(conn) {
     if (status === "ended") {
       const player = players.get(hostConnections.get(conn));
-      conn.send({
+      sendRoomMessage(conn, {
         type: "snapshot",
         status,
         quiz: canonicalQuiz,
@@ -2960,7 +3057,7 @@ const Multiplayer = (() => {
       });
       return;
     }
-    conn.send({
+    sendRoomMessage(conn, {
       type: "snapshot",
       status,
       quiz: publicQuiz,
@@ -2976,7 +3073,7 @@ const Multiplayer = (() => {
   function sendEndedToConnection(conn) {
     if (!conn.open) return;
     const player = players.get(hostConnections.get(conn));
-    conn.send({
+    sendRoomMessage(conn, {
       type: "ended",
       quiz: canonicalQuiz,
       leaderboard,
@@ -3782,6 +3879,22 @@ const Multiplayer = (() => {
       </div>
     </div>`;
   }
+  // Pause reconnect attempts while offline; resume when connectivity returns.
+  window.addEventListener("offline", () => {
+    if (!role || status === "ended") return;
+    setNetworkState("reconnecting");
+  });
+  window.addEventListener("online", () => {
+    if (!role || status === "ended") return;
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+    signalingReconnectAttempts = 0;
+    guestReconnectAttempts = 0;
+    if (peer?.disconnected) retrySignaling(peer);
+    else if (role === "guest" && !connection?.open) connectToHost();
+    else setNetworkState(hasActiveRoomConnection() ? "connected" : "connecting");
+  });
+
   return {
     createRoom,
     createRoomFromPreloaded,
