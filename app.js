@@ -3716,7 +3716,7 @@ const Multiplayer = (() => {
       true,
     );
     if (!isSpectator && playerId && canonicalQuiz) {
-      const historyId = `multiplayer_${roomCode}_${playerId}`;
+      const historyId = `multiplayer_${roomCode}_${playerId}_${startAt || Date.now()}`;
       if (!StorageService.getAttempts().some((attempt) => attempt.id === historyId)) {
         personalResult.id = historyId;
         personalResult.mode = "multiplayer";
