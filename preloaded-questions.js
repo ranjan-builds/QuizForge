@@ -18,6 +18,7 @@ const PreloadedQuestions = (() => {
   let lastSync = null;
   let syncMessage = "Not synced yet";
   let syncWarning = "";
+  const quizCache = new Map();
 
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({
     "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
@@ -365,10 +366,20 @@ const PreloadedQuestions = (() => {
   async function loadQuiz(path) {
     const file = files.find(item => item.path === path);
     if (!file) throw new Error("Choose a question set from the preloaded library.");
-    const quiz = await fetchQuestionJson(path);
-    if (!quiz || !Array.isArray(quiz.questions) || !quiz.questions.length)
-      throw new Error("Invalid question JSON: questions array is missing or empty.");
-    return quiz;
+    if (quizCache.has(path)) return JSON.parse(JSON.stringify(quizCache.get(path)));
+    try {
+      const quiz = await fetchQuestionJson(path);
+      if (!quiz || !Array.isArray(quiz.questions) || !quiz.questions.length)
+        throw new Error("Invalid question JSON: questions array is missing or empty.");
+      quizCache.set(path, quiz);
+      return JSON.parse(JSON.stringify(quiz));
+    } catch (error) {
+      if (quizCache.has(path)) {
+        console.warn("Using the in-memory cached quiz after a network failure:", path, error);
+        return JSON.parse(JSON.stringify(quizCache.get(path)));
+      }
+      throw error;
+    }
   }
 
   async function start(path) {
