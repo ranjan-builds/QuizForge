@@ -2181,8 +2181,16 @@ const Multiplayer = (() => {
     peerInstance.on("open", () => {
       if (peer !== peerInstance) return;
       signalingReconnectAttempts = 0;
-      setNetworkState("connected");
-      if (role === "guest" && status !== "ended" && !connection) connectToHost();
+      if (role === "guest" && status !== "ended") {
+        if (connection?.open) {
+          setNetworkState("connected");
+        } else {
+          setNetworkState("waiting-host");
+          if (!connection) connectToHost();
+        }
+      } else {
+        setNetworkState("connected");
+      }
       if (role === "host") publishProgress();
     });
   }
