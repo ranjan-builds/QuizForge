@@ -264,6 +264,7 @@ const StorageService = (() => {
     MISTAKES: "quizforge_mistakes_v1",
     MISTAKE_HISTORY_MIGRATED: "quizforge_mistake_history_migrated_v1",
     ACTIVE_SESSION: "quizforge_active_session_v1",
+    ACTIVE_SESSION_QUIZ: "quizforge_active_session_quiz_v1",
   };
 
   const DEFAULT_SETTINGS = {
@@ -609,17 +610,30 @@ const StorageService = (() => {
 
   // Active Unfinished Session
   function getActiveSession() {
-    return read(KEYS.ACTIVE_SESSION, null);
+    const saved = read(KEYS.ACTIVE_SESSION, null);
+    if (!saved) return null;
+    // Backward compatible with sessions saved before the quiz was split out.
+    if (saved.quiz) return saved;
+    const quiz = read(KEYS.ACTIVE_SESSION_QUIZ, null);
+    return quiz ? { ...saved, quiz } : saved;
   }
 
   function saveActiveSession(session) {
-    write(KEYS.ACTIVE_SESSION, session);
+    const { quiz, ...sessionState } = session || {};
+    // Store the large question payload once per session instead of cloning it
+    // into IndexedDB on every answer/navigation update.
+    if (quiz && read(KEYS.ACTIVE_SESSION_QUIZ, null) !== quiz) {
+      write(KEYS.ACTIVE_SESSION_QUIZ, quiz);
+    }
+    write(KEYS.ACTIVE_SESSION, sessionState);
     App.updateSidebarBadges();
   }
 
   function clearActiveSession() {
     cache.delete(KEYS.ACTIVE_SESSION);
+    cache.delete(KEYS.ACTIVE_SESSION_QUIZ);
     removePersisted(KEYS.ACTIVE_SESSION);
+    removePersisted(KEYS.ACTIVE_SESSION_QUIZ);
     App.updateSidebarBadges();
   }
 
@@ -2728,7 +2742,8 @@ const Multiplayer = (() => {
         abandonAttempt("join handshake send failed");
         return;
       }
-      handshakeTimer = setTimeout(() => abandonAttempt("room handshake timeout"), 10000);
+      // A large quiz may arrive as multiple ordered chunks; allow time for assembly.
+    handshakeTimer = setTimeout(() => abandonAttempt("room handshake timeout"), 45000);
       if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
     });
     nextConnection.on("data", handleGuestMessage);
