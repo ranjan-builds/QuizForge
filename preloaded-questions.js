@@ -19,6 +19,41 @@ const PreloadedQuestions = (() => {
   let syncMessage = "Not synced yet";
   let syncWarning = "";
   const quizCache = new Map();
+  const prefetchedQuizCache = new Map();
+  const PREFETCH_CACHE_MAX_BYTES = 12 * 1024 * 1024;
+  let prefetchedQuizCacheBytes = 0;
+
+  function rememberPrefetchedQuiz(path, quiz) {
+    const serialized = JSON.stringify(quiz);
+    const bytes = serialized.length * 2;
+    if (bytes > PREFETCH_CACHE_MAX_BYTES) return;
+    const existing = prefetchedQuizCache.get(path);
+    if (existing) {
+      prefetchedQuizCacheBytes -= existing.bytes;
+      prefetchedQuizCache.delete(path);
+    }
+    while (prefetchedQuizCacheBytes + bytes > PREFETCH_CACHE_MAX_BYTES && prefetchedQuizCache.size) {
+      const oldestPath = prefetchedQuizCache.keys().next().value;
+      const oldest = prefetchedQuizCache.get(oldestPath);
+      prefetchedQuizCacheBytes -= oldest.bytes;
+      prefetchedQuizCache.delete(oldestPath);
+    }
+    prefetchedQuizCache.set(path, { quiz, bytes });
+    prefetchedQuizCacheBytes += bytes;
+  }
+
+  function getPrefetchedQuiz(path) {
+    const entry = prefetchedQuizCache.get(path);
+    if (!entry) return null;
+    prefetchedQuizCache.delete(path);
+    prefetchedQuizCache.set(path, entry);
+    return JSON.parse(JSON.stringify(entry.quiz));
+  }
+
+  function clearPrefetchedQuizCache() {
+    prefetchedQuizCache.clear();
+    prefetchedQuizCacheBytes = 0;
+  }
 
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({
     "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
@@ -167,6 +202,7 @@ const PreloadedQuestions = (() => {
       const quiz = await fetchQuestionJson(file.path);
       if (!quiz || !Array.isArray(quiz.questions)) throw new Error("Invalid question JSON");
       file.quizId = typeof quiz.id === "string" ? quiz.id : "";
+      rememberPrefetchedQuiz(file.path, quiz);
       file.questionCount = quiz.questions.length;
       file.subject = String(quiz.subject || quiz.category || file.folder || "General");
       const topicValues = [
@@ -217,7 +253,10 @@ const PreloadedQuestions = (() => {
     if (refresh) { refresh.disabled = true; refresh.classList.add("opacity-60"); }
     try {
       const index = await fetchQuestionIndex();
-      if (force) quizCache.clear();
+      if (force) {
+        quizCache.clear();
+        clearPrefetchedQuizCache();
+      }
       const previous = new Map(files.map(file => [file.path, file]));
       files = index.paths.map(path => {
         const old = previous.get(path);
@@ -370,6 +409,8 @@ const PreloadedQuestions = (() => {
   async function loadQuiz(path) {
     const file = files.find(item => item.path === path);
     if (!file) throw new Error("Choose a question set from the preloaded library.");
+    const prefetchedQuiz = getPrefetchedQuiz(path);
+    if (prefetchedQuiz) return prefetchedQuiz;
     if (quizCache.has(path)) {
       const cachedQuiz = quizCache.get(path);
       quizCache.delete(path);
@@ -380,6 +421,7 @@ const PreloadedQuestions = (() => {
     if (!quiz || !Array.isArray(quiz.questions) || !quiz.questions.length)
       throw new Error("Invalid question JSON: questions array is missing or empty.");
     quizCache.set(path, quiz);
+    rememberPrefetchedQuiz(path, quiz);
     // Keep a small LRU cache so offline reuse does not grow memory without bound.
     while (quizCache.size > 3) quizCache.delete(quizCache.keys().next().value);
     return JSON.parse(JSON.stringify(quiz));
@@ -401,7 +443,10 @@ const PreloadedQuestions = (() => {
     if (!matches.length) throw new Error("This quiz is not available in your GitHub Test Series library. Sync the library and try again.");
     if (matches.length > 1) throw new Error("This quiz ID appears in multiple files. The host must select a unique quiz file.");
     const file = matches[0];
-    if (force) quizCache.delete(file.path);
+    if (force) {
+      quizCache.delete(file.path);
+      prefetchedQuizCache.delete(file.path);
+    }
     const quiz = await loadQuiz(file.path);
     if (String(quiz.id || "") !== wantedId)
       throw new Error("The downloaded quiz ID does not match the host's selected quiz.");
