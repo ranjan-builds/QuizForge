@@ -2010,6 +2010,7 @@ const Multiplayer = (() => {
   let countdownTimer = null;
   let countdownCount = null;
   let incomingQuizTransfers = new Map();
+  let endedSendTimes = new WeakMap();
   const QUIZ_TRANSFER_CHUNK_SIZE = 16 * 1024;
   const QUIZ_TRANSFER_MAX_BYTES = 12 * 1024 * 1024;
 
@@ -2176,6 +2177,7 @@ const Multiplayer = (() => {
     roomLocked = false; isPaused = false; pausedRemainingMs = 0;
     isSpectator = false; shuffleQuestions = false; countdownCount = null; clearInterval(countdownTimer);
     incomingQuizTransfers.clear();
+    endedSendTimes = new WeakMap();
   }
 
   function setNetworkState(value) {
@@ -2222,7 +2224,7 @@ const Multiplayer = (() => {
       setNetworkState("failed");
       return;
     }
-    const delay = Math.min(1000 * (2 ** signalingReconnectAttempts), 8000);
+    const delay = Math.min(1000 * (2 ** signalingReconnectAttempts), 8000) + Math.floor(Math.random() * 500);
     signalingReconnectAttempts += 1;
     reconnectTimer = setTimeout(() => {
       if (peer !== peerInstance || peerInstance.destroyed || !peerInstance.disconnected) return;
@@ -2749,6 +2751,7 @@ const Multiplayer = (() => {
     nextConnection.on("data", handleGuestMessage);
     nextConnection.on("close", () => {
       if (connection !== nextConnection || role !== "guest") return;
+      incomingQuizTransfers.clear();
       clearTimeout(connectionAttemptTimer);
       clearTimeout(handshakeTimer);
       connection = null;
@@ -2771,7 +2774,7 @@ const Multiplayer = (() => {
       Utils.toast("Could not reach this room. Check the code and connection, then retry.", "error");
       return;
     }
-    const delay = Math.min(1000 * (2 ** guestReconnectAttempts), 6000);
+    const delay = Math.min(1000 * (2 ** guestReconnectAttempts), 6000) + 250 + Math.floor(Math.random() * 500);
     guestReconnectAttempts += 1;
     setNetworkState("reconnecting");
     reconnectTimer = setTimeout(() => {
@@ -3087,6 +3090,9 @@ const Multiplayer = (() => {
 
   function sendEndedToConnection(conn) {
     if (!conn.open) return;
+    const lastSentAt = endedSendTimes.get(conn) || 0;
+    if (Date.now() - lastSentAt < 10000) return;
+    endedSendTimes.set(conn, Date.now());
     const player = players.get(hostConnections.get(conn));
     sendRoomMessage(conn, {
       type: "ended",
@@ -3117,7 +3123,7 @@ const Multiplayer = (() => {
         ([conn, id]) =>
           id && conn.open && !endedAcknowledgements.has(id),
       );
-      if (!pending.length || endBroadcastAttempts >= 20) {
+      if (!pending.length || endBroadcastAttempts >= 60) {
         clearInterval(endBroadcastTimer);
         endBroadcastTimer = null;
         return;
@@ -3897,7 +3903,7 @@ const Multiplayer = (() => {
   // Pause reconnect attempts while offline; resume when connectivity returns.
   window.addEventListener("offline", () => {
     if (!role || status === "ended") return;
-    setNetworkState("reconnecting");
+    setNetworkState(hasActiveRoomConnection() ? "connected" : "reconnecting");
   });
   window.addEventListener("online", () => {
     if (!role || status === "ended") return;
