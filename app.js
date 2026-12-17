@@ -1565,7 +1565,6 @@ const QuizEngine = (() => {
           : settings.instantFeedback,
       startedAt: new Date().toISOString(),
       isSubmitting: false,
-      isGeneratingMore: false,
     };
 
     questionStartTimestamp = Date.now();
@@ -1585,7 +1584,6 @@ const QuizEngine = (() => {
       sessionId: saved.sessionId || Utils.generateId("quiz_attempt"),
       isPaused: false,
       isSubmitting: false,
-      isGeneratingMore: false,
     };
     questionStartTimestamp = Date.now();
     startTimer();
@@ -1845,61 +1843,6 @@ const QuizEngine = (() => {
     App.viewResult(result.id);
   }
 
-  async function generateMoreQuestions(requestedCount) {
-    if (!state || state.isGeneratingMore) return;
-    const count = Number(requestedCount);
-    if (!Number.isInteger(count) || count < 1 || count > 100) {
-      Utils.toast("Choose between 1 and 100 questions.", "warning");
-      return;
-    }
-    if (!state.quiz.config) {
-      Utils.toast("This quiz cannot generate additional questions.", "warning");
-      return;
-    }
-
-    state.isGeneratingMore = true;
-    App.renderCurrentView();
-    try {
-      const generated = await QuizGenerator.generateUniqueQuestions(
-        state.quiz.config,
-        count,
-      );
-      const prepared = QuizGenerator.prepareQuestions(
-        generated.questions,
-        state.quiz.config,
-      ).map((question, index) => ({
-        ...question,
-        id: state.quiz.questions.length + index + 1,
-      }));
-
-      if (!prepared.length) {
-        Utils.toast(
-          "No fresh questions were available. Try again with a different topic.",
-          "warning",
-        );
-        return;
-      }
-
-      state.quiz.questions.push(...prepared);
-      state.quiz.config.questionCount = state.quiz.questions.length;
-      StorageService.saveQuiz(state.quiz);
-      StorageService.saveActiveSession(state);
-      Utils.toast(
-        `Added ${prepared.length} fresh ${prepared.length === 1 ? "question" : "questions"}${prepared.length < count ? ` (requested ${count})` : ""}.`,
-        "success",
-      );
-      state.currentIndex += 1;
-      state.visited[state.currentIndex] = true;
-      StorageService.saveActiveSession(state);
-    } catch (error) {
-      console.error("Could not generate more questions:", error);
-      Utils.toast(error.message || "Could not generate more questions.", "error");
-    } finally {
-      state.isGeneratingMore = false;
-      App.renderCurrentView();
-    }
-  }
-
   function getPaletteStatus(index) {
     const visited = !!state.visited[index];
     const answered = isAnswered(index);
@@ -1961,7 +1904,6 @@ const QuizEngine = (() => {
     checkInstantFeedback,
     confirmSubmit,
     submitQuiz,
-    generateMoreQuestions,
     getPaletteStatus,
     getState,
   };
@@ -3670,7 +3612,7 @@ const Multiplayer = (() => {
               ${showPreloadedQuiz ? '<p class="text-[11px] text-emerald-400">Private owner library selected. Friends will only see the quiz after you create the room.</p>' : ''}
             </div>
           ` : hostSetupStep === 2 ? `
-            <div class="space-y-3"><div><p class="text-sm font-semibold">2. Select a subject and quiz</p><p class="text-xs text-muted-theme mt-1">Choose a subject chip to narrow the list, then tap the quiz you want to host.</p></div>
+            <div class="space-y-3"><div><p class="text-sm font-semibold">2. Select a quiz</p><p class="text-xs text-muted-theme mt-1">Use the folder filters or search to find the quiz you want to host.</p></div>
               ${showPreloadedQuiz ? renderHostQuizPicker(preloadedSets, "preloaded") : quizzes.length ? renderHostQuizPicker(quizzes, "saved") : '<p class="text-xs text-muted-theme p-4 rounded-xl surface-subtle">No saved quizzes yet. Go back and choose Test Series.</p>'}
             </div>
           ` : `
@@ -5105,7 +5047,6 @@ const App = (() => {
       isPaused,
       hasTimer,
       remainingSeconds,
-      isGeneratingMore,
     } = state;
     const q = quiz.questions[currentIndex];
     const total = quiz.questions.length;
