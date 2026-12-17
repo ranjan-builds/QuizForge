@@ -27,11 +27,7 @@ const PreloadedQuestions = (() => {
     const serialized = JSON.stringify(quiz);
     const bytes = serialized.length * 2;
     if (bytes > PREFETCH_CACHE_MAX_BYTES) return;
-    const existing = prefetchedQuizCache.get(path);
-    if (existing) {
-      prefetchedQuizCacheBytes -= existing.bytes;
-      prefetchedQuizCache.delete(path);
-    }
+    forgetPrefetchedQuiz(path);
     while (prefetchedQuizCacheBytes + bytes > PREFETCH_CACHE_MAX_BYTES && prefetchedQuizCache.size) {
       const oldestPath = prefetchedQuizCache.keys().next().value;
       const oldest = prefetchedQuizCache.get(oldestPath);
@@ -40,6 +36,13 @@ const PreloadedQuestions = (() => {
     }
     prefetchedQuizCache.set(path, { quiz, bytes });
     prefetchedQuizCacheBytes += bytes;
+  }
+
+  function forgetPrefetchedQuiz(path) {
+    const entry = prefetchedQuizCache.get(path);
+    if (!entry) return;
+    prefetchedQuizCacheBytes = Math.max(0, prefetchedQuizCacheBytes - entry.bytes);
+    prefetchedQuizCache.delete(path);
   }
 
   function getPrefetchedQuiz(path) {
@@ -410,7 +413,11 @@ const PreloadedQuestions = (() => {
     const file = files.find(item => item.path === path);
     if (!file) throw new Error("Choose a question set from the preloaded library.");
     const prefetchedQuiz = getPrefetchedQuiz(path);
-    if (prefetchedQuiz) return prefetchedQuiz;
+    if (prefetchedQuiz) {
+      if (!Array.isArray(prefetchedQuiz.questions) || !prefetchedQuiz.questions.length)
+        throw new Error("Invalid question JSON: questions array is missing or empty.");
+      return prefetchedQuiz;
+    }
     if (quizCache.has(path)) {
       const cachedQuiz = quizCache.get(path);
       quizCache.delete(path);
@@ -445,7 +452,7 @@ const PreloadedQuestions = (() => {
     const file = matches[0];
     if (force) {
       quizCache.delete(file.path);
-      prefetchedQuizCache.delete(file.path);
+      forgetPrefetchedQuiz(file.path);
     }
     const quiz = await loadQuiz(file.path);
     if (String(quiz.id || "") !== wantedId)
