@@ -2017,6 +2017,27 @@ const Multiplayer = (() => {
   let pendingTextAnswer = null;
   let hostQuizMode = "saved";
   let hostNameDraft = "";
+  const PLAYER_NAME_STORAGE_KEY = "quizforge_multiplayer_player_name_v1";
+
+  function getSavedPlayerName() {
+    try { return String(localStorage.getItem(PLAYER_NAME_STORAGE_KEY) || "").trim().slice(0, 40); }
+    catch (_) { return ""; }
+  }
+
+  function requirePlayerName(name) {
+    const normalized = String(name || "").trim().replace(/\s+/g, " ").slice(0, 40);
+    if (!normalized) {
+      Utils.toast("Enter your player name before continuing.", "warning");
+      const input = document.getElementById("multiplayer-host-name") || document.getElementById("multiplayer-join-name");
+      input?.focus();
+      input?.setAttribute("aria-invalid", "true");
+      return "";
+    }
+    try { localStorage.setItem(PLAYER_NAME_STORAGE_KEY, normalized); }
+    catch (error) { console.warn("Could not save multiplayer player name:", error); }
+    hostNameDraft = normalized;
+    return normalized;
+  }
   let hostSelectedSavedQuizId = "";
   let hostSelectedPreloadedPath = "";
   let hostPreloadedFolderFilter = "ALL";
@@ -2252,13 +2273,15 @@ const Multiplayer = (() => {
   }
 
   function createRoomWithQuiz(quiz, name) {
+    name = requirePlayerName(name);
+    if (!name) return;
     if (!quiz || !Array.isArray(quiz.questions) || !quiz.questions.length) {
       Utils.toast("This quiz has no questions to share.", "error");
       return;
     }
     reset();
     role = "host";
-    playerName = String(name || "").trim().slice(0, 40) || "Host";
+    playerName = name;
     playerId = Utils.generateId("player");
     const shuffleSettings = StorageService.getSettings();
     canonicalQuiz = JSON.parse(JSON.stringify(quiz));
@@ -2328,6 +2351,8 @@ const Multiplayer = (() => {
   }
 
   async function createRoomFromPreloaded(path, name) {
+    name = requirePlayerName(name || document.getElementById("multiplayer-host-name")?.value || hostNameDraft);
+    if (!name) return;
     if (!TestSeriesAccess.isOwner()) { Utils.toast("Only the owner can host a Test Series.", "warning"); return; }
     path = path || hostSelectedPreloadedPath;
     if (!path) {
@@ -2392,10 +2417,14 @@ const Multiplayer = (() => {
 
   function updateHostName(name) {
     hostNameDraft = String(name || "").slice(0, 40);
+    const input = document.getElementById("multiplayer-host-name");
+    if (input) input.setAttribute("aria-invalid", "false");
   }
 
   async function generateHostQuiz() {
     if (isGeneratingHostQuiz) return;
+    const requiredName = requirePlayerName(document.getElementById("multiplayer-host-name")?.value || hostNameDraft);
+    if (!requiredName) return;
     const subject = document
       .getElementById("multiplayer-gen-subject")
       ?.value.trim();
@@ -2444,8 +2473,7 @@ const Multiplayer = (() => {
       instantFeedback: false,
       customInstructions: "",
     };
-    const hostName =
-      document.getElementById("multiplayer-host-name")?.value || hostNameDraft;
+    const hostName = requiredName;
     isGeneratingHostQuiz = true;
     const generateButton = document.getElementById(
       "multiplayer-generate-button",
@@ -2629,6 +2657,8 @@ const Multiplayer = (() => {
   }
 
   function joinRoom(code, name, spectator = false) {
+    name = requirePlayerName(name);
+    if (!name) return;
     const normalizedCode = String(code || "")
       .toUpperCase()
       .replace(/[^A-Z0-9]/g, "")
@@ -2641,7 +2671,7 @@ const Multiplayer = (() => {
     role = "guest";
     roomCode = normalizedCode;
     playerId = makePlayerId(roomCode);
-    playerName = String(name || "").trim().slice(0, 40) || "Player";
+    playerName = name;
     isSpectator = Boolean(spectator);
     answers = loadSavedAnswers(roomCode);
     completionMs = loadSavedCompletion(roomCode);
@@ -3595,7 +3625,7 @@ const Multiplayer = (() => {
               <input id="multiplayer-room-code" name="roomCode" type="text" maxlength="6" value="${Utils.escapeHTML(queryCode)}" placeholder="ABC123" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" autofocus oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6); document.getElementById('room-code-count').textContent=this.value.length+'/6'; this.setAttribute('aria-invalid','false')" aria-describedby="multiplayer-room-code-help" class="w-full px-4 py-4 rounded-xl surface-subtle border-2 border-indigo-500/35 focus:border-indigo-500 focus:outline-none font-mono text-2xl sm:text-3xl text-center font-bold tracking-[0.32em] uppercase placeholder:text-zinc-600" />
               <div class="flex justify-between mt-2"><p id="multiplayer-room-code-help" class="text-[11px] text-muted-theme">Ask your host for the room code.</p><span id="room-code-count" class="text-[10px] tabular-nums text-muted-theme">${queryCode.length}/6</span></div>
             </div>
-            <label for="multiplayer-join-name" class="block text-xs font-medium text-muted-theme">Display name<input id="multiplayer-join-name" name="playerName" type="text" maxlength="40" placeholder="How should others see you?" autocomplete="name" class="mt-1.5 w-full px-3.5 py-3 rounded-xl surface-subtle border border-theme focus:border-indigo-500 focus:outline-none text-sm" /></label>
+            <label for="multiplayer-join-name" class="block text-xs font-medium text-muted-theme">Display name<input id="multiplayer-join-name" name="playerName" type="text" maxlength="40" required value="${Utils.escapeHTML(getSavedPlayerName())}" placeholder="How should others see you?" autocomplete="name" class="mt-1.5 w-full px-3.5 py-3 rounded-xl surface-subtle border border-theme focus:border-indigo-500 focus:outline-none text-sm" /></label>
             <label class="flex items-center gap-2.5 p-3 rounded-xl border border-theme surface-subtle text-xs text-muted-theme"><input id="multiplayer-join-spectator" type="checkbox" class="w-4 h-4 accent-indigo-500" /><span><strong class="block text-current">Join as spectator</strong><span class="text-[11px]">Watch the quiz without answering.</span></span></label>
             <button type="submit" class="w-full px-4 py-3.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 active:scale-[.99] text-white inline-flex items-center justify-center gap-2 transition-all shadow-lg shadow-indigo-600/15"><i data-lucide="log-in" class="w-4 h-4"></i>Join Quiz Room</button>
           </form>
@@ -3623,7 +3653,7 @@ const Multiplayer = (() => {
             ${renderHostQuizPicker(preloadedSets, "preloaded")}
             <p class="text-[11px] text-muted-theme">Choose a question set synced from QuizForgeQuestions. The full quiz is loaded before the room is created.</p>
           ` : quizzes.length ? renderHostQuizPicker(quizzes, "saved") : ""}
-          <label class="block text-xs font-medium text-muted-theme">Your name<input id="multiplayer-host-name" type="text" maxlength="40" value="${Utils.escapeHTML(hostNameDraft)}" oninput="Multiplayer.updateHostName(this.value)" placeholder="Host name" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm" /></label>
+          <label class="block text-xs font-medium text-muted-theme">Your name<input id="multiplayer-host-name" type="text" maxlength="40" required value="${Utils.escapeHTML(hostNameDraft || getSavedPlayerName())}" oninput="Multiplayer.updateHostName(this.value)" placeholder="Your player name" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm" /></label>
           ${showHostQuizGenerator ? `<button id="multiplayer-generate-button" onclick="Multiplayer.generateHostQuiz()" ${isGeneratingHostQuiz ? "disabled" : ""} class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-50">${isGeneratingHostQuiz ? "Generating quiz…" : "Generate Quiz & Create Room"}</button>` : showPreloadedQuiz ? `<button id="multiplayer-preloaded-create" onclick="Multiplayer.createRoomFromPreloaded(null, document.getElementById('multiplayer-host-name').value)" class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Create Room</button>` : `<button onclick="Multiplayer.createRoom('${hostSelectedSavedQuizId}', document.getElementById('multiplayer-host-name').value)" class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Create Room</button>`}
         </section>
       </div>
@@ -3685,6 +3715,25 @@ const Multiplayer = (() => {
       },
       true,
     );
+    if (!isSpectator && playerId && canonicalQuiz) {
+      const historyId = `multiplayer_${roomCode}_${playerId}`;
+      if (!StorageService.getAttempts().some((attempt) => attempt.id === historyId)) {
+        personalResult.id = historyId;
+        personalResult.mode = "multiplayer";
+        personalResult.playerName = playerName;
+        personalResult.roomCode = roomCode;
+        personalResult.completedAt = new Date().toISOString();
+        personalResult.quizTitle = personalResult.quizTitle || canonicalQuiz.title || "Multiplayer Quiz";
+        personalResult.subject = personalResult.subject || canonicalQuiz.subject || "General";
+        personalResult.breakdown.filter((item) => item.status === "incorrect").forEach((item) =>
+          StorageService.recordMistake(item.question, item.userAnswer, {
+            subject: personalResult.subject, quizTitle: personalResult.quizTitle,
+            language: personalResult.language || canonicalQuiz.language, attemptId: historyId,
+          }),
+        );
+        StorageService.saveAttempt(personalResult);
+      }
+    }
     const personalReview = canonicalQuiz.questions
       .map((question, index) => {
         const answer = answers[index];
