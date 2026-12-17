@@ -3603,15 +3603,15 @@ const Multiplayer = (() => {
         if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
       }).catch(() => {});
     }
-    const showHostQuizGenerator =
-      (!quizzes.length && hostQuizMode !== "preloaded") || hostQuizMode === "generate";
+    if (!quizzes.length && TestSeriesAccess.isOwner()) hostQuizMode = "preloaded";
+    const showHostQuizGenerator = false;
     const showPreloadedQuiz = hostQuizMode === "preloaded" && TestSeriesAccess.isOwner();
     const queryCode = new URLSearchParams(window.location.search).get("room") || "";
     return `<div class="multiplayer-view max-w-4xl mx-auto space-y-6">
       <div>
         <span class="px-2.5 py-1 rounded-full bg-indigo-500/10 text-indigo-400 text-[11px] font-semibold uppercase tracking-wider">Live rooms</span>
         <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight mt-3">Challenge your friends</h2>
-        <p class="text-sm text-muted-theme mt-2 max-w-2xl">Choose a saved or preloaded quiz, or generate one with AI, then invite friends with a 6-character code. Everyone answers privately while the host keeps time and shares the final leaderboard.</p>
+        <p class="text-sm text-muted-theme mt-2 max-w-2xl">Choose a saved quiz or a Test Series set, then invite friends with a 6-character code. Everyone answers privately while the host keeps time and shares the final leaderboard.</p>
       </div>
       <div class="grid lg:grid-cols-2 gap-5">
         <section class="surface-card rounded-2xl p-5 sm:p-6 space-y-5 border border-indigo-500/30 ring-1 ring-indigo-500/10">
@@ -3632,29 +3632,17 @@ const Multiplayer = (() => {
           <div class="flex items-center gap-2 text-[10px] text-muted-theme"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-500"></i>Your answers stay private until the quiz ends.</div>
         </section>
         <section class="surface-card rounded-xl p-5 sm:p-6 space-y-4">
-          <div class="flex items-center gap-3"><span class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center"><i data-lucide="radio" class="w-5 h-5"></i></span><div><h3 class="font-semibold">Host a quiz</h3><p class="text-xs text-muted-theme">Use a saved quiz or generate one with AI</p></div></div>
+          <div class="flex items-center gap-3"><span class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center"><i data-lucide="radio" class="w-5 h-5"></i></span><div><h3 class="font-semibold">Host a quiz</h3><p class="text-xs text-muted-theme">Choose an existing quiz or Test Series</p></div></div>
           <div class="grid grid-cols-2 gap-2">
             <button type="button" onclick="Multiplayer.setHostQuizMode('saved')" ${quizzes.length ? "" : "disabled"} class="px-3 py-2 rounded-lg text-xs font-medium border ${hostQuizMode === "saved" && !showHostQuizGenerator ? "border-indigo-500 bg-indigo-500/10 text-indigo-400" : "border-theme text-muted-theme"} disabled:opacity-50">Saved Quiz</button>
             <button type="button" onclick="Multiplayer.setHostQuizMode('preloaded')" class="px-3 py-2 rounded-lg text-xs font-medium border ${showPreloadedQuiz ? "border-indigo-500 bg-indigo-500/10 text-indigo-400" : "border-theme text-muted-theme"}">Test Series</button>
-            <button type="button" onclick="Multiplayer.setHostQuizMode('generate')" class="px-3 py-2 rounded-lg text-xs font-medium border ${showHostQuizGenerator ? "border-indigo-500 bg-indigo-500/10 text-indigo-400" : "border-theme text-muted-theme"}">Generate with AI</button>
           </div>
-          ${showHostQuizGenerator ? `
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label class="block text-xs font-medium text-muted-theme sm:col-span-2">Subject<input id="multiplayer-gen-subject" type="text" required value="General Knowledge" placeholder="e.g. Biology, World History" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm" /></label>
-              <label class="block text-xs font-medium text-muted-theme sm:col-span-2">Topic (optional)<input id="multiplayer-gen-topic" type="text" placeholder="e.g. Cell structure" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm" /></label>
-              <label class="block text-xs font-medium text-muted-theme">Questions<select id="multiplayer-gen-count" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm">${[5, 10, 15, 20, 30, 50].map((count) => `<option value="${count}" ${Number(settings.defaultQuestionCount) === count ? "selected" : ""}>${count}</option>`).join("")}</select></label>
-              <label class="block text-xs font-medium text-muted-theme">Difficulty<select id="multiplayer-gen-difficulty" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm">${["Beginner", "Easy", "Medium", "Hard", "Expert", "Mixed"].map((difficulty) => `<option value="${difficulty}" ${settings.defaultDifficulty === difficulty ? "selected" : ""}>${difficulty}</option>`).join("")}</select></label>
-              <label class="block text-xs font-medium text-muted-theme">Language<select id="multiplayer-gen-language" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm">${["English", "Hindi", "Hinglish"].map((language) => `<option value="${language}" ${settings.defaultLanguage === language ? "selected" : ""}>${language}</option>`).join("")}</select></label>
-              <label class="block text-xs font-medium text-muted-theme">Question format<select id="multiplayer-gen-format" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm"><option value="single_select">Multiple choice</option><option value="mixed">Mixed types</option><option value="true_false">True / false</option></select></label>
-              <label class="block text-xs font-medium text-muted-theme sm:col-span-2">Timer (minutes)<input id="multiplayer-gen-timer" type="number" min="1" max="180" value="${Math.min(180, Math.max(1, Number(settings.defaultTimerMinutes) || 10))}" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm" /></label>
-              <p class="text-[11px] text-muted-theme sm:col-span-2">Uses the Gemini API key in Settings. The generated quiz is saved and a room opens automatically.</p>
-            </div>
-          ` : showPreloadedQuiz ? `
+          ${showPreloadedQuiz ? `
             ${renderHostQuizPicker(preloadedSets, "preloaded")}
             <p class="text-[11px] text-muted-theme">Choose a question set synced from QuizForgeQuestions. The full quiz is loaded before the room is created.</p>
           ` : quizzes.length ? renderHostQuizPicker(quizzes, "saved") : ""}
           <label class="block text-xs font-medium text-muted-theme">Your name<input id="multiplayer-host-name" type="text" maxlength="40" required value="${Utils.escapeHTML(hostNameDraft || getSavedPlayerName())}" oninput="Multiplayer.updateHostName(this.value)" placeholder="Your player name" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle text-sm" /></label>
-          ${showHostQuizGenerator ? `<button id="multiplayer-generate-button" onclick="Multiplayer.generateHostQuiz()" ${isGeneratingHostQuiz ? "disabled" : ""} class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-50">${isGeneratingHostQuiz ? "Generating quiz…" : "Generate Quiz & Create Room"}</button>` : showPreloadedQuiz ? `<button id="multiplayer-preloaded-create" onclick="Multiplayer.createRoomFromPreloaded(null, document.getElementById('multiplayer-host-name').value)" class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Create Room</button>` : `<button onclick="Multiplayer.createRoom('${hostSelectedSavedQuizId}', document.getElementById('multiplayer-host-name').value)" class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Create Room</button>`}
+          ${showPreloadedQuiz ? `<button id="multiplayer-preloaded-create" onclick="Multiplayer.createRoomFromPreloaded(null, document.getElementById('multiplayer-host-name').value)" class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Create Room</button>` : `<button onclick="Multiplayer.createRoom('${hostSelectedSavedQuizId}', document.getElementById('multiplayer-host-name').value)" class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Create Room</button>`}
         </section>
       </div>
       <p class="text-[11px] text-muted-theme">Multiplayer uses PeerJS for signaling and WebRTC for direct peer connections. A stable internet connection is required.</p>
@@ -4555,9 +4543,8 @@ const App = (() => {
         PreloadedQuestions.bindEvents();
         break;
       case "generate":
-        main.innerHTML = renderGeneratorView();
-        bindGeneratorEvents();
-        break;
+        navigate("dashboard");
+        return;
       case "practice":
         main.innerHTML = renderPracticeView();
         break;
@@ -4603,24 +4590,6 @@ const App = (() => {
 
     return `
           <div class="space-y-6">
-            <!-- API Warning Banner if unconfigured -->
-            ${
-              !settings.apiKey && !settings.proxyUrl
-                ? `<div class="p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div class="flex items-start gap-3">
-                      <i data-lucide="key-round" class="w-5 h-5 text-amber-500 shrink-0 mt-0.5"></i>
-                      <div>
-                        <h3 class="text-sm font-semibold">Connect Google Gemini API to Start Generating</h3>
-                        <p class="text-xs text-muted-theme mt-0.5">Add your Google AI Studio API key in Settings to generate custom quizzes in seconds.</p>
-                      </div>
-                    </div>
-                    <button onclick="App.navigate('settings')" class="px-3.5 py-2 rounded-lg text-xs font-medium bg-amber-500 hover:bg-amber-400 text-zinc-950 shrink-0 transition-colors">
-                      Configure API Key
-                    </button>
-                  </div>`
-                : ""
-            }
-
             <!-- Resume Unfinished Quiz Banner -->
             ${
               activeSession
@@ -6226,71 +6195,6 @@ const App = (() => {
 
     return `
           <div class="max-w-4xl mx-auto space-y-6">
-            <!-- Gemini API Configuration -->
-            <div class="surface-card rounded-xl p-6 space-y-4">
-              <div class="flex items-center justify-between border-b border-theme pb-3">
-                <div class="flex items-center gap-2">
-                  <i data-lucide="key" class="w-4 h-4 text-indigo-500"></i>
-                  <h2 class="text-sm font-semibold">Google Gemini API Configuration</h2>
-                </div>
-                <a href="https://aistudio.google.com/api-keys" target="_blank" rel="noopener noreferrer" class="text-xs text-indigo-400 hover:underline inline-flex items-center gap-1">
-                  <span>Get API Key in AI Studio</span>
-                  <i data-lucide="external-link" class="w-3 h-3"></i>
-                </a>
-              </div>
-
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label for="set-api-key" class="block text-xs font-medium mb-1.5">Gemini API Key</label>
-                  <div class="relative flex items-center">
-                    <input id="set-api-key" type="password" value="${Utils.escapeHTML(s.apiKey)}" placeholder="AIzaSy..." class="w-full pr-10 pl-3 py-2.5 rounded-lg surface-subtle text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-                    <button type="button" onclick="App.toggleApiKeyVisibility()" class="absolute right-2.5 p-1 text-muted-theme hover:text-zinc-200" title="Show/Hide Key">
-                      <i id="api-eye-icon" data-lucide="eye" class="w-4 h-4"></i>
-                    </button>
-                  </div>
-                </div>
-
-                <div>
-                  <label for="set-model" class="block text-xs font-medium mb-1.5">Gemini Model</label>
-                  <select id="set-model" class="w-full px-3 py-2.5 rounded-lg surface-subtle text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    ${GeminiService.AVAILABLE_MODELS.map(
-                      (m) =>
-                        `<option value="${m.id}" ${s.model === m.id ? "selected" : ""}>${Utils.escapeHTML(m.label)}</option>`,
-                    ).join("")}
-                  </select>
-                </div>
-
-                <div class="md:col-span-2">
-                  <label for="set-proxy-url" class="block text-xs font-medium mb-1.5">Optional Backend Proxy Endpoint (Recommended for Production)</label>
-                  <input id="set-proxy-url" type="url" value="${Utils.escapeHTML(s.proxyUrl || "")}" placeholder="https://your-api.example.com/api/gemini/generate" class="w-full px-3 py-2.5 rounded-lg surface-subtle text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-                </div>
-              </div>
-
-              <div class="flex flex-wrap items-center gap-2.5 pt-1">
-                <button type="button" onclick="App.saveApiConfiguration()" class="px-4 py-2 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white">
-                  Save API Configuration
-                </button>
-                <button id="btn-test-api" type="button" onclick="App.testApiConnection()" class="px-4 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5">
-                  <i data-lucide="activity" class="w-3.5 h-3.5 text-emerald-400"></i>
-                  <span>Test Connection</span>
-                </button>
-                <button type="button" onclick="App.clearSavedApiKey()" class="px-4 py-2 rounded-lg text-xs font-medium border border-rose-500/30 text-rose-400 hover:bg-rose-500/10">
-                  Clear Saved Key
-                </button>
-              </div>
-
-              <!-- Security Notice -->
-              <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs space-y-1">
-                <div class="font-semibold text-amber-400 flex items-center gap-1.5">
-                  <i data-lucide="shield-alert" class="w-4 h-4"></i>
-                  <span>Security Architecture Note</span>
-                </div>
-                <p class="text-muted-theme leading-relaxed">
-                  In a static browser application, IndexedDB is convenient for personal local usage (e.g., VS Code Live Server) but is not secure against XSS or shared-device inspection. For public production SaaS deployment, configure the <strong>Backend Proxy Endpoint</strong> above so your Gemini API key remains safely inside server-side environment variables.
-                </p>
-              </div>
-            </div>
-
             <!-- Default Quiz Preferences -->
             <div class="surface-card rounded-xl p-6 space-y-4">
               <h2 class="text-sm font-semibold border-b border-theme pb-3">Default Assessment Preferences</h2>
