@@ -7,7 +7,7 @@ const PreloadedQuestions = (() => {
   const CDN_INDEX = `https://data.jsdelivr.com/v1/package/gh/${OWNER}/${REPO}@${BRANCH}`;
   const CDN_RAW = `https://cdn.jsdelivr.net/gh/${OWNER}/${REPO}@${BRANCH}/`;
   const RAW = `https://raw.githubusercontent.com/${OWNER}/${REPO}/${BRANCH}/`;
-  const CACHE_KEY = "quizforge_preloaded_bank_v4";
+  const CACHE_KEY = "quizforge_preloaded_bank_v5";
   let files = [];
   let selectedFolder = "ALL";
   let selectedDifficulty = "ALL";
@@ -166,6 +166,7 @@ const PreloadedQuestions = (() => {
     try {
       const quiz = await fetchQuestionJson(file.path);
       if (!quiz || !Array.isArray(quiz.questions)) throw new Error("Invalid question JSON");
+      file.quizId = typeof quiz.id === "string" ? quiz.id : "";
       file.questionCount = quiz.questions.length;
       file.subject = String(quiz.subject || quiz.category || file.folder || "General");
       const topicValues = [
@@ -223,7 +224,7 @@ const PreloadedQuestions = (() => {
         const folder = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "General";
         // A manual Sync now must re-read JSON metadata instead of reusing stale
         // cached counts, difficulty and timer values.
-        const unchanged = !force && old && old.metadataLoaded && old.questionCount !== undefined && Array.isArray(old.topics);
+        const unchanged = !force && old && old.metadataLoaded && old.quizId && old.questionCount !== undefined && Array.isArray(old.topics);
         return {
           path,
           sha: old?.sha || null,
@@ -231,6 +232,7 @@ const PreloadedQuestions = (() => {
           folder,
           name: path.split("/").pop().replace(/\.json$/i, ""),
           ...(unchanged ? {
+            quizId: old.quizId,
             questionCount: old.questionCount,
             subject: old.subject,
             topics: Array.isArray(old.topics) ? old.topics : [],
@@ -383,6 +385,24 @@ const PreloadedQuestions = (() => {
     return JSON.parse(JSON.stringify(quiz));
   }
 
+  async function loadQuizById(quizId, path = "", force = false) {
+    const wantedId = String(quizId || "").trim();
+    if (!wantedId) throw new Error("The host did not provide a valid Test Series quiz ID.");
+    let matches = files.filter(file => file.quizId === wantedId && (!path || file.path === path));
+    if (!matches.length) {
+      await sync(true);
+      matches = files.filter(file => file.quizId === wantedId && (!path || file.path === path));
+    }
+    if (!matches.length) throw new Error("This quiz is not available in your GitHub Test Series library. Sync the library and try again.");
+    if (matches.length > 1) throw new Error("This quiz ID appears in multiple files. The host must select a unique quiz file.");
+    const file = matches[0];
+    if (force) quizCache.delete(file.path);
+    const quiz = await loadQuiz(file.path);
+    if (String(quiz.id || "") !== wantedId)
+      throw new Error("The downloaded quiz ID does not match the host's selected quiz.");
+    return quiz;
+  }
+
   async function start(path) {
     const button = document.querySelector(`[data-preloaded-start="${CSS.escape(path)}"]`);
     if (button) { button.disabled = true; button.textContent = "Loading…"; }
@@ -436,7 +456,8 @@ const PreloadedQuestions = (() => {
     renderView,
     bindEvents,
     sync,
-    getQuizSets: () => files.map(file => ({ path: file.path, name: file.name, folder: file.folder || "General", subject: file.subject || file.folder || "General", topics: file.topics || [], questionCount: file.questionCount, timerMinutes: file.timerMinutes, metadataLoaded: file.metadataLoaded, lastUpdated: file.lastUpdated })),
+    getQuizSets: () => files.map(file => ({ id: file.quizId || "", path: file.path, name: file.name, folder: file.folder || "General", subject: file.subject || file.folder || "General", topics: file.topics || [], questionCount: file.questionCount, timerMinutes: file.timerMinutes, metadataLoaded: file.metadataLoaded, lastUpdated: file.lastUpdated })),
     loadQuiz,
+    loadQuizById,
   };
 })();
