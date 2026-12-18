@@ -3538,6 +3538,7 @@ const Multiplayer = (() => {
       }
       return;
     }
+    if (connection && !connection.open) connection = null;
     if (peer?.disconnected) retrySignaling(peer);
     else connectToHost();
     Utils.toast("Reconnecting to send your rematch acceptance…", "info");
