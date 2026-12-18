@@ -1952,7 +1952,7 @@ const Multiplayer = (() => {
     if (status !== "ended" || !leaderboard.length) return;
     try {
       const winner = leaderboard[0] || {};
-      const roundSeconds = startAt ? Math.max(0, Math.ceil(((endAt || Date.now()) - startAt) / 1000)) : null;
+      const roundSeconds = startAt ? Math.max(0, Math.ceil((Date.now() - startAt) / 1000)) : null;
       const mode = await Utils.shareResultCard({
         title: canonicalQuiz?.title || "QuizForge Multiplayer",
         subtitle: [canonicalQuiz?.subject || "General", canonicalQuiz?.difficulty || "Mixed", roomCode ? "Room " + roomCode : ""].filter(Boolean).join(" · "),
