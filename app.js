@@ -187,60 +187,76 @@ const Utils = (() => {
 
   async function createResultCardBlob(data = {}) {
     const canvas = document.createElement("canvas");
-    canvas.width = 1200; canvas.height = 630;
+    canvas.width = 1200; canvas.height = 900;
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Your browser could not create the result image.");
     const round = (x,y,w,h,r) => { ctx.beginPath(); ctx.roundRect(x,y,w,h,r); };
     const rootStyles = getComputedStyle(document.documentElement);
-    const themeColor = (name) => rootStyles.getPropertyValue(name).trim();
-    const ink = themeColor("--neo-ink");
-    const cream = themeColor("--neo-cream");
-    const card = themeColor("--neo-card");
-    const violet = themeColor("--neo-violet");
-    const violetInk = themeColor("--neo-violet-ink");
-    const yellow = themeColor("--neo-yellow");
-    const mint = themeColor("--neo-mint");
-    const sky = themeColor("--neo-sky");
-    const muted = themeColor("--text-muted");
+    const themeColor = (name, fallback) => rootStyles.getPropertyValue(name).trim() || fallback;
+    const ink = themeColor("--neo-ink", "#171329");
+    const cream = themeColor("--neo-cream", "#f7f4ff");
+    const card = themeColor("--neo-card", "#ffffff");
+    const violet = themeColor("--neo-violet", "#c4b5fd");
+    const violetInk = themeColor("--neo-violet-ink", "#6d28d9");
+    const yellow = themeColor("--neo-yellow", "#fde68a");
+    const mint = themeColor("--neo-mint", "#a7f3d0");
+    const sky = themeColor("--neo-sky", "#bae6fd");
+    const muted = themeColor("--text-muted", "#6b7280");
     const score = Math.max(0, Math.min(100, Number(data.score) || 0));
     const accuracy = Math.max(0, Math.min(100, Number(data.accuracy) || 0));
-    ctx.fillStyle = cream; round(0, 0, 1200, 630, 34); ctx.fill();
-    ctx.strokeStyle = ink; ctx.lineWidth = 8; round(8, 8, 1184, 614, 30); ctx.stroke();
-    ctx.fillStyle = violet; round(76, 48, 390, 48, 14); ctx.fill();
-    ctx.strokeStyle = ink; ctx.lineWidth = 5; round(76, 48, 390, 48, 14); ctx.stroke();
-    ctx.fillStyle = ink; ctx.font = "800 22px Arial"; ctx.fillText("QUIZFORGE  •  RESULT CARD", 94, 80);
-    ctx.fillStyle = ink; ctx.font = "800 42px Arial"; ctx.fillText(String(data.title || "Quiz completed").slice(0, 48), 76, 155, 1040);
-    ctx.fillStyle = muted; ctx.font = "22px Arial"; ctx.fillText(String(data.subtitle || "Competitive exam practice").slice(0, 90), 78, 198, 1000);
-    ctx.fillStyle = ink; round(82, 254, 1048, 278, 26); ctx.fill();
-    ctx.fillStyle = card; round(76, 248, 1048, 278, 22); ctx.fill();
-    ctx.strokeStyle = ink; ctx.lineWidth = 6; round(76, 248, 1048, 278, 22); ctx.stroke();
-    if (Array.isArray(data.leaderboard) && data.leaderboard.length) {
-      ctx.fillStyle = violetInk; ctx.font = "800 18px Arial"; ctx.fillText("FINAL LEADERBOARD", 112, 295);
-      data.leaderboard.slice(0, 4).forEach((p, i) => {
-        const y = 350 + i * 39;
-        ctx.fillStyle = i === 0 ? yellow : card;
-        round(100, y - 28, 990, 34, 8); ctx.fill();
-        ctx.strokeStyle = ink; ctx.lineWidth = 2; round(100, y - 28, 990, 34, 8); ctx.stroke();
-        ctx.fillStyle = ink; ctx.font = "700 23px Arial"; ctx.fillText((i + 1) + ". " + String(p.name || "Player").slice(0, 28), 112, y, 650);
-        ctx.textAlign = "right"; ctx.fillStyle = violetInk; ctx.fillText(String(p.score ?? 0) + "%", 1080, y); ctx.textAlign = "left";
+    const rows = Array.isArray(data.leaderboard) ? data.leaderboard.slice(0, 5) : [];
+    ctx.fillStyle = cream; round(0, 0, 1200, 900, 34); ctx.fill();
+    ctx.strokeStyle = ink; ctx.lineWidth = 8; round(8, 8, 1184, 884, 30); ctx.stroke();
+    ctx.fillStyle = violet; round(70, 48, 420, 48, 14); ctx.fill();
+    ctx.strokeStyle = ink; ctx.lineWidth = 4; round(70, 48, 420, 48, 14); ctx.stroke();
+    ctx.fillStyle = ink; ctx.font = "800 22px Arial"; ctx.fillText("QUIZFORGE  •  MULTIPLAYER RESULTS", 90, 80);
+    ctx.fillStyle = ink; ctx.font = "800 42px Arial"; ctx.fillText(String(data.title || "Quiz completed").slice(0, 48), 72, 158, 1040);
+    ctx.fillStyle = muted; ctx.font = "21px Arial";
+    ctx.fillText([data.subtitle, data.date].filter(Boolean).join("  •  ").slice(0, 110), 74, 198, 1050);
+
+    ctx.fillStyle = card; round(70, 235, 1060, 190, 22); ctx.fill();
+    ctx.strokeStyle = ink; ctx.lineWidth = 5; round(70, 235, 1060, 190, 22); ctx.stroke();
+    const metrics = rows.length
+      ? [["WINNER SCORE", score + "%"], ["ACCURACY", accuracy + "%"], ["QUESTIONS", String(data.questionCount ?? "—")], ["ROUND TIME", String(data.time || "—")], ["PLAYERS", String(data.playerCount ?? rows.length)]]
+      : [["SCORE", score + "%"], ["ACCURACY", accuracy + "%"], ["CORRECT", String(data.correct ?? 0)], ["INCORRECT", String(data.incorrect ?? 0)], ["TIME", String(data.time || "—")]];
+    metrics.forEach((m, i) => {
+      const x = 92 + i * 207;
+      ctx.fillStyle = [yellow, sky, mint, violet, card][i];
+      round(x, 270, 185, 116, 14); ctx.fill();
+      ctx.strokeStyle = ink; ctx.lineWidth = 3; round(x, 270, 185, 116, 14); ctx.stroke();
+      ctx.fillStyle = muted; ctx.font = "800 14px Arial"; ctx.fillText(m[0], x + 13, 302);
+      ctx.fillStyle = ink; ctx.font = "800 28px Arial"; ctx.fillText(m[1].slice(0, 13), x + 13, 350, 158);
+    });
+
+    if (rows.length) {
+      ctx.fillStyle = ink; ctx.font = "800 24px Arial"; ctx.fillText("FINAL STANDINGS", 76, 480);
+      rows.forEach((p, i) => {
+        const y = 525 + i * 62;
+        const pct = Math.max(0, Math.min(100, Number(p.score) || 0));
+        ctx.fillStyle = i === 0 ? yellow : card; round(76, y - 28, 1048, 48, 12); ctx.fill();
+        ctx.strokeStyle = ink; ctx.lineWidth = 2; round(76, y - 28, 1048, 48, 12); ctx.stroke();
+        ctx.fillStyle = ink; ctx.font = "800 19px Arial";
+        ctx.fillText((i + 1) + ". " + String(p.name || "Player").slice(0, 22), 94, y + 2, 260);
+        ctx.fillStyle = "#e5e7eb"; round(390, y - 12, 500, 16, 8); ctx.fill();
+        ctx.fillStyle = i === 0 ? violetInk : "#0ea5e9"; round(390, y - 12, 500 * pct / 100, 16, 8); ctx.fill();
+        ctx.fillStyle = ink; ctx.textAlign = "right"; ctx.font = "800 18px Arial"; ctx.fillText(pct + "%", 1100, y + 2); ctx.textAlign = "left";
+        ctx.fillStyle = muted; ctx.font = "13px Arial";
+        ctx.fillText((p.correct ?? 0) + " correct  ·  " + (p.incorrect ?? 0) + " incorrect  ·  " + (p.unattempted ?? 0) + " skipped  ·  " + (Number.isFinite(p.completionMs) ? Math.ceil(p.completionMs / 1000) + "s" : "time n/a"), 390, y + 21, 600);
       });
     } else {
-      ctx.fillStyle = yellow; round(102, 310, 250, 168, 18); ctx.fill();
-      ctx.strokeStyle = ink; ctx.lineWidth = 5; round(102, 310, 250, 168, 18); ctx.stroke();
-      ctx.fillStyle = ink; ctx.font = "800 82px Arial"; ctx.fillText(score + "%", 122, 410);
-      ctx.font = "800 18px Arial"; ctx.fillText("SCORE", 128, 450);
-      const metrics = [["ACCURACY", accuracy + "%"], ["CORRECT", String(data.correct ?? 0)], ["INCORRECT", String(data.incorrect ?? 0)], ["SKIPPED", String(data.skipped ?? 0)], ["TIME", String(data.time || "—")]];
-      metrics.forEach((metric, i) => {
-        const x = 420 + i * 135;
-        ctx.fillStyle = i % 2 ? mint : sky;
-        round(x - 8, 324, 122, 122, 14); ctx.fill();
-        ctx.strokeStyle = ink; ctx.lineWidth = 3; round(x - 8, 324, 122, 122, 14); ctx.stroke();
-        ctx.fillStyle = ink; ctx.font = "800 14px Arial"; ctx.fillText(metric[0], x, 360);
-        ctx.font = "800 24px Arial"; ctx.fillText(metric[1], x, 405, 110);
+      ctx.fillStyle = ink; ctx.font = "800 24px Arial"; ctx.fillText("PERFORMANCE BREAKDOWN", 76, 490);
+      const counts = [["Correct", Number(data.correct) || 0, mint], ["Incorrect", Number(data.incorrect) || 0, "#fda4af"], ["Skipped", Number(data.skipped) || 0, yellow]];
+      const total = Math.max(1, counts.reduce((sum, x) => sum + x[1], 0));
+      counts.forEach((m, i) => {
+        const y = 540 + i * 70;
+        ctx.fillStyle = ink; ctx.font = "700 18px Arial"; ctx.fillText(m[0], 82, y);
+        ctx.fillStyle = "#e5e7eb"; round(250, y - 17, 760, 22, 10); ctx.fill();
+        ctx.fillStyle = m[2]; round(250, y - 17, 760 * m[1] / total, 22, 10); ctx.fill();
+        ctx.textAlign = "right"; ctx.fillStyle = ink; ctx.fillText(String(m[1]), 1085, y); ctx.textAlign = "left";
       });
     }
-    ctx.fillStyle = ink; ctx.font = "700 18px Arial"; ctx.fillText("Practice smarter. Improve every day.", 78, 575);
-    ctx.textAlign = "right"; ctx.fillStyle = violetInk; ctx.fillText("ranjan-builds.github.io/QuizForge", 1120, 575); ctx.textAlign = "left";
+    ctx.fillStyle = ink; ctx.font = "700 18px Arial"; ctx.fillText("Practice smarter. Improve every day.", 76, 860);
+    ctx.textAlign = "right"; ctx.fillStyle = violetInk; ctx.fillText("ranjan-builds.github.io/QuizForge", 1120, 860); ctx.textAlign = "left";
     return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("Could not export the result image.")),"image/png"));
   }
   async function shareResultCard(data, filename="quizforge-result.png", forceDownload=false) {
@@ -1935,12 +1951,18 @@ const Multiplayer = (() => {
   async function shareResultsCard(forceDownload = false) {
     if (status !== "ended" || !leaderboard.length) return;
     try {
+      const winner = leaderboard[0] || {};
+      const roundSeconds = startAt ? Math.max(0, Math.ceil(((endAt || Date.now()) - startAt) / 1000)) : null;
       const mode = await Utils.shareResultCard({
         title: canonicalQuiz?.title || "QuizForge Multiplayer",
-        subtitle: "Multiplayer final leaderboard",
-        score: leaderboard[0]?.score || 0,
-        accuracy: leaderboard[0]?.accuracy || 0,
-        leaderboard: leaderboard.slice(0, 4),
+        subtitle: [canonicalQuiz?.subject || "General", canonicalQuiz?.difficulty || "Mixed", roomCode ? "Room " + roomCode : ""].filter(Boolean).join(" · "),
+        date: new Date().toLocaleString(),
+        score: winner.score || 0,
+        accuracy: winner.accuracy || 0,
+        questionCount: canonicalQuiz?.questions?.length || 0,
+        playerCount: leaderboard.length,
+        time: roundSeconds === null ? "—" : Utils.formatDuration(roundSeconds),
+        leaderboard: leaderboard.slice(0, 5),
       }, "quizforge-multiplayer-results.png", forceDownload);
       Utils.toast(mode === "shared" ? "Result image shared." : "Result image downloaded.", "success");
     } catch (error) {
@@ -3519,23 +3541,45 @@ const Multiplayer = (() => {
       })
       .join("");
     return `<div class="multiplayer-results max-w-4xl mx-auto space-y-5">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-2">
-          ${role === "host" ? `<button onclick="Multiplayer.openRematchDialog()" class="px-4 py-2.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white inline-flex items-center gap-2"><i data-lucide="refresh-cw" class="w-4 h-4"></i>Rematch</button>` : ""}
-          <button onclick="Multiplayer.leaveRoom()" class="px-4 py-2.5 rounded-lg text-xs font-semibold border border-theme hover:bg-zinc-500/10">Back to Multiplayer</button>
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          ${role === "host" ? `<button type="button" onclick="Multiplayer.openRematchDialog()" aria-label="Rematch" title="Rematch" class="w-10 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white inline-flex items-center justify-center"><i data-lucide="refresh-cw" class="w-4 h-4"></i></button>` : ""}
+          <button type="button" onclick="Multiplayer.leaveRoom()" aria-label="Back to Multiplayer" title="Back to Multiplayer" class="w-10 h-10 rounded-xl border border-theme hover:bg-zinc-500/10 inline-flex items-center justify-center"><i data-lucide="arrow-left" class="w-4 h-4"></i></button>
         </div>
-        <details class="relative">
-          <summary class="list-none cursor-pointer px-3 py-2.5 rounded-lg border border-theme hover:bg-zinc-500/10 text-sm font-semibold select-none" aria-label="More result actions" title="More actions">⋮</summary>
-          <div class="absolute right-0 top-full mt-2 z-20 min-w-48 surface-card border border-theme rounded-xl shadow-xl p-1.5 flex flex-col gap-1">
-            <button onclick="Multiplayer.shareResults()" class="text-left px-3 py-2 rounded-lg text-xs hover:bg-zinc-500/10">Share Results</button>
-            <button onclick="Multiplayer.shareResultsCard()" class="text-left px-3 py-2 rounded-lg text-xs hover:bg-zinc-500/10">Share Result Image</button>
-            <button onclick="Multiplayer.downloadResultsCard()" class="text-left px-3 py-2 rounded-lg text-xs hover:bg-zinc-500/10">Download Result Image</button>
-          </div>
-        </details>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="Multiplayer.shareResults()" aria-label="Share results" title="Share results" class="w-10 h-10 rounded-xl border border-theme hover:bg-zinc-500/10 inline-flex items-center justify-center"><i data-lucide="share-2" class="w-4 h-4"></i></button>
+          <button type="button" onclick="Multiplayer.shareResultsCard()" aria-label="Share result image" title="Share result image" class="w-10 h-10 rounded-xl border border-theme hover:bg-zinc-500/10 inline-flex items-center justify-center"><i data-lucide="image" class="w-4 h-4"></i></button>
+          <button type="button" onclick="Multiplayer.downloadResultsCard()" aria-label="Download result image" title="Download result image" class="w-10 h-10 rounded-xl border border-theme hover:bg-zinc-500/10 inline-flex items-center justify-center"><i data-lucide="download" class="w-4 h-4"></i></button>
+        </div>
       </div>
       <section class="surface-card rounded-xl p-5 sm:p-7 text-center space-y-3"><span class="mx-auto w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center"><i data-lucide="trophy" class="w-6 h-6"></i></span><p class="text-[11px] uppercase tracking-wider text-muted-theme">Quiz complete</p><h2 class="text-2xl font-semibold">${Utils.escapeHTML(canonicalQuiz.title)}</h2><p class="text-sm text-muted-theme">The final leaderboard and answer key are now available.</p></section>
       <section class="surface-card rounded-xl p-5 sm:p-6"><h3 class="font-semibold mb-4">Your performance</h3><div class="grid grid-cols-2 sm:grid-cols-4 gap-3"><div class="multiplayer-accent-card p-3 rounded-lg surface-subtle score-sticker"><span class="text-[11px] text-muted-theme">Score</span><strong class="multiplayer-accent-text block text-lg mt-1">${personalResult.scorePercentage}%</strong></div><div class="p-3 rounded-lg surface-subtle score-sticker score-sticker-sky"><span class="text-[11px] text-muted-theme">Accuracy</span><strong class="block text-lg text-emerald-400 mt-1">${personalResult.accuracy}%</strong></div><div class="p-3 rounded-lg surface-subtle"><span class="text-[11px] text-muted-theme">Correct</span><strong class="block text-lg mt-1">${personalResult.correctCount}/${personalResult.totalQuestions}</strong></div><div class="p-3 rounded-lg surface-subtle"><span class="text-[11px] text-muted-theme">Completion time</span><strong class="block text-lg font-mono mt-1">${completionMs === null ? "—" : Utils.formatDuration(Math.ceil(completionMs / 1000))}</strong></div></div></section>
-      <section class="surface-card rounded-xl p-5 sm:p-6 space-y-4"><div><h3 class="font-semibold">Winners podium</h3><p class="text-xs text-muted-theme mt-1">Top three players in this round.</p></div><div class="grid grid-cols-3 gap-2 sm:gap-4 items-end">${leaderboard.slice(0,3).map((p,i)=>`<div class="text-center p-3 rounded-xl surface-subtle ${i===0 ? "border border-amber-500/40 -translate-y-1" : "border border-theme"}"><div class="text-xl sm:text-2xl">${["🥇","🥈","🥉"][i]}</div><p class="text-xs font-semibold mt-2 break-words">${Utils.escapeHTML(p.name)}</p><p class="multiplayer-accent-text text-sm font-bold mt-1">${p.score}%</p><p class="text-[10px] text-muted-theme">${p.correct}/${p.total} correct</p></div>`).join("")}</div></section><section class="surface-card rounded-xl p-5 sm:p-6"><h3 class="font-semibold mb-4">Final leaderboard</h3>${renderLeaderboard(true)}</section>
+      <section class="surface-card rounded-xl p-5 sm:p-6 space-y-5">
+        <div><h3 class="font-semibold">Winners podium</h3><p class="text-xs text-muted-theme mt-1">Ranked by score, then correct answers. Bar lengths compare final scores.</p></div>
+        <div class="grid grid-cols-3 gap-2 sm:gap-4 items-end">
+          ${[leaderboard[1], leaderboard[0], leaderboard[2]].map((p,slot)=>p ? `<div class="text-center min-w-0">
+            <div class="text-2xl mb-2">${["🥈","🥇","🥉"][slot]}</div>
+            <div class="rounded-t-xl border border-theme ${slot===1 ? "bg-amber-500/10 border-amber-500/40" : "surface-subtle"} px-2 pt-3 pb-2" style="height:${Math.max(92, Math.round(105 + (Number(p.score)||0)*1.25))}px">
+              <p class="text-xs font-bold break-words line-clamp-2">${Utils.escapeHTML(p.name || "Player")}</p>
+              <p class="text-lg font-extrabold mt-2">${Number(p.score)||0}%</p>
+              <p class="text-[10px] text-muted-theme">${p.correct||0} correct</p>
+            </div>
+          </div>` : `<div></div>`).join("")}
+        </div>
+        <div class="space-y-3 pt-2">
+          <h4 class="text-xs font-semibold uppercase tracking-wider text-muted-theme">Score comparison</h4>
+          ${leaderboard.map((p,i)=>`<div class="space-y-1.5">
+            <div class="flex justify-between gap-3 text-xs"><span class="font-medium truncate">${i+1}. ${Utils.escapeHTML(p.name || "Player")}</span><span class="font-mono font-semibold">${Number(p.score)||0}%</span></div>
+            <div class="h-3 rounded-full bg-zinc-500/15 overflow-hidden"><div class="h-full rounded-full ${i===0 ? "bg-amber-500" : "bg-indigo-500"}" style="width:${Math.max(0,Math.min(100,Number(p.score)||0))}%"></div></div>
+            <p class="text-[10px] text-muted-theme">${p.accuracy||0}% accuracy · ${p.correct||0} correct · ${p.incorrect||0} incorrect · ${p.unattempted||0} skipped · ${Number.isFinite(p.completionMs) ? Utils.formatDuration(Math.ceil(p.completionMs/1000)) : "Completion time unavailable"}</p>
+          </div>`).join("")}
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2">
+          <div class="rounded-lg surface-subtle p-3"><p class="text-[10px] text-muted-theme">Top accuracy</p><p class="text-sm font-semibold mt-1">${Utils.escapeHTML([...leaderboard].sort((a,b)=>(b.accuracy||0)-(a.accuracy||0))[0]?.name || "—")}</p><p class="text-xs text-emerald-400">${[...leaderboard].sort((a,b)=>(b.accuracy||0)-(a.accuracy||0))[0]?.accuracy ?? "—"}%</p></div>
+          <div class="rounded-lg surface-subtle p-3"><p class="text-[10px] text-muted-theme">Fastest finisher</p><p class="text-sm font-semibold mt-1">${Utils.escapeHTML([...leaderboard].filter(p=>Number.isFinite(p.completionMs)).sort((a,b)=>a.completionMs-b.completionMs)[0]?.name || "—")}</p><p class="text-xs text-sky-400">${(()=>{const p=[...leaderboard].filter(x=>Number.isFinite(x.completionMs)).sort((a,b)=>a.completionMs-b.completionMs)[0];return p?Utils.formatDuration(Math.ceil(p.completionMs/1000)):"Not recorded";})()}</p></div>
+          <div class="rounded-lg surface-subtle p-3"><p class="text-[10px] text-muted-theme">Score difference</p><p class="text-sm font-semibold mt-1">${leaderboard.length>1 ? Math.max(0,(leaderboard[0].score||0)-(leaderboard[1].score||0))+" points" : "Solo round"}</p><p class="text-xs text-muted-theme">Winner vs. runner-up</p></div>
+        </div>
+      </section><section class="surface-card rounded-xl p-5 sm:p-6"><h3 class="font-semibold mb-4">Final leaderboard</h3>${renderLeaderboard(true)}</section>
       <section class="surface-card rounded-xl p-5 sm:p-6 space-y-4" aria-labelledby="multiplayer-answer-review-title">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div><h3 id="multiplayer-answer-review-title" class="font-semibold">Your answer review</h3><p class="text-xs text-muted-theme mt-1">Only your own responses are shown here.</p></div>
