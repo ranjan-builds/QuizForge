@@ -5990,19 +5990,32 @@ const App = (() => {
 
   function getQuizGitHubTitle(quiz) {
     const candidates = [
-      quiz?.title, quiz?.quizTitle, quiz?.quiz_title, quiz?.name,
-      quiz?.quizName, quiz?.label, quiz?.jsonTitle, quiz?.filename,
-      quiz?.metadata?.title, quiz?.metadata?.name,
-      quiz?.meta?.title, quiz?.meta?.name, quiz?.config?.title,
-      quiz?.quiz?.title, quiz?.quizData?.title, quiz?.data?.title,
-      quiz?.details?.title, quiz?.info?.title, quiz?.topicTitle,
-      quiz?.topic, quiz?.examName, quiz?.subject,
+      quiz?.title, quiz?.quizTitle, quiz?.quiz_title, quiz?.jsonTitle,
+      quiz?.quizName, quiz?.name, quiz?.label, quiz?.filename,
+      quiz?.metadata?.title, quiz?.metadata?.quizTitle, quiz?.metadata?.name,
+      quiz?.meta?.title, quiz?.meta?.quizTitle, quiz?.meta?.name,
+      quiz?.config?.title, quiz?.quiz?.title, quiz?.quizData?.title,
+      quiz?.data?.title, quiz?.details?.title, quiz?.info?.title,
+      quiz?.test?.title, quiz?.testSeries?.title, quiz?.test_series?.title,
+      quiz?.topicTitle, quiz?.topic, quiz?.examName, quiz?.subject,
     ];
     const title = candidates.find((value) =>
       typeof value === "string" && value.trim() &&
       !/^(quiz|untitled|untitled quiz|saved quiz|imported quiz|quiz\.json)$/i.test(value.trim())
     );
-    return String(title || "Imported Quiz").trim();
+    return String(title || "Imported Quiz").trim().replace(/\.json$/i, "").trim();
+  }
+
+  function normalizeGitHubQuizFilename(value) {
+    return String(value || "")
+      .normalize("NFC")
+      .trim()
+      .replace(/\.json$/i, "")
+      .replace(/[\\/]/g, "_")
+      .replace(/[<>:"|?*\u0000-\u001F]/g, "_")
+      .replace(/\s+/g, " ")
+      .replace(/[. ]+$/g, "")
+      .trim();
   }
 
   function githubQuizAccessHelp(statusCode, message = "") {
@@ -6025,7 +6038,7 @@ const App = (() => {
       return;
     }
     const quizTitle = getQuizGitHubTitle(quiz);
-    const filename = quizTitle.replace(/[^a-z0-9_.-]/gi, "_").replace(/_+/g, "_").replace(/^_+|_+$/g, "").toLowerCase().replace(/\.json$/i, "") || "untitled_quiz";
+    const filename = normalizeGitHubQuizFilename(quizTitle) || "untitled_quiz";
     const defaultFolder = safeGitHubPathPart(quiz.subject || "General", "General");
     Utils.openModal({
       title: "Commit Quiz to GitHub",
@@ -6106,8 +6119,7 @@ const App = (() => {
 
   async function commitQuizGitHubRequest(quiz) {
     const folder = document.getElementById("quiz-github-folder")?.value || "";
-    const filename = String(document.getElementById("quiz-github-filename")?.value || "").trim()
-      .replace(/[^a-z0-9_.-]/gi, "_").replace(/_+/g, "_").replace(/^_+|_+$/g, "").toLowerCase().replace(/\.json$/i, "");
+    const filename = normalizeGitHubQuizFilename(document.getElementById("quiz-github-filename")?.value);
     const token = localStorage.getItem("quizforge_github_token");
     if (!token) return Utils.toast("Save your GitHub token in Settings first.", "warning");
     if (!filename) return Utils.toast("Enter a valid JSON filename.", "warning");
