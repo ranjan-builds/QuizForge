@@ -123,9 +123,33 @@ const Utils = (() => {
           : "bg-indigo-600 hover:bg-indigo-500"
       }`;
       confirmBtn.textContent = confirmText;
-      confirmBtn.onclick = () => {
-        if (typeof onConfirm === "function") onConfirm();
-        closeModal();
+      confirmBtn.onclick = async () => {
+        if (confirmBtn.disabled) return;
+        if (typeof onConfirm !== "function") {
+          closeModal();
+          return;
+        }
+        let result;
+        try {
+          result = onConfirm();
+          if (result && typeof result.then === "function") {
+            confirmBtn.disabled = true;
+            confirmBtn.classList.add("opacity-70", "cursor-wait");
+            confirmBtn.innerHTML = '<span class="inline-flex items-center gap-2"><i data-lucide="loader-circle" class="w-3.5 h-3.5 animate-spin"></i>Processing…</span>';
+            if (window.lucide) lucide.createIcons({ nodes: [confirmBtn] });
+            result = await result;
+          }
+          if (result !== false) closeModal();
+        } catch (error) {
+          console.error("Modal action failed:", error);
+          Utils.toast(error.message || "Something went wrong. Please try again.", "error");
+        } finally {
+          if (document.body.contains(confirmBtn)) {
+            confirmBtn.disabled = false;
+            confirmBtn.classList.remove("opacity-70", "cursor-wait");
+            confirmBtn.textContent = confirmText;
+          }
+        }
       };
       actionsEl.appendChild(confirmBtn);
     }
@@ -6049,7 +6073,7 @@ const App = (() => {
         <div class="flex items-center gap-2"><input id="quiz-github-filename" value="${Utils.escapeHTML(filename)}" class="min-w-0 flex-1 px-3 py-2 rounded-lg surface-subtle border border-theme text-sm" /><span class="text-xs text-muted-theme">.json</span></div>
         <p id="quiz-github-folder-status" class="text-[11px] text-muted-theme mt-2">Fetching folders from GitHub…</p>`,
       confirmText: "Commit file",
-      onConfirm: () => { void commitQuizGitHubRequest(quiz); },
+      onConfirm: () => commitQuizGitHubRequest(quiz),
     });
     void loadGitHubQuizFolders(defaultFolder);
   }
@@ -6121,8 +6145,8 @@ const App = (() => {
     const folder = document.getElementById("quiz-github-folder")?.value || "";
     const filename = normalizeGitHubQuizFilename(document.getElementById("quiz-github-filename")?.value);
     const token = localStorage.getItem("quizforge_github_token");
-    if (!token) return Utils.toast("Save your GitHub token in Settings first.", "warning");
-    if (!filename) return Utils.toast("Enter a valid JSON filename.", "warning");
+    if (!token) { Utils.toast("Save your GitHub token in Settings first.", "warning"); return false; }
+    if (!filename) { Utils.toast("Enter a valid JSON filename.", "warning"); return false; }
     const path = `${folder ? folder + "/" : ""}${filename}.json`;
     const url = `https://api.github.com/repos/ranjan-builds/QuizForgeQuestions/contents/${path.split("/").map(encodeURIComponent).join("/")}`;
     const headers = {
@@ -6154,9 +6178,10 @@ const App = (() => {
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(githubQuizAccessHelp(response.status, result.message));
       Utils.toast(`Committed ${path} to QuizForgeQuestions.`, "success");
-      if (result.content?.html_url) window.open(result.content.html_url, "_blank", "noopener");
+      return true;
     } catch (error) {
       Utils.toast(error.message || "Could not commit quiz to GitHub.", "error");
+      return false;
     }
   }
 
