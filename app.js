@@ -5950,7 +5950,7 @@ const App = (() => {
     const quiz = StorageService.getQuizzes().find((item) => item.id === quizId);
     if (!quiz) return Utils.toast("Saved quiz not found.", "error");
     const folder = safeGitHubPathPart(quiz.subject || "general", "general");
-    const filename = safeGitHubPathPart(quiz.title || "quiz", "quiz").replace(/\\//g, "_");
+    const filename = String(quiz.title || "quiz").trim().replace(/[^a-z0-9_-]/gi, "_").replace(/_+/g, "_").replace(/^_+|_+$/g, "").toLowerCase() || "quiz";
     Utils.openModal({
       title: "Commit Quiz to GitHub",
       bodyHTML: `<p class="text-xs text-muted-theme mb-3">Commit this quiz to <strong>ranjan-builds/QuizForgeQuestions</strong>. Use a fine-grained token restricted to this repository with Contents: Read and write. The token is used only for this commit and is never saved.</p>
@@ -5968,7 +5968,7 @@ const App = (() => {
 
   async function commitQuizGitHubRequest(quiz) {
     const folder = safeGitHubPathPart(document.getElementById("quiz-github-folder")?.value, "General");
-    const filename = safeGitHubPathPart(document.getElementById("quiz-github-filename")?.value, "quiz").replace(/\\//g, "_");
+    const filename = String(document.getElementById("quiz-github-filename")?.value || "quiz").trim().replace(/[^a-z0-9_.-]/gi, "_").replace(/_+/g, "_").replace(/^_+|_+$/g, "").toLowerCase() || "quiz";
     const token = document.getElementById("quiz-github-token")?.value.trim();
     if (!token) return Utils.toast("Enter a fine-grained GitHub token to commit.", "warning");
     if (!filename) return Utils.toast("Enter a valid JSON filename.", "warning");
