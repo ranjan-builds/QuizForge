@@ -3469,6 +3469,20 @@ const Multiplayer = (() => {
       })
       .join("");
     return `<div class="multiplayer-results max-w-4xl mx-auto space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          ${role === "host" ? `<button onclick="Multiplayer.openRematchDialog()" class="px-4 py-2.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white inline-flex items-center gap-2"><i data-lucide="refresh-cw" class="w-4 h-4"></i>Rematch</button>` : ""}
+          <button onclick="Multiplayer.leaveRoom()" class="px-4 py-2.5 rounded-lg text-xs font-semibold border border-theme hover:bg-zinc-500/10">Back to Multiplayer</button>
+        </div>
+        <details class="relative">
+          <summary class="list-none cursor-pointer px-3 py-2.5 rounded-lg border border-theme hover:bg-zinc-500/10 text-sm font-semibold select-none" aria-label="More result actions" title="More actions">⋮</summary>
+          <div class="absolute right-0 top-full mt-2 z-20 min-w-48 surface-card border border-theme rounded-xl shadow-xl p-1.5 flex flex-col gap-1">
+            <button onclick="Multiplayer.shareResults()" class="text-left px-3 py-2 rounded-lg text-xs hover:bg-zinc-500/10">Share Results</button>
+            <button onclick="Multiplayer.shareResultsCard()" class="text-left px-3 py-2 rounded-lg text-xs hover:bg-zinc-500/10">Share Result Image</button>
+            <button onclick="Multiplayer.downloadResultsCard()" class="text-left px-3 py-2 rounded-lg text-xs hover:bg-zinc-500/10">Download Result Image</button>
+          </div>
+        </details>
+      </div>
       <section class="surface-card rounded-xl p-5 sm:p-7 text-center space-y-3"><span class="mx-auto w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center"><i data-lucide="trophy" class="w-6 h-6"></i></span><p class="text-[11px] uppercase tracking-wider text-muted-theme">Quiz complete</p><h2 class="text-2xl font-semibold">${Utils.escapeHTML(canonicalQuiz.title)}</h2><p class="text-sm text-muted-theme">The final leaderboard and answer key are now available.</p></section>
       <section class="surface-card rounded-xl p-5 sm:p-6"><h3 class="font-semibold mb-4">Your performance</h3><div class="grid grid-cols-2 sm:grid-cols-4 gap-3"><div class="multiplayer-accent-card p-3 rounded-lg surface-subtle score-sticker"><span class="text-[11px] text-muted-theme">Score</span><strong class="multiplayer-accent-text block text-lg mt-1">${personalResult.scorePercentage}%</strong></div><div class="p-3 rounded-lg surface-subtle score-sticker score-sticker-sky"><span class="text-[11px] text-muted-theme">Accuracy</span><strong class="block text-lg text-emerald-400 mt-1">${personalResult.accuracy}%</strong></div><div class="p-3 rounded-lg surface-subtle"><span class="text-[11px] text-muted-theme">Correct</span><strong class="block text-lg mt-1">${personalResult.correctCount}/${personalResult.totalQuestions}</strong></div><div class="p-3 rounded-lg surface-subtle"><span class="text-[11px] text-muted-theme">Completion time</span><strong class="block text-lg font-mono mt-1">${completionMs === null ? "—" : Utils.formatDuration(Math.ceil(completionMs / 1000))}</strong></div></div></section>
       <section class="surface-card rounded-xl p-5 sm:p-6 space-y-4"><div><h3 class="font-semibold">Winners podium</h3><p class="text-xs text-muted-theme mt-1">Top three players in this round.</p></div><div class="grid grid-cols-3 gap-2 sm:gap-4 items-end">${leaderboard.slice(0,3).map((p,i)=>`<div class="text-center p-3 rounded-xl surface-subtle ${i===0 ? "border border-amber-500/40 -translate-y-1" : "border border-theme"}"><div class="text-xl sm:text-2xl">${["🥇","🥈","🥉"][i]}</div><p class="text-xs font-semibold mt-2 break-words">${Utils.escapeHTML(p.name)}</p><p class="multiplayer-accent-text text-sm font-bold mt-1">${p.score}%</p><p class="text-[10px] text-muted-theme">${p.correct}/${p.total} correct</p></div>`).join("")}</div></section><section class="surface-card rounded-xl p-5 sm:p-6"><h3 class="font-semibold mb-4">Final leaderboard</h3>${renderLeaderboard(true)}</section>
@@ -3479,12 +3493,7 @@ const Multiplayer = (() => {
         </div>
         <div class="space-y-3">${personalReview}</div>
       </section>
-      <div class="flex flex-wrap justify-end gap-2">
-        <button onclick="Multiplayer.shareResults()" class="px-4 py-2.5 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10">Share Results</button>
-        <button onclick="Multiplayer.shareResultsCard()" class="multiplayer-accent-button px-4 py-2.5 rounded-lg text-xs font-semibold">Share Result Image</button><button onclick="Multiplayer.downloadResultsCard()" class="px-4 py-2.5 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10">Download Result Image</button>
-        ${role === "host" ? `<button onclick="Multiplayer.openRematchDialog()" class="px-4 py-2.5 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-500 text-white inline-flex items-center gap-2"><i data-lucide="refresh-cw" class="w-4 h-4"></i>Rematch with Same Players</button>` : ""}
-        <button onclick="Multiplayer.leaveRoom()" class="px-4 py-2.5 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10">Back to Multiplayer</button>
-      </div>
+
     </div>`;
   }
 
