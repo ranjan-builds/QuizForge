@@ -2012,6 +2012,10 @@ const Multiplayer = (() => {
     if (pendingHostRematch) { Utils.toast("A rematch invitation is already awaiting responses.", "warning"); return; }
     const settings = StorageService.getSettings();
     const nextQuiz = JSON.parse(JSON.stringify(quiz));
+    if (!quizReference && JSON.stringify(stripAnswers(nextQuiz)).length > 32 * 1024) {
+      Utils.toast("This quiz is too large to send directly. Select its GitHub Test Series version so players can fetch it by quiz ID.", "warning");
+      return;
+    }
     nextQuiz.questions = QuizUtils.prepareQuestions(nextQuiz.questions, { shuffleQuestions: false, shuffleOptions: Boolean(settings.shuffleOptions) });
     const eligible = [...hostConnections].filter(([conn, id]) => id && conn.open && players.get(id) && !players.get(id).isSpectator);
     const rematchId = Utils.generateId("rematch");
@@ -2076,7 +2080,8 @@ const Multiplayer = (() => {
       Utils.toast("Choose a saved quiz for the rematch.", "warning");
       return;
     }
-    startRematch(quiz);
+    const sharedSet = PreloadedQuestions.getQuizSets().find((item) => String(item.id) === String(quiz.id));
+    startRematch(quiz, sharedSet ? { path: sharedSet.path } : null);
   }
 
   function joinRoom(code, name, spectator = false) {
