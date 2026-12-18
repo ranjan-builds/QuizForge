@@ -2413,6 +2413,12 @@ const Multiplayer = (() => {
       heartbeatLastPongAt = Date.now();
       return;
     }
+    if (message.type === "rematch_offer") {
+      if (!message.rematchId || !message.quiz || !Array.isArray(message.quiz.questions) || !message.quiz.questions.length) return;
+      pendingGuestRematch = { id: String(message.rematchId), quiz: message.quiz, quizTitle: String(message.quizTitle || message.quiz.title || "New quiz"), hostName: String(message.hostName || "Host"), roomCode: String(message.roomCode || roomCode), questionCount: Number(message.questionCount) || message.quiz.questions.length };
+      if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
+      return;
+    }
     if (message.type === "snapshot") {
       if (message.quizRef) {
         networkState = "handshaking";
@@ -2460,6 +2466,11 @@ const Multiplayer = (() => {
           connection.send({ type: "ended_ack" });
       }
     } else if (message.type === "start") {
+      if (message.rematchId && pendingGuestRematch?.id === message.rematchId && message.quiz) {
+        canonicalQuiz = message.quiz; publicQuiz = message.quiz;
+        roomQuizReference = null; roomQuestionOrder = null; roomQuestionOrderApplied = false;
+        pendingGuestRematch = null;
+      }
       if (message.questionOrder && canonicalQuiz && !roomQuestionOrderApplied) {
         try { applyRoomQuestionOrder(message.questionOrder); }
         catch (error) { Utils.toast(error.message || "The host's question order is invalid.", "error"); return; }
@@ -3191,7 +3202,7 @@ const Multiplayer = (() => {
   function renderView() {
     if (status === "playing" && publicQuiz) return renderGame();
     if (status === "ended" && canonicalQuiz)
-      return `${renderResults()}${renderRematchDialog()}`;
+      return `${renderResults()}${renderRematchDialog()}${renderGuestRematchDialog()}`;
     if (role && status === "closed") {
       return `<div class="multiplayer-view max-w-xl mx-auto surface-card rounded-xl p-8 text-center space-y-4">
         <i data-lucide="wifi-off" class="w-8 h-8 text-rose-400 mx-auto"></i>
@@ -3477,6 +3488,35 @@ const Multiplayer = (() => {
     </div>`;
   }
 
+  function acceptGuestRematch() {
+    if (!pendingGuestRematch || role !== "guest" || !connection?.open) return;
+    connection.send({ type: "rematch_accept", rematchId: pendingGuestRematch.id });
+    Utils.toast("Rematch accepted. Waiting for the host to start the new round.", "success");
+  }
+
+  function declineGuestRematch() {
+    if (!pendingGuestRematch || role !== "guest") return;
+    if (connection?.open) connection.send({ type: "rematch_decline", rematchId: pendingGuestRematch.id });
+    pendingGuestRematch = null; App.renderCurrentView(); Utils.toast("Rematch declined.", "info");
+  }
+
+  function renderGuestRematchDialog() {
+    if (!pendingGuestRematch || role !== "guest" || status !== "ended") return "";
+    const offer = pendingGuestRematch;
+    return `<div class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="guest-rematch-title">
+      <div class="surface-card w-full max-w-md rounded-2xl border border-emerald-500/30 p-5 sm:p-6 shadow-2xl space-y-4">
+        <div class="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center"><i data-lucide="refresh-cw" class="w-5 h-5"></i></div>
+        <div><p class="text-[11px] uppercase tracking-wider font-semibold text-emerald-400">Rematch invitation</p><h2 id="guest-rematch-title" class="text-xl font-semibold mt-1">Play another round?</h2><p class="text-sm text-muted-theme mt-1">The host has invited you to a new quiz in the same room.</p></div>
+        <dl class="rounded-xl surface-subtle p-3 space-y-2 text-sm">
+          <div class="flex justify-between gap-3"><dt class="text-muted-theme">Quiz</dt><dd class="font-semibold text-right break-words">${Utils.escapeHTML(offer.quizTitle)}</dd></div>
+          <div class="flex justify-between gap-3"><dt class="text-muted-theme">Host</dt><dd class="font-medium text-right">${Utils.escapeHTML(offer.hostName)}</dd></div>
+          <div class="flex justify-between gap-3"><dt class="text-muted-theme">Room</dt><dd class="font-mono font-semibold">${Utils.escapeHTML(offer.roomCode)}</dd></div>
+          <div class="flex justify-between gap-3"><dt class="text-muted-theme">Questions</dt><dd class="font-medium">${offer.questionCount}</dd></div>
+        </dl>
+        <div class="grid grid-cols-2 gap-2"><button onclick="Multiplayer.declineGuestRematch()" class="px-3 py-3 rounded-xl border border-theme text-sm font-semibold hover:bg-zinc-500/10">Decline</button><button onclick="Multiplayer.acceptGuestRematch()" class="px-3 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold">Accept Rematch</button></div>
+      </div>
+    </div>`;
+  }
   function startSameQuizRematch() {
     if (!canonicalQuiz) {
       Utils.toast("The current quiz is unavailable for a rematch.", "error");
@@ -3542,6 +3582,8 @@ const Multiplayer = (() => {
     createSelectedRoom,
     openRematchDialog,
     closeRematchDialog,
+    acceptGuestRematch,
+    declineGuestRematch,
     startSavedRematch,
     startPreloadedRematch,
     startSameQuizRematch,
