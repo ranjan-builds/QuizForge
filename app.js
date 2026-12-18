@@ -2015,7 +2015,7 @@ const Multiplayer = (() => {
     nextQuiz.questions = QuizUtils.prepareQuestions(nextQuiz.questions, { shuffleQuestions: false, shuffleOptions: Boolean(settings.shuffleOptions) });
     const eligible = [...hostConnections].filter(([conn, id]) => id && conn.open && players.get(id) && !players.get(id).isSpectator);
     const rematchId = Utils.generateId("rematch");
-    pendingHostRematch = { id: rematchId, quiz: nextQuiz, quizReference, optionOrders: buildOptionOrders(quiz.questions, nextQuiz.questions), acceptedIds: new Set(), respondedIds: new Set(), expectedIds: new Set(eligible.map(([, id]) => id)) };
+    pendingHostRematch = { id: rematchId, quiz: nextQuiz, quizReference, fingerprint: quizContentFingerprint(quiz), optionOrders: buildOptionOrders(quiz.questions, nextQuiz.questions), acceptedIds: new Set(), respondedIds: new Set(), expectedIds: new Set(eligible.map(([, id]) => id)) };
     clearInterval(endBroadcastTimer); endBroadcastTimer = null;
     rematchDialogOpen = false;
     eligible.forEach(([conn]) => {
@@ -2034,7 +2034,7 @@ const Multiplayer = (() => {
     shuffleQuestions = Boolean(settings.shuffleQuestions);
     roomQuizReference = pending.quizReference ? {
       kind: "github-test-series", quizId: String(canonicalQuiz.id || ""),
-      path: String(pending.quizReference.path || ""), fingerprint: quizContentFingerprint(canonicalQuiz),
+      path: String(pending.quizReference.path || ""), fingerprint: pending.fingerprint,
       questionCount: canonicalQuiz.questions.length,
       optionOrders: pending.optionOrders,
     } : null;
