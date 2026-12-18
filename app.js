@@ -2539,7 +2539,6 @@ const Multiplayer = (() => {
         : leaderboard;
       status = "ended";
       clearInterval(timerInterval);
-      clearInterval(timerInterval);
       // Render the result view before acknowledging delivery. Repeated end
       // broadcasts also refresh the view instead of returning early.
       if (App.getCurrentRoute() === "multiplayer" && canonicalQuiz) {
