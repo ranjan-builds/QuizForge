@@ -3285,7 +3285,7 @@ const Multiplayer = (() => {
           <div class="p-4 rounded-lg surface-subtle flex flex-wrap items-center justify-between gap-3">
 
             <div><p class="text-sm font-medium">${Utils.escapeHTML(canonicalQuiz?.title || publicQuiz?.title || "Quiz room")}</p><p class="text-xs text-muted-theme mt-1">${role === "host" ? `${canonicalQuiz?.questions.length || 0} questions · ${playerName}` : `${playerName}${isSpectator ? " · Spectator" : ""}`}</p></div>
-            ${role === "host" ? `<div class="flex gap-2"><button onclick="Multiplayer.toggleRoomLock()" class="px-3 py-2 rounded-lg text-xs border border-theme">${roomLocked ? "Unlock Room" : "Lock Room"}</button><button onclick="Multiplayer.startQuiz()" ${networkState !== "connected" ? "disabled" : ""} class="px-4 py-2.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50">Start Quiz</button><label class="flex items-center gap-1.5 text-[11px] text-muted-theme"><input type="checkbox" ${shuffleQuestions ? "checked" : ""} onchange="Multiplayer.toggleShuffleQuestions(this.checked)" /> Shuffle questions for this room</label></div>` : isSpectator ? `<span class="text-xs text-amber-400">Spectator · Watching only</span>` : `<span class="text-xs font-medium ${networkState === "connected" ? "text-emerald-500" : "text-amber-500"}">${networkState === "connected" ? "Connected to room" : "Connecting to room…"}</span>`}
+            ${role === "host" ? `<div class="flex gap-2"><button onclick="Multiplayer.toggleRoomLock()" class="px-3 py-2 rounded-lg text-xs border border-theme">${roomLocked ? "Unlock Room" : "Lock Room"}</button><button onclick="Multiplayer.startQuiz()" ${networkState !== "connected" ? "disabled" : ""} class="px-4 py-2.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50">Start Quiz</button></div>` : isSpectator ? `<span class="text-xs text-amber-400">Spectator · Watching only</span>` : `<span class="text-xs font-medium ${networkState === "connected" ? "text-emerald-500" : "text-amber-500"}">${networkState === "connected" ? "Connected to room" : "Connecting to room…"}</span>`}
           </div>
           <section><div class="flex items-center justify-between mb-3"><h3 class="text-xs font-semibold uppercase tracking-wider text-muted-theme">Players</h3><span class="text-xs text-muted-theme">${progressLeaderboardForView().length} joined</span></div>${renderLeaderboard()}</section>
           ${role === "host" ? '<p class="text-[11px] text-muted-theme">The quiz starts with a synchronized timer. Scores and correct answers stay hidden until the room ends.</p>' : ""}
@@ -5295,10 +5295,12 @@ const App = (() => {
                 </select>
               </div>
 
-              <div class="flex items-center gap-2">
-                <label class="px-3 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 cursor-pointer inline-flex items-center gap-1.5">
-                  <i data-lucide="upload" class="w-3.5 h-3.5"></i>
-                  <span>Import JSON</span>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="App.openPasteQuizJSON()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold bg-indigo-500/10 text-indigo-400 hover:bg-indigo-500/20 transition-colors">
+                  <i data-lucide="clipboard-paste" class="w-3.5 h-3.5"></i><span>Paste JSON</span>
+                </button>
+                <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold bg-zinc-500/10 text-muted-theme hover:bg-zinc-500/15 cursor-pointer transition-colors">
+                  <i data-lucide="file-up" class="w-3.5 h-3.5"></i><span>Import file</span>
                   <input type="file" accept=".json" class="hidden" onchange="App.importQuizJSON(event)" />
                 </label>
               </div>
@@ -5335,6 +5337,9 @@ const App = (() => {
                             </button>
                             <button onclick="App.exportSingleQuizJSON('${q.id}')" class="p-1.5 rounded-lg hover:bg-zinc-500/10 text-muted-theme" title="Export JSON">
                               <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button onclick="App.commitSavedQuizToGitHub('${q.id}')" class="p-1.5 rounded-lg hover:bg-emerald-500/10 text-emerald-500" title="Commit to GitHub">
+                              <i data-lucide="github" class="w-3.5 h-3.5"></i>
                             </button>
                             <button onclick="App.confirmDeleteQuiz('${q.id}')" class="p-1.5 rounded-lg hover:bg-rose-500/10 text-rose-400" title="Delete">
                               <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
@@ -5878,16 +5883,8 @@ const App = (() => {
     const reader = new FileReader();
     reader.onload = (e) => {
       try {
-        const parsed = JSON.parse(e.target.result);
-        if (
-          !parsed ||
-          !Array.isArray(parsed.questions) ||
-          parsed.questions.length === 0
-        ) {
-          throw new Error("Invalid quiz JSON structure.");
-        }
-        parsed.id = Utils.generateId("quiz");
-        parsed.createdAt = new Date().toISOString();
+        const parsed = validateImportedQuiz(JSON.parse(e.target.result));
+        if (StorageService.getQuizzes().some((item) => item.id === parsed.id)) parsed.id = Utils.generateId("quiz");
         StorageService.saveQuiz(parsed);
         renderCurrentView();
         Utils.toast(`Imported "${parsed.title}"!`, "success");
@@ -5896,6 +5893,123 @@ const App = (() => {
       }
     };
     reader.readAsText(file);
+  }
+
+  function openPasteQuizJSON() {
+    Utils.openModal({
+      title: "Paste Quiz JSON",
+      bodyHTML: `<p class="text-xs text-muted-theme mb-3">Paste a QuizForge quiz JSON object. It will be validated and saved only in this browser.</p>
+        <textarea id="paste-quiz-json" rows="12" spellcheck="false" placeholder='{"title":"My Quiz","subject":"General","questions":[...]}' class="w-full px-3 py-2.5 rounded-xl surface-subtle border border-theme text-xs font-mono resize-y"></textarea>`,
+      confirmText: "Validate & Save",
+      onConfirm: () => savePastedQuizJSON(),
+    });
+  }
+
+  function validateImportedQuiz(parsed) {
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) ||
+        !Array.isArray(parsed.questions) || parsed.questions.length === 0) {
+      throw new Error("Invalid quiz JSON: expected an object with a non-empty questions array.");
+    }
+    if (parsed.questions.some((q) => !q || typeof q !== "object" || typeof q.question !== "string" || !q.question.trim())) {
+      throw new Error("Each question must be an object with a non-empty question field.");
+    }
+    const quiz = { ...parsed };
+    quiz.title = String(quiz.title || "Imported Quiz").trim();
+    quiz.subject = String(quiz.subject || "General").trim();
+    quiz.difficulty = String(quiz.difficulty || "Mixed");
+    quiz.language = String(quiz.language || "English");
+    quiz.id = quiz.id ? String(quiz.id) : Utils.generateId("quiz");
+    quiz.createdAt = quiz.createdAt || new Date().toISOString();
+    return quiz;
+  }
+
+  function savePastedQuizJSON() {
+    try {
+      const raw = document.getElementById("paste-quiz-json")?.value || "";
+      if (!raw.trim()) throw new Error("Paste the quiz JSON first.");
+      const quiz = validateImportedQuiz(JSON.parse(raw));
+      if (StorageService.getQuizzes().some((item) => item.id === quiz.id)) {
+        quiz.id = Utils.generateId("quiz");
+      }
+      StorageService.saveQuiz(quiz);
+      renderCurrentView();
+      Utils.toast(`Saved "${quiz.title}" to this device.`, "success");
+    } catch (error) {
+      Utils.toast(error.message || "Could not parse quiz JSON.", "error");
+    }
+  }
+
+  function safeGitHubPathPart(value, fallback) {
+    return String(value || fallback).trim()
+      .replace(/\\/g, "/").split("/").filter(Boolean)
+      .map((part) => part.replace(/[^a-z0-9_-]/gi, "_").replace(/^_+|_+$/g, "").toLowerCase())
+      .filter(Boolean).join("/");
+  }
+
+  function commitSavedQuizToGitHub(quizId) {
+    const quiz = StorageService.getQuizzes().find((item) => item.id === quizId);
+    if (!quiz) return Utils.toast("Saved quiz not found.", "error");
+    const folder = safeGitHubPathPart(quiz.subject || "general", "general");
+    const filename = safeGitHubPathPart(quiz.title || "quiz", "quiz").replace(/\\//g, "_");
+    Utils.openModal({
+      title: "Commit Quiz to GitHub",
+      bodyHTML: `<p class="text-xs text-muted-theme mb-3">Commit this quiz to <strong>ranjan-builds/QuizForgeQuestions</strong>. Use a fine-grained token restricted to this repository with Contents: Read and write. The token is used only for this commit and is never saved.</p>
+        <label class="block text-xs font-medium mb-1.5">Folder path</label>
+        <input id="quiz-github-folder" value="${Utils.escapeHTML(folder)}" placeholder="e.g. Geography/India" class="w-full px-3 py-2 rounded-lg surface-subtle border border-theme text-sm mb-3" />
+        <label class="block text-xs font-medium mb-1.5">Filename</label>
+        <div class="flex items-center gap-2 mb-3"><input id="quiz-github-filename" value="${Utils.escapeHTML(filename)}" placeholder="quiz-name" class="min-w-0 flex-1 px-3 py-2 rounded-lg surface-subtle border border-theme text-sm" /><span class="text-xs text-muted-theme">.json</span></div>
+        <label class="block text-xs font-medium mb-1.5">GitHub fine-grained token</label>
+        <input id="quiz-github-token" type="password" autocomplete="off" placeholder="github_pat_…" class="w-full px-3 py-2 rounded-lg surface-subtle border border-theme text-sm" />
+        <p class="text-[11px] text-amber-500 mt-2">Do not paste a token with broad account permissions. Never hard-code it into QuizForge.</p>`,
+      confirmText: "Commit file",
+      onConfirm: () => { void commitQuizGitHubRequest(quiz); },
+    });
+  }
+
+  async function commitQuizGitHubRequest(quiz) {
+    const folder = safeGitHubPathPart(document.getElementById("quiz-github-folder")?.value, "General");
+    const filename = safeGitHubPathPart(document.getElementById("quiz-github-filename")?.value, "quiz").replace(/\\//g, "_");
+    const token = document.getElementById("quiz-github-token")?.value.trim();
+    if (!token) return Utils.toast("Enter a fine-grained GitHub token to commit.", "warning");
+    if (!filename) return Utils.toast("Enter a valid JSON filename.", "warning");
+    const path = `${folder ? folder + "/" : ""}${filename.endsWith(".json") ? filename : filename + ".json"}`;
+    const url = `https://api.github.com/repos/ranjan-builds/QuizForgeQuestions/contents/${path.split("/").map(encodeURIComponent).join("/")}`;
+    const headers = {
+      "Accept": "application/vnd.github+json",
+      "Authorization": `Bearer ${token}`,
+      "X-GitHub-Api-Version": "2022-11-28",
+      "Content-Type": "application/json",
+    };
+    try {
+      const existing = await fetch(url, { headers });
+      let sha;
+      if (existing.ok) sha = (await existing.json()).sha;
+      else if (existing.status !== 404) {
+        const detail = await existing.json().catch(() => ({}));
+        throw new Error(detail.message || `GitHub lookup failed (${existing.status}).`);
+      }
+      const bytes = new TextEncoder().encode(JSON.stringify(quiz, null, 2));
+      let binary = "";
+      bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
+      const response = await fetch(url, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify({
+          message: `Add quiz: ${quiz.title || filename}`,
+          content: btoa(binary),
+          ...(sha ? { sha } : {}),
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || `GitHub commit failed (${response.status}).`);
+      Utils.toast(`Committed ${path} to QuizForgeQuestions.`, "success");
+      if (result.content?.html_url) window.open(result.content.html_url, "_blank", "noopener");
+    } catch (error) {
+      Utils.toast(error.message || "Could not commit quiz to GitHub.", "error");
+    } finally {
+      const tokenInput = document.getElementById("quiz-github-token");
+      if (tokenInput) tokenInput.value = "";
+    }
   }
 
   function importFullBackup(event) {
@@ -6127,6 +6241,8 @@ const App = (() => {
     confirmDeleteQuiz,
     exportSingleQuizJSON,
     importQuizJSON,
+    openPasteQuizJSON,
+    commitSavedQuizToGitHub,
     importFullBackup,
     setSavedSearch,
     setSavedSubject,
