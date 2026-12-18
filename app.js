@@ -3026,29 +3026,13 @@ const Multiplayer = (() => {
 
   function toggleQuestionGrid() { showQuestionGrid = !showQuestionGrid; App.renderCurrentView(); }
 
-  function launchReactionConfetti(emoji) {
-    const layer = document.createElement("div");
-    layer.className = "reaction-confetti-layer";
-    layer.setAttribute("aria-hidden", "true");
-    const pieces = ["✦", "✧", "●", "■", "◆", emoji];
-    for (let index = 0; index < 34; index++) {
-      const piece = document.createElement("span");
-      piece.className = "reaction-confetti-piece";
-      piece.textContent = pieces[Math.floor(Math.random() * pieces.length)];
-      piece.style.setProperty("--x", Math.random() * 100 + "vw");
-      piece.style.setProperty("--size", (10 + Math.random() * 16) + "px");
-      piece.style.setProperty("--duration", (1.6 + Math.random() * 1.2) + "s");
-      piece.style.setProperty("--delay", (Math.random() * 0.35) + "s");
-      piece.style.setProperty("--drift", ((Math.random() - 0.5) * 150) + "px");
-      piece.style.setProperty("--rotation", (Math.random() * 360) + "deg");
-      layer.appendChild(piece);
-    }
-    document.body.appendChild(layer);
-    window.setTimeout(() => layer.remove(), 3300);
-  }
-
   function showReaction(name, emoji) {
-    launchReactionConfetti(emoji);
+    if (!document.getElementById("quizforge-reaction-motion-style")) {
+      const style = document.createElement("style");
+      style.id = "quizforge-reaction-motion-style";
+      style.textContent = "@keyframes qfReactionPop{0%{opacity:0;transform:translateY(9px) scale(.92)}65%{opacity:1;transform:translateY(-2px) scale(1.02)}100%{opacity:1;transform:translateY(0) scale(1)}}.qf-reaction-pop{animation:qfReactionPop .32s cubic-bezier(.2,.8,.2,1) both;will-change:transform,opacity}@media(prefers-reduced-motion:reduce){.qf-reaction-pop{animation:none}}";
+      document.head.appendChild(style);
+    }
     const item = {
       id: Utils.generateId("reaction"),
       name: String(name || "Player").slice(0, 40),
@@ -3410,7 +3394,7 @@ const Multiplayer = (() => {
         <div class="w-full sm:w-auto flex flex-wrap items-center justify-between sm:justify-end gap-2"><button type="button" onclick="App.toggleFullscreen()" class="px-3 py-2 rounded-lg border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5 text-xs font-medium" title="Toggle Focus Mode" aria-label="Toggle Focus Mode"><i data-lucide="maximize-2" class="w-4 h-4"></i><span>Focus Mode</span></button><div class="multiplayer-timer-badge flex items-center gap-2 px-3 py-2 rounded-lg surface-subtle font-mono text-sm"><i data-lucide="timer" class="multiplayer-accent-text w-4 h-4"></i><span id="multiplayer-timer">${Utils.formatDuration(Math.max(0, Math.ceil((deadlineAt - Date.now()) / 1000)))}</span></div>${renderNetworkStatus(true)}</div>
       </div>
       <div class="quiz-progress-track" role="progressbar" aria-label="Quiz progress" aria-valuemin="0" aria-valuemax="${quiz.questions.length}" aria-valuenow="${gameIndex + 1}"><div class="quiz-progress-fill" style="width:${Math.round(((gameIndex + 1) / quiz.questions.length) * 100)}%"></div></div>
-      <div class="space-y-1" aria-live="polite">${reactionFeed.map((reaction) => `<div class="inline-flex items-center gap-2 px-3 py-2 mr-2 rounded-full surface-card border border-theme text-sm"><span aria-hidden="true">${reaction.emoji}</span><span>${Utils.escapeHTML(reaction.name)} reacted</span></div>`).join("")}</div>
+      <div class="flex flex-wrap items-start gap-2 min-h-0" aria-live="polite" aria-label="Player reactions">${reactionFeed.map((reaction) => `<div class="qf-reaction-pop inline-flex items-center gap-2.5 px-3 py-2 mr-1 rounded-2xl surface-card border border-theme shadow-sm text-sm"><span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-indigo-500/10 text-2xl" aria-hidden="true">${reaction.emoji}</span><span class="min-w-0"><span class="block text-[10px] uppercase tracking-wide text-muted-theme">Reaction</span><span class="block font-semibold truncate max-w-[150px]">${Utils.escapeHTML(reaction.name)}</span></span></div>`).join("")}</div>
       ${role === "host" ? `<div class="flex flex-wrap gap-2"><button onclick="Multiplayer.${isPaused ? "resumeQuiz" : "pauseQuiz"}()" class="px-3 py-2 rounded-lg text-xs border border-theme">${isPaused ? "Resume Quiz" : "Pause Quiz"}</button><button onclick="Multiplayer.confirmEndQuiz()" class="px-3 py-2 rounded-lg text-xs border border-rose-500/40 text-rose-400">End Quiz</button></div>` : ""}
       <div class="multiplayer-game-layout">
         <section class="multiplayer-game-main surface-card rounded-xl p-5 sm:p-7 space-y-6">
@@ -3655,7 +3639,6 @@ const Multiplayer = (() => {
           <div><p class="text-[11px] uppercase tracking-wider font-semibold text-emerald-400">Same room - Same players</p><h2 id="rematch-dialog-title" class="text-xl font-semibold mt-1">Host a Rematch</h2><p class="text-xs text-muted-theme mt-1">Replay this quiz or choose another saved quiz.</p></div>
           <button type="button" onclick="Multiplayer.closeRematchDialog()" aria-label="Close rematch dialog" class="p-2 rounded-lg border border-theme hover:bg-zinc-500/10"><i data-lucide="x" class="w-4 h-4"></i></button>
         </div>
-        <button type="button" onclick="Multiplayer.startSameQuizRematch()" class="w-full px-4 py-3 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Rematch with the same quiz</button>
         <div class="${TestSeriesAccess.isOwner() ? "grid grid-cols-2" : "grid grid-cols-1"} gap-2">
           <button type="button" onclick="Multiplayer.setHostQuizMode(&quot;saved&quot;)" ${quizzes.length ? "" : "disabled"} class="px-2 py-2.5 rounded-xl text-[11px] sm:text-xs font-semibold border ${hostQuizMode === "saved" ? "border-emerald-500 bg-emerald-500/10 text-emerald-400" : "border-theme text-muted-theme"} disabled:opacity-40">Saved</button>
           ${TestSeriesAccess.isOwner() ? `<button type="button" onclick="Multiplayer.setHostQuizMode(&quot;preloaded&quot;)" class="px-2 py-2.5 rounded-xl text-[11px] sm:text-xs font-semibold border ${showPreloaded ? "border-emerald-500 bg-emerald-500/10 text-emerald-400" : "border-theme text-muted-theme"}">Test Series</button>` : ""}
