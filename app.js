@@ -1670,7 +1670,7 @@ const Multiplayer = (() => {
 
   function handlePeerNetwork(peerInstance) {
     peerInstance.on("disconnected", () => {
-      if (peer !== peerInstance || status === "ended") return;
+      if (peer !== peerInstance || (status === "ended" && !pendingGuestRematch)) return;
       // Signaling and WebRTC data channels are separate; preserve a live room.
       setNetworkState(hasActiveRoomConnection() ? "connected" : "reconnecting");
       retrySignaling(peerInstance);
@@ -1682,7 +1682,7 @@ const Multiplayer = (() => {
       clearTimeout(reconnectTimer);
       reconnectTimer = null;
       signalingReconnectAttempts = 0;
-      if (role === "guest" && status !== "ended") {
+      if (role === "guest" && (status !== "ended" || pendingGuestRematch)) {
         if (connection?.open) {
           setNetworkState("connected");
         } else {
@@ -2106,7 +2106,7 @@ const Multiplayer = (() => {
   }
 
   function connectToHost() {
-    if (role !== "guest" || status === "ended") return;
+    if (role !== "guest" || (status === "ended" && !pendingGuestRematch)) return;
     if (navigator.onLine === false) {
       setNetworkState("reconnecting");
       return;
@@ -2126,7 +2126,7 @@ const Multiplayer = (() => {
     }
     connection = nextConnection;
     const abandonAttempt = (reason) => {
-      if (connection !== nextConnection || role !== "guest" || status === "ended") return;
+      if (connection !== nextConnection || role !== "guest" || (status === "ended" && !pendingGuestRematch)) return;
       clearTimeout(connectionAttemptTimer);
       clearTimeout(handshakeTimer);
       connection = null;
@@ -2143,6 +2143,7 @@ const Multiplayer = (() => {
       networkState = "handshaking";
       try {
         nextConnection.send({ type: "join", playerId, name: playerName, answers, completionMs, spectator: isSpectator });
+        if (pendingGuestRematch?.acceptRequested) nextConnection.send({ type: "rematch_accept", rematchId: pendingGuestRematch.id });
       } catch (error) {
         abandonAttempt("join handshake send failed");
         return;
@@ -2160,7 +2161,7 @@ const Multiplayer = (() => {
       clearTimeout(connectionAttemptTimer);
       clearTimeout(handshakeTimer);
       connection = null;
-      if (status !== "ended") { setNetworkState("reconnecting"); scheduleGuestReconnect(); }
+      if (status !== "ended" || pendingGuestRematch) { setNetworkState("reconnecting"); scheduleGuestReconnect(); }
     });
     nextConnection.on("error", (error) => {
       console.error("Multiplayer data connection failed:", error);
@@ -2169,7 +2170,7 @@ const Multiplayer = (() => {
   }
 
   function scheduleGuestReconnect() {
-    if (role !== "guest" || status === "ended" || reconnectTimer) return;
+    if (role !== "guest" || (status === "ended" && !pendingGuestRematch) || reconnectTimer) return;
     if (navigator.onLine === false) {
       setNetworkState("reconnecting");
       return;
@@ -2187,7 +2188,7 @@ const Multiplayer = (() => {
   }
 
   function retryConnection() {
-    if (!role || status === "ended") return;
+    if (!role || (status === "ended" && !(role === "guest" && pendingGuestRematch))) return;
     if (navigator.onLine === false) {
       setNetworkState("reconnecting");
       Utils.toast("Your device is offline. QuizForge will retry when you're back online.", "info");
@@ -2225,7 +2226,7 @@ const Multiplayer = (() => {
           otherId === id && otherConnection.open,
       );
       if (player) player.connected = stillConnected;
-      if (pendingHostRematch && !stillConnected) respondToRematch(id, false);
+      // Keep a pending rematch invitation alive across a guest disconnect.
       publishProgress();
       if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
     });
@@ -2280,6 +2281,9 @@ const Multiplayer = (() => {
       hostConnections.set(conn, id);
       // Send the room snapshot immediately after the join handshake.
       sendSnapshot(conn);
+      if (pendingHostRematch && pendingHostRematch.expectedIds.has(id)) {
+        void sendRoomMessage(conn, { type: "rematch_offer", rematchId: pendingHostRematch.id, quiz: stripAnswers(pendingHostRematch.quiz), quizTitle: pendingHostRematch.quiz.title || "Untitled quiz", hostName: playerName, roomCode, questionCount: pendingHostRematch.quiz.questions.length });
+      }
       if (status === "ended") scheduleEndBroadcast();
       publishProgress();
       if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
@@ -2423,7 +2427,8 @@ const Multiplayer = (() => {
     }
     if (message.type === "rematch_offer") {
       if (!message.rematchId || !message.quiz || !Array.isArray(message.quiz.questions) || !message.quiz.questions.length) return;
-      pendingGuestRematch = { id: String(message.rematchId), quiz: message.quiz, quizTitle: String(message.quizTitle || message.quiz.title || "New quiz"), hostName: String(message.hostName || "Host"), roomCode: String(message.roomCode || roomCode), questionCount: Number(message.questionCount) || message.quiz.questions.length };
+      const previousOffer = pendingGuestRematch;
+      pendingGuestRematch = { id: String(message.rematchId), quiz: message.quiz, quizTitle: String(message.quizTitle || message.quiz.title || "New quiz"), hostName: String(message.hostName || "Host"), roomCode: String(message.roomCode || roomCode), questionCount: Number(message.questionCount) || message.quiz.questions.length, acceptRequested: previousOffer?.id === String(message.rematchId) && Boolean(previousOffer.acceptRequested) };
       if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
       return;
     }
@@ -3518,9 +3523,24 @@ const Multiplayer = (() => {
   }
 
   function acceptGuestRematch() {
-    if (!pendingGuestRematch || role !== "guest" || !connection?.open) return;
-    connection.send({ type: "rematch_accept", rematchId: pendingGuestRematch.id });
-    Utils.toast("Rematch accepted. Waiting for the host to start the new round.", "success");
+    if (!pendingGuestRematch || role !== "guest") return;
+    pendingGuestRematch.acceptRequested = true;
+    if (connection?.open) {
+      try {
+        connection.send({ type: "rematch_accept", rematchId: pendingGuestRematch.id });
+        Utils.toast("Rematch accepted. Waiting for the host to start the new round.", "success");
+      } catch (error) {
+        console.warn("Could not send rematch acceptance; reconnecting:", error);
+        connection = null;
+        if (peer?.disconnected) retrySignaling(peer);
+        else connectToHost();
+        Utils.toast("Connection interrupted. Your acceptance will be sent after reconnecting.", "warning");
+      }
+      return;
+    }
+    if (peer?.disconnected) retrySignaling(peer);
+    else connectToHost();
+    Utils.toast("Reconnecting to send your rematch acceptance…", "info");
   }
 
   function declineGuestRematch() {
