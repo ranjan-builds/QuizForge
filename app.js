@@ -2526,25 +2526,37 @@ const Multiplayer = (() => {
       } else if (message.questionOrder && canonicalQuiz && !roomQuestionOrderApplied) {
         try { applyRoomQuestionOrder(message.questionOrder); } catch (error) { console.warn(error); }
       }
-      if (status === "ended") {
-        if (connection?.open)
-          connection.send({ type: "ended_ack" });
-        return;
-      }
+      const wasAlreadyEnded = status === "ended";
       canonicalQuiz = message.quiz || canonicalQuiz;
       publicQuiz = canonicalQuiz ? stripAnswers(canonicalQuiz) : publicQuiz;
       flushTextAnswer();
-      answers = { ...safeAnswers(message.answers), ...answers };
+      // The host's final answer snapshot is authoritative for this player.
+      answers = safeAnswers(message.answers);
       completionMs =
         normalizeCompletion(message.completionMs) ?? completionMs;
       leaderboard = Array.isArray(message.leaderboard)
         ? message.leaderboard
-        : [];
+        : leaderboard;
       status = "ended";
       clearInterval(timerInterval);
-      if (connection?.open)
-        connection.send({ type: "ended_ack" });
-      Utils.toast("The quiz has ended. Scores and answers are now revealed.", "success");
+      clearInterval(timerInterval);
+      // Render the result view before acknowledging delivery. Repeated end
+      // broadcasts also refresh the view instead of returning early.
+      if (App.getCurrentRoute() === "multiplayer" && canonicalQuiz) {
+        try {
+          App.renderCurrentView();
+        } catch (error) {
+          console.error("Could not render multiplayer results:", error);
+          return;
+        }
+      }
+      if (connection?.open) {
+        try { connection.send({ type: "ended_ack" }); }
+        catch (error) { console.warn("Could not acknowledge quiz results:", error); }
+      }
+      if (!wasAlreadyEnded)
+        Utils.toast("The quiz has ended. Scores and answers are now revealed.", "success");
+      return;
     } else if (message.type === "reaction") {
       if (REACTIONS.includes(message.emoji))
         showReaction(message.name, message.emoji);
