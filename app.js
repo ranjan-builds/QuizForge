@@ -5338,8 +5338,8 @@ const App = (() => {
                             <button onclick="App.exportSingleQuizJSON('${q.id}')" class="p-1.5 rounded-lg hover:bg-zinc-500/10 text-muted-theme" title="Export JSON">
                               <i data-lucide="download" class="w-3.5 h-3.5"></i>
                             </button>
-                            <button onclick="App.commitSavedQuizToGitHub('${q.id}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 transition-colors" title="Commit this quiz to GitHub">
-                              <i data-lucide="git-commit-horizontal" class="w-4 h-4"></i><span>Commit</span>
+                            <button onclick="App.commitSavedQuizToGitHub('${q.id}')" class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 transition-colors" title="Commit this quiz to GitHub" aria-label="Commit this quiz to GitHub">
+                              <i data-lucide="git-commit" class="w-4 h-4"></i>
                             </button>
                             <button onclick="App.confirmDeleteQuiz('${q.id}')" class="p-1.5 rounded-lg hover:bg-rose-500/10 text-rose-400" title="Delete">
                               <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
@@ -5997,7 +5997,8 @@ const App = (() => {
       navigate("settings");
       return;
     }
-    const filename = String(quiz.title || "quiz").trim().replace(/[^a-z0-9_.-]/gi, "_").replace(/_+/g, "_").replace(/^_+|_+$/g, "").toLowerCase().replace(/\.json$/i, "") || "quiz";
+    const quizTitle = String(quiz.title || quiz.name || quiz.quizTitle || quiz.topic || quiz.subject || "quiz").trim();
+    const filename = quizTitle.replace(/[^a-z0-9_.-]/gi, "_").replace(/_+/g, "_").replace(/^_+|_+$/g, "").toLowerCase().replace(/\.json$/i, "") || "quiz";
     const defaultFolder = safeGitHubPathPart(quiz.subject || "General", "General");
     Utils.openModal({
       title: "Commit Quiz to GitHub",
@@ -6022,28 +6023,52 @@ const App = (() => {
       if (status) status.textContent = "No saved token. Add one in Settings.";
       return;
     }
-    try {
-      const response = await fetch("https://api.github.com/repos/ranjan-builds/QuizForgeQuestions/git/trees/main?recursive=1", {
-        headers: { "Accept": "application/vnd.github+json", "Authorization": `Bearer ${token}`, "X-GitHub-Api-Version": "2022-11-28" },
-      });
+    const headers = {
+      "Accept": "application/vnd.github+json",
+      "Authorization": `Bearer ${token}`,
+      "X-GitHub-Api-Version": "2022-11-28",
+    };
+    const apiRoot = "https://api.github.com/repos/ranjan-builds/QuizForgeQuestions/contents";
+    const folders = new Set();
+    const visited = new Set();
+    async function readDirectory(path) {
+      if (visited.has(path)) return;
+      visited.add(path);
+      const endpoint = path
+        ? `${apiRoot}/${path.split("/").map(encodeURIComponent).join("/")}?ref=main`
+        : `${apiRoot}?ref=main`;
+      const response = await fetch(endpoint, { headers });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.message || `Could not load folders (${response.status}).`);
-      const folders = [...new Set((data.tree || []).filter((entry) => entry.type === "tree").map((entry) => entry.path))].sort((a,b) => a.localeCompare(b));
-      if (data.truncated) throw new Error("Repository folder listing was truncated by GitHub.");
-      if (!folders.length) {
-        select.innerHTML = '<option value="">Repository root</option>';
-      } else {
-        select.innerHTML = '<option value="">Repository root</option>' + folders.map((folder) =>
-          `<option value="${Utils.escapeHTML(folder)}">${Utils.escapeHTML(folder)}</option>`
-        ).join("");
-        const match = folders.find((folder) => folder.toLowerCase() === String(preferredFolder || "").toLowerCase())
-          || folders.find((folder) => folder.toLowerCase().startsWith(String(preferredFolder || "").toLowerCase() + "/"));
-        if (match) select.value = match;
+      if (!response.ok) throw new Error(data.message || `Could not read repository folder (${response.status}).`);
+      if (!Array.isArray(data)) throw new Error("GitHub did not return a folder listing.");
+      for (const entry of data) {
+        if (entry.type === "dir") {
+          folders.add(entry.path);
+          await readDirectory(entry.path);
+        }
       }
-      if (status) status.textContent = `${folders.length} existing folder(s) loaded from GitHub.`;
+    }
+    try {
+      await readDirectory("");
+      const orderedFolders = [...folders].sort((a,b) => a.localeCompare(b));
+      if (!orderedFolders.length) {
+        select.innerHTML = '<option value="">Repository root</option>';
+        if (status) status.textContent = "No folders exist yet; the repository root is available.";
+        return;
+      }
+      select.innerHTML = orderedFolders.map((folder) =>
+        `<option value="${Utils.escapeHTML(folder)}">${Utils.escapeHTML(folder)}</option>`
+      ).join("");
+      const preferred = String(preferredFolder || "").toLowerCase();
+      const match = orderedFolders.find((folder) => folder.toLowerCase() === preferred)
+        || orderedFolders.find((folder) => folder.toLowerCase().endsWith("/" + preferred))
+        || orderedFolders.find((folder) => folder.toLowerCase().split("/").includes(preferred))
+        || orderedFolders[0];
+      select.value = match;
+      if (status) status.textContent = `${orderedFolders.length} existing folder(s) loaded. Selected: ${match}`;
     } catch (error) {
-      select.innerHTML = '<option value="">Repository root</option>';
-      if (status) status.textContent = `${error.message} You can still commit to the repository root.`;
+      select.innerHTML = '<option value="">Folder list unavailable</option>';
+      if (status) status.textContent = `${error.message} Check token Contents: Read permission and repository access.`;
     }
   }
 
