@@ -2180,7 +2180,7 @@ const Multiplayer = (() => {
     setNetworkState("reconnecting");
     reconnectTimer = setTimeout(() => {
       reconnectTimer = null;
-      if (role === "guest" && status !== "ended") {
+      if (role === "guest" && (status !== "ended" || pendingGuestRematch)) {
         if (peer?.disconnected) retrySignaling(peer);
         else connectToHost();
       }
@@ -3602,7 +3602,7 @@ const Multiplayer = (() => {
   }
   // Pause reconnect attempts while offline; resume when connectivity returns.
   window.addEventListener("offline", () => {
-    if (!role || status === "ended") return;
+    if (!role || (status === "ended" && !(role === "guest" && pendingGuestRematch))) return;
     if (role === "guest" && connection) {
       const staleConnection = connection;
       connection = null;
