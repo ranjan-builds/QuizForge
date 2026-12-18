@@ -1996,7 +1996,7 @@ const Multiplayer = (() => {
       const startMessage = {
         type: "start", remainingMs: deadlineAt - Date.now(), durationMs, leaderboard,
         ...(roomQuizReference ? { questionOrder: roomQuestionOrder } : {}),
-        ...(pendingHostRematch ? { quiz: publicQuiz, rematchId: pendingHostRematch.id } : {}),
+        ...(pendingHostRematch ? { ...(roomQuizReference ? { quizRef: roomQuizReference } : { quiz: publicQuiz }), rematchId: pendingHostRematch.id } : {}),
       };
       void sendRoomMessage(conn, startMessage);
     });
@@ -2005,7 +2005,7 @@ const Multiplayer = (() => {
     App.renderCurrentView();
   }
 
-  function startRematch(quiz) {
+  function startRematch(quiz, quizReference = null) {
     if (role !== "host" || status !== "ended" || !quiz?.questions?.length) {
       Utils.toast("Choose a valid quiz to start a rematch.", "warning"); return;
     }
@@ -2015,7 +2015,7 @@ const Multiplayer = (() => {
     nextQuiz.questions = QuizUtils.prepareQuestions(nextQuiz.questions, { shuffleQuestions: false, shuffleOptions: Boolean(settings.shuffleOptions) });
     const eligible = [...hostConnections].filter(([conn, id]) => id && conn.open && players.get(id) && !players.get(id).isSpectator);
     const rematchId = Utils.generateId("rematch");
-    pendingHostRematch = { id: rematchId, quiz: nextQuiz, acceptedIds: new Set(), respondedIds: new Set(), expectedIds: new Set(eligible.map(([, id]) => id)) };
+    pendingHostRematch = { id: rematchId, quiz: nextQuiz, quizReference, acceptedIds: new Set(), respondedIds: new Set(), expectedIds: new Set(eligible.map(([, id]) => id)) };
     clearInterval(endBroadcastTimer); endBroadcastTimer = null;
     rematchDialogOpen = false;
     eligible.forEach(([conn]) => {
@@ -2032,7 +2032,13 @@ const Multiplayer = (() => {
     canonicalQuiz = pending.quiz;
     const settings = StorageService.getSettings();
     shuffleQuestions = Boolean(settings.shuffleQuestions);
-    roomQuizReference = null; roomQuestionOrder = null; roomQuestionOrderApplied = false;
+    roomQuizReference = pending.quizReference ? {
+      kind: "github-test-series", quizId: String(canonicalQuiz.id || ""),
+      path: String(pending.quizReference.path || ""), fingerprint: quizContentFingerprint(canonicalQuiz),
+      questionCount: canonicalQuiz.questions.length,
+      optionOrders: buildOptionOrders(canonicalQuiz.questions, canonicalQuiz.questions),
+    } : null;
+    roomQuestionOrder = null; roomQuestionOrderApplied = false;
     publicQuiz = stripAnswers(canonicalQuiz); answers = {}; completionMs = null; gameIndex = 0;
     visitedQuestions = {}; reactionFeed = []; leaderboard = []; endedAcknowledgements = new Set();
     reactionTimers.forEach((timer) => clearTimeout(timer)); reactionTimers.clear();
@@ -2059,7 +2065,7 @@ const Multiplayer = (() => {
   async function startPreloadedRematch() {
     const path = document.getElementById("multiplayer-rematch-preloaded")?.value;
     if (!path) { Utils.toast("Choose a preloaded question set for the rematch.", "warning"); return; }
-    try { const quiz = await PreloadedQuestions.loadQuiz(path); startRematch(quiz); }
+    try { const quiz = await PreloadedQuestions.loadQuiz(path); startRematch(quiz, { path }); }
     catch (error) { console.error("Could not load preloaded rematch:", error); Utils.toast(error.message || "Could not load this preloaded quiz.", "error"); }
   }
 
@@ -2479,9 +2485,23 @@ const Multiplayer = (() => {
           connection.send({ type: "ended_ack" });
       }
     } else if (message.type === "start") {
-      if (message.rematchId && pendingGuestRematch?.id === message.rematchId && message.quiz) {
-        canonicalQuiz = message.quiz; publicQuiz = message.quiz;
-        roomQuizReference = null; roomQuestionOrder = null; roomQuestionOrderApplied = false;
+      if (message.rematchId && pendingGuestRematch?.id === message.rematchId) {
+        if (message.quizRef) {
+          networkState = "handshaking";
+          try {
+            await loadReferencedRoomQuiz(message.quizRef, message.questionOrder || null);
+            if (connection?.open) connection.send({ type: "quiz_ready", quizId: message.quizRef.quizId });
+          } catch (error) {
+            console.error("Could not load the rematch Test Series quiz:", error);
+            if (connection?.open) connection.send({ type: "quiz_load_failed", reason: error.message || "Quiz unavailable" });
+            networkState = "failed";
+            Utils.toast(error.message || "Could not load the selected rematch quiz.", "error");
+            return;
+          }
+        } else if (message.quiz) {
+          canonicalQuiz = message.quiz; publicQuiz = stripAnswers(message.quiz);
+          roomQuizReference = null; roomQuestionOrder = null; roomQuestionOrderApplied = false;
+        }
         pendingGuestRematch = null;
       }
       if (message.questionOrder && canonicalQuiz && !roomQuestionOrderApplied) {
