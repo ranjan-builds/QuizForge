@@ -5988,6 +5988,30 @@ const App = (() => {
     Utils.toast("Saved GitHub token removed from this browser.", "info");
   }
 
+  function getQuizGitHubTitle(quiz) {
+    const candidates = [
+      quiz?.title, quiz?.quizTitle, quiz?.name, quiz?.quizName,
+      quiz?.metadata?.title, quiz?.meta?.title, quiz?.config?.title,
+      quiz?.quiz?.title, quiz?.details?.title, quiz?.topicTitle,
+      quiz?.topic, quiz?.examName,
+    ];
+    const title = candidates.find((value) =>
+      typeof value === "string" && value.trim() &&
+      !/^(quiz|untitled quiz|saved quiz|imported quiz)$/i.test(value.trim())
+    );
+    return String(title || "Untitled Quiz").trim();
+  }
+
+  function githubQuizAccessHelp(statusCode, message = "") {
+    const lower = String(message).toLowerCase();
+    if (statusCode === 401) return "GitHub rejected this token. Replace it in Settings → GitHub Integration.";
+    if (statusCode === 403 || lower.includes("resource not accessible")) {
+      return "GitHub denied access. Create a fine-grained token with Resource owner: ranjan-builds, Repository access: Only select repositories → QuizForgeQuestions, and Repository permissions → Contents: Read and write (Metadata: Read is automatic). Save the new token in Settings.";
+    }
+    if (statusCode === 404) return "Repository or branch not found, or the token cannot see this private repository. Confirm the repository is ranjan-builds/QuizForgeQuestions and the default branch exists.";
+    return message || `GitHub request failed (${statusCode || "network"}).`;
+  }
+
   function commitSavedQuizToGitHub(quizId) {
     const quiz = StorageService.getQuizzes().find((item) => item.id === quizId);
     if (!quiz) return Utils.toast("Saved quiz not found.", "error");
@@ -5997,8 +6021,8 @@ const App = (() => {
       navigate("settings");
       return;
     }
-    const quizTitle = String(quiz.title || quiz.name || quiz.quizTitle || quiz.topic || quiz.subject || "quiz").trim();
-    const filename = quizTitle.replace(/[^a-z0-9_.-]/gi, "_").replace(/_+/g, "_").replace(/^_+|_+$/g, "").toLowerCase().replace(/\.json$/i, "") || "quiz";
+    const quizTitle = getQuizGitHubTitle(quiz);
+    const filename = quizTitle.replace(/[^a-z0-9_.-]/gi, "_").replace(/_+/g, "_").replace(/^_+|_+$/g, "").toLowerCase().replace(/\.json$/i, "") || "untitled_quiz";
     const defaultFolder = safeGitHubPathPart(quiz.subject || "General", "General");
     Utils.openModal({
       title: "Commit Quiz to GitHub",
@@ -6039,7 +6063,11 @@ const App = (() => {
         : `${apiRoot}?ref=main`;
       const response = await fetch(endpoint, { headers });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.message || `Could not read repository folder (${response.status}).`);
+      if (!response.ok) {
+        const error = new Error(data.message || `Could not read repository folder (${response.status}).`);
+        error.githubStatus = response.status;
+        throw error;
+      }
       if (!Array.isArray(data)) throw new Error("GitHub did not return a folder listing.");
       for (const entry of data) {
         if (entry.type === "dir") {
@@ -6068,7 +6096,8 @@ const App = (() => {
       if (status) status.textContent = `${orderedFolders.length} existing folder(s) loaded. Selected: ${match}`;
     } catch (error) {
       select.innerHTML = '<option value="">Folder list unavailable</option>';
-      if (status) status.textContent = `${error.message} Check token Contents: Read permission and repository access.`;
+      const detail = error.githubStatus ? githubQuizAccessHelp(error.githubStatus, error.message) : error.message;
+      if (status) status.textContent = detail;
     }
   }
 
@@ -6093,7 +6122,7 @@ const App = (() => {
       if (existing.ok) sha = (await existing.json()).sha;
       else if (existing.status !== 404) {
         const detail = await existing.json().catch(() => ({}));
-        throw new Error(detail.message || `GitHub lookup failed (${existing.status}).`);
+        throw new Error(githubQuizAccessHelp(existing.status, detail.message));
       }
       const bytes = new TextEncoder().encode(JSON.stringify(quiz, null, 2));
       let binary = "";
@@ -6108,7 +6137,7 @@ const App = (() => {
         }),
       });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.message || `GitHub commit failed (${response.status}).`);
+      if (!response.ok) throw new Error(githubQuizAccessHelp(response.status, result.message));
       Utils.toast(`Committed ${path} to QuizForgeQuestions.`, "success");
       if (result.content?.html_url) window.open(result.content.html_url, "_blank", "noopener");
     } catch (error) {
