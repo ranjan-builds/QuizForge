@@ -4344,9 +4344,9 @@ const App = (() => {
     // Highlight active nav item
     document.querySelectorAll(".nav-item").forEach((btn) => {
       const isMatch = btn.getAttribute("data-nav") === route;
-      btn.className = `nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+      btn.className = `nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-full text-sm font-medium transition-colors ${ 
         isMatch
-          ? "bg-indigo-600/15 text-indigo-500 border border-indigo-500/25"
+          ? "bg-indigo-500/10 text-indigo-400"
           : "text-muted-theme hover:bg-zinc-500/10 hover:text-zinc-900 dark:hover:text-zinc-100"
       }`;
     });
