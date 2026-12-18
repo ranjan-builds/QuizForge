@@ -53,11 +53,6 @@ const PreloadedQuestions = (() => {
     return JSON.parse(JSON.stringify(entry.quiz));
   }
 
-  function clearPrefetchedQuizCache() {
-    prefetchedQuizCache.clear();
-    prefetchedQuizCacheBytes = 0;
-  }
-
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({
     "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
   })[c]);
@@ -188,22 +183,12 @@ const PreloadedQuestions = (() => {
     return Number.isFinite(time) ? new Date(time).toISOString() : null;
   }
 
-  async function fetchGithubFileDate(path) {
-    // Used only when a quiz JSON has no valid createdAt value.
-    const url = `https://api.github.com/repos/${OWNER}/${REPO}/commits?path=${encodeURIComponent(path)}&per_page=1`;
-    const commits = await fetchJson(url, {
-      headers: { Accept: "application/vnd.github+json" },
-      cache: "no-store"
-    });
-    const date = commits?.[0]?.commit?.committer?.date ||
-      commits?.[0]?.commit?.author?.date;
-    return validDate(date);
-  }
-
   async function loadMetadata(file) {
     try {
       const quiz = await fetchQuestionJson(file.path);
       if (!quiz || !Array.isArray(quiz.questions)) throw new Error("Invalid question JSON");
+      quizCache.delete(file.path);
+      forgetPrefetchedQuiz(file.path);
       file.quizId = typeof quiz.id === "string" ? quiz.id : "";
       rememberPrefetchedQuiz(file.path, quiz);
       file.questionCount = quiz.questions.length;
@@ -229,22 +214,16 @@ const PreloadedQuestions = (() => {
         file.dateLabel = "Created";
         file.dateSource = "quiz-json";
       } else {
-        try {
-          const githubDate = await fetchGithubFileDate(file.path);
-          file.lastUpdated = githubDate;
-          file.dateLabel = githubDate ? "Last GitHub update" : "Date not set";
-          file.dateSource = githubDate ? "github-commit" : "none";
-        } catch (dateError) {
-          console.warn(`Could not fetch GitHub commit date for ${file.path}:`, dateError);
-          file.lastUpdated = null;
-          file.dateLabel = "Date not set";
-          file.dateSource = "none";
-        }
+        file.lastUpdated = null;
+        file.dateLabel = "Date not set";
+        file.dateSource = "none";
       }
       file.metadataLoaded = true;
+      file.needsMetadataRefresh = false;
+      file.metadataRefreshFailed = false;
     } catch (error) {
       console.warn(`Could not read metadata for ${file.path}:`, error);
-      file.metadataLoaded = false;
+      file.metadataRefreshFailed = true;
     }
   }
   async function sync(force = false) {
@@ -256,24 +235,20 @@ const PreloadedQuestions = (() => {
     if (refresh) { refresh.disabled = true; refresh.classList.add("opacity-60"); }
     try {
       const index = await fetchQuestionIndex();
-      if (force) {
-        quizCache.clear();
-        clearPrefetchedQuizCache();
-      }
       const previous = new Map(files.map(file => [file.path, file]));
       files = index.paths.map(path => {
         const old = previous.get(path);
         const folder = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "General";
         // A manual Sync now must re-read JSON metadata instead of reusing stale
         // cached counts, difficulty and timer values.
-        const unchanged = !force && old && old.metadataLoaded && old.quizId && old.questionCount !== undefined && Array.isArray(old.topics);
+        const unchanged = !force && old && old.metadataLoaded && !old.metadataRefreshFailed && old.quizId && old.questionCount !== undefined && Array.isArray(old.topics);
         return {
           path,
           sha: old?.sha || null,
           size: old?.size || 0,
           folder,
           name: path.split("/").pop().replace(/\.json$/i, ""),
-          ...(unchanged ? {
+          ...(old ? {
             quizId: old.quizId,
             questionCount: old.questionCount,
             subject: old.subject,
@@ -283,22 +258,24 @@ const PreloadedQuestions = (() => {
             lastUpdated: old.lastUpdated || null,
             dateLabel: old.dateLabel || null,
             dateSource: old.dateSource || null,
-            metadataLoaded: true
-          } : { metadataLoaded: false })
+          } : {}),
+          metadataLoaded: Boolean(old?.metadataLoaded),
+          needsMetadataRefresh: !unchanged,
+          metadataRefreshFailed: false,
         };
       }).sort((a, b) => a.path.localeCompare(b.path));
 
       saveCache();
       if (status) status.textContent = `Found ${files.length} tests · Loading details…`;
-      await runWithConcurrency(files.filter(file => !file.metadataLoaded), 6, loadMetadata);
+      await runWithConcurrency(files.filter(file => file.needsMetadataRefresh), 6, loadMetadata);
       lastSync = new Date().toISOString();
-      syncWarning = files.some(file => !file.metadataLoaded)
+      syncWarning = files.some(file => !file.metadataLoaded || file.metadataRefreshFailed)
         ? "Some test details could not be loaded. You can still retry Sync now."
         : "";
       syncMessage = `Synced via ${index.source} · ${files.length} question sets`;
       saveCache();
       if (status) status.textContent = syncWarning ? `${syncMessage} · Some details unavailable` : syncMessage;
-      return true;
+      return !syncWarning;
     } catch (error) {
       console.error("Preloaded question sync failed:", error);
       const detail = error.message || "Unknown network error.";

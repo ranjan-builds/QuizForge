@@ -191,28 +191,56 @@ const Utils = (() => {
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Your browser could not create the result image.");
     const round = (x,y,w,h,r) => { ctx.beginPath(); ctx.roundRect(x,y,w,h,r); };
+    const rootStyles = getComputedStyle(document.documentElement);
+    const themeColor = (name) => rootStyles.getPropertyValue(name).trim();
+    const ink = themeColor("--neo-ink");
+    const cream = themeColor("--neo-cream");
+    const card = themeColor("--neo-card");
+    const violet = themeColor("--neo-violet");
+    const violetInk = themeColor("--neo-violet-ink");
+    const yellow = themeColor("--neo-yellow");
+    const mint = themeColor("--neo-mint");
+    const sky = themeColor("--neo-sky");
+    const muted = themeColor("--text-muted");
     const score = Math.max(0, Math.min(100, Number(data.score) || 0));
     const accuracy = Math.max(0, Math.min(100, Number(data.accuracy) || 0));
-    const bg = ctx.createLinearGradient(0,0,1200,630);
-    bg.addColorStop(0,"#0b1224"); bg.addColorStop(.55,"#172554"); bg.addColorStop(1,"#312e81");
-    ctx.fillStyle=bg; round(0,0,1200,630,34); ctx.fill();
-    ctx.fillStyle="rgba(99,102,241,.16)"; ctx.beginPath(); ctx.arc(1080,80,220,0,Math.PI*2); ctx.fill();
-    ctx.fillStyle="rgba(16,185,129,.10)"; ctx.beginPath(); ctx.arc(70,610,240,0,Math.PI*2); ctx.fill();
-    ctx.fillStyle="#a5b4fc"; ctx.font="700 23px Arial"; ctx.fillText("QUIZFORGE AI  •  RESULT CARD",76,76);
-    ctx.fillStyle="#fff"; ctx.font="700 42px Arial"; ctx.fillText(String(data.title || "Quiz completed").slice(0,48),76,150,1040);
-    ctx.fillStyle="#cbd5e1"; ctx.font="22px Arial"; ctx.fillText(String(data.subtitle || "Competitive exam practice").slice(0,90),78,205,1000);
-    ctx.fillStyle="rgba(15,23,42,.72)"; round(76,250,1048,265,24); ctx.fill();
+    ctx.fillStyle = cream; round(0, 0, 1200, 630, 34); ctx.fill();
+    ctx.strokeStyle = ink; ctx.lineWidth = 8; round(8, 8, 1184, 614, 30); ctx.stroke();
+    ctx.fillStyle = violet; round(76, 48, 390, 48, 14); ctx.fill();
+    ctx.strokeStyle = ink; ctx.lineWidth = 5; round(76, 48, 390, 48, 14); ctx.stroke();
+    ctx.fillStyle = ink; ctx.font = "800 22px Arial"; ctx.fillText("QUIZFORGE  •  RESULT CARD", 94, 80);
+    ctx.fillStyle = ink; ctx.font = "800 42px Arial"; ctx.fillText(String(data.title || "Quiz completed").slice(0, 48), 76, 155, 1040);
+    ctx.fillStyle = muted; ctx.font = "22px Arial"; ctx.fillText(String(data.subtitle || "Competitive exam practice").slice(0, 90), 78, 198, 1000);
+    ctx.fillStyle = ink; round(82, 254, 1048, 278, 26); ctx.fill();
+    ctx.fillStyle = card; round(76, 248, 1048, 278, 22); ctx.fill();
+    ctx.strokeStyle = ink; ctx.lineWidth = 6; round(76, 248, 1048, 278, 22); ctx.stroke();
     if (Array.isArray(data.leaderboard) && data.leaderboard.length) {
-      ctx.fillStyle="#94a3b8"; ctx.font="700 18px Arial"; ctx.fillText("FINAL LEADERBOARD",112,295);
-      data.leaderboard.slice(0,4).forEach((p,i)=>{const y=350+i*39;ctx.fillStyle=i===0?"#fbbf24":"#e2e8f0";ctx.font="700 23px Arial";ctx.fillText((i+1)+". "+String(p.name||"Player").slice(0,28),112,y,650);ctx.textAlign="right";ctx.fillStyle="#a5b4fc";ctx.fillText(String(p.score??0)+"%",1080,y);ctx.textAlign="left";});
+      ctx.fillStyle = violetInk; ctx.font = "800 18px Arial"; ctx.fillText("FINAL LEADERBOARD", 112, 295);
+      data.leaderboard.slice(0, 4).forEach((p, i) => {
+        const y = 350 + i * 39;
+        ctx.fillStyle = i === 0 ? yellow : card;
+        round(100, y - 28, 990, 34, 8); ctx.fill();
+        ctx.strokeStyle = ink; ctx.lineWidth = 2; round(100, y - 28, 990, 34, 8); ctx.stroke();
+        ctx.fillStyle = ink; ctx.font = "700 23px Arial"; ctx.fillText((i + 1) + ". " + String(p.name || "Player").slice(0, 28), 112, y, 650);
+        ctx.textAlign = "right"; ctx.fillStyle = violetInk; ctx.fillText(String(p.score ?? 0) + "%", 1080, y); ctx.textAlign = "left";
+      });
     } else {
-      ctx.fillStyle="#fff";ctx.font="700 86px Arial";ctx.fillText(score+"%",112,425);
-      ctx.fillStyle="#a5b4fc";ctx.font="700 20px Arial";ctx.fillText("SCORE",118,463);
-      const metrics=[["ACCURACY",accuracy+"%"],["CORRECT",String(data.correct??0)],["INCORRECT",String(data.incorrect??0)],["SKIPPED",String(data.skipped??0)],["TIME",String(data.time||"—")]];
-      metrics.forEach((m,i)=>{const x=430+i*135;ctx.fillStyle="#94a3b8";ctx.font="700 15px Arial";ctx.fillText(m[0],x,360);ctx.fillStyle="#f8fafc";ctx.font="700 27px Arial";ctx.fillText(m[1],x,405);});
+      ctx.fillStyle = yellow; round(102, 310, 250, 168, 18); ctx.fill();
+      ctx.strokeStyle = ink; ctx.lineWidth = 5; round(102, 310, 250, 168, 18); ctx.stroke();
+      ctx.fillStyle = ink; ctx.font = "800 82px Arial"; ctx.fillText(score + "%", 122, 410);
+      ctx.font = "800 18px Arial"; ctx.fillText("SCORE", 128, 450);
+      const metrics = [["ACCURACY", accuracy + "%"], ["CORRECT", String(data.correct ?? 0)], ["INCORRECT", String(data.incorrect ?? 0)], ["SKIPPED", String(data.skipped ?? 0)], ["TIME", String(data.time || "—")]];
+      metrics.forEach((metric, i) => {
+        const x = 420 + i * 135;
+        ctx.fillStyle = i % 2 ? mint : sky;
+        round(x - 8, 324, 122, 122, 14); ctx.fill();
+        ctx.strokeStyle = ink; ctx.lineWidth = 3; round(x - 8, 324, 122, 122, 14); ctx.stroke();
+        ctx.fillStyle = ink; ctx.font = "800 14px Arial"; ctx.fillText(metric[0], x, 360);
+        ctx.font = "800 24px Arial"; ctx.fillText(metric[1], x, 405, 110);
+      });
     }
-    ctx.fillStyle="#cbd5e1";ctx.font="18px Arial";ctx.fillText("Practice smarter. Improve every day.",78,575);
-    ctx.textAlign="right";ctx.fillStyle="#94a3b8";ctx.fillText("ranjan-builds.github.io/QuizForge",1120,575);ctx.textAlign="left";
+    ctx.fillStyle = ink; ctx.font = "700 18px Arial"; ctx.fillText("Practice smarter. Improve every day.", 78, 575);
+    ctx.textAlign = "right"; ctx.fillStyle = violetInk; ctx.fillText("ranjan-builds.github.io/QuizForge", 1120, 575); ctx.textAlign = "left";
     return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("Could not export the result image.")),"image/png"));
   }
   async function shareResultCard(data, filename="quizforge-result.png", forceDownload=false) {
@@ -255,6 +283,7 @@ const StorageService = (() => {
   let database = null;
   let cache = new Map();
   let usingFallbackStorage = false;
+  let storageUnavailableNotified = false;
 
   const KEYS = {
     SETTINGS: "quizforge_settings_v1",
@@ -268,13 +297,7 @@ const StorageService = (() => {
   };
 
   const DEFAULT_SETTINGS = {
-    apiKey: "",
-    proxyUrl: "",
-    model: "gemini-3-flash-preview",
-    theme: "dark",
-    defaultLanguage: "English",
-    defaultQuestionCount: 10,
-    defaultDifficulty: "Medium",
+    theme: "light",
     defaultTimerMinutes: 10,
     negativeMarking: false,
     negativeMarkValue: 0.25,
@@ -327,11 +350,17 @@ const StorageService = (() => {
         return true;
       } catch (error) {
         console.error("Storage write error:", error);
-        Utils.toast("Local storage is full. Export and clear old data.", "error");
+        Utils.toast("Could not save data. Local storage may be full or blocked.", "error");
         return false;
       }
     }
-
+    if (!database) {
+      if (!storageUnavailableNotified) {
+        storageUnavailableNotified = true;
+        Utils.toast("Browser storage is unavailable. Changes will be lost when you close this page.", "error");
+      }
+      return false;
+    }
     try {
       const transaction = database.transaction(STORE_NAME, "readwrite");
       transaction.objectStore(STORE_NAME).put(value, key);
@@ -349,9 +378,11 @@ const StorageService = (() => {
 
   function removePersisted(key) {
     if (usingFallbackStorage) {
-      localStorage.removeItem(key);
+      try { localStorage.removeItem(key); }
+      catch (error) { console.error("Local storage delete error:", error); }
       return;
     }
+    if (!database) return;
     try {
       const transaction = database.transaction(STORE_NAME, "readwrite");
       transaction.objectStore(STORE_NAME).delete(key);
@@ -373,64 +404,108 @@ const StorageService = (() => {
   }
 
   async function migrateLegacyStorage() {
-    const legacyKeys = Object.values(KEYS);
-    const migration = legacyKeys
-      .filter((key) => !cache.has(key) && localStorage.getItem(key) !== null)
-      .map((key) => {
-        try {
-          const value = JSON.parse(localStorage.getItem(key));
-          cache.set(key, value);
-          return { key, value };
-        } catch (error) {
-          console.error(`Could not migrate ${key}:`, error);
-          return null;
-        }
-      })
-      .filter(Boolean);
-
+    let legacyStorage;
+    try { legacyStorage = window.localStorage; }
+    catch (error) {
+      console.warn("Legacy local storage is unavailable; skipping migration.", error);
+      return;
+    }
+    const migration = [];
+    for (const key of Object.values(KEYS)) {
+      if (cache.has(key)) continue;
+      try {
+        const raw = legacyStorage.getItem(key);
+        if (raw !== null) migration.push({ key, value: JSON.parse(raw) });
+      } catch (error) {
+        console.warn(`Could not read legacy storage key ${key}:`, error);
+      }
+    }
     if (!migration.length) return;
     const transaction = database.transaction(STORE_NAME, "readwrite");
     const store = transaction.objectStore(STORE_NAME);
-    migration.forEach(({ key, value }) => store.put(value, key));
+    migration.forEach(({ key, value }) => {
+      cache.set(key, value);
+      store.put(value, key);
+    });
     await new Promise((resolve, reject) => {
       transaction.oncomplete = resolve;
       transaction.onerror = () => reject(transaction.error);
       transaction.onabort = () => reject(transaction.error);
     });
-    migration.forEach(({ key }) => localStorage.removeItem(key));
+    migration.forEach(({ key }) => {
+      try { legacyStorage.removeItem(key); }
+      catch (error) { console.warn(`Could not remove migrated key ${key}:`, error); }
+    });
+  }
+
+  function removeLegacyAISettings() {
+    const saved = read(KEYS.SETTINGS, {});
+    if (!saved || typeof saved !== "object" || Array.isArray(saved)) return;
+    const cleaned = { ...saved };
+    const hadLegacySettings = ["apiKey", "proxyUrl", "model"].some((key) =>
+      Object.prototype.hasOwnProperty.call(cleaned, key),
+    );
+    if (!hadLegacySettings) return;
+    delete cleaned.apiKey;
+    delete cleaned.proxyUrl;
+    delete cleaned.model;
+    write(KEYS.SETTINGS, cleaned);
   }
 
   async function init() {
     try {
       database = await openDatabase();
       await loadDatabaseValues();
-      await migrateLegacyStorage();
     } catch (error) {
       console.error("IndexedDB initialization failed:", error);
-      usingFallbackStorage = true;
-      Object.values(KEYS).forEach((key) => {
-        const raw = localStorage.getItem(key);
-        if (raw === null) return;
-        try {
-          cache.set(key, JSON.parse(raw));
-        } catch (parseError) {
-          console.error(`Could not read ${key}:`, parseError);
-        }
-      });
-      Utils.toast(
-        "IndexedDB is unavailable. Using local storage as a fallback.",
-        "warning",
-      );
+      database = null;
+      try {
+        const fallbackStorage = window.localStorage;
+        usingFallbackStorage = true;
+        Object.values(KEYS).forEach((key) => {
+          const raw = fallbackStorage.getItem(key);
+          if (raw === null) return;
+          try { cache.set(key, JSON.parse(raw)); }
+          catch (parseError) { console.error(`Could not read ${key}:`, parseError); }
+        });
+        Utils.toast("IndexedDB is unavailable. Using local storage as a fallback.", "warning");
+      } catch (fallbackError) {
+        usingFallbackStorage = false;
+        storageUnavailableNotified = true;
+        console.error("Browser storage is unavailable:", fallbackError);
+        Utils.toast("Browser storage is unavailable. Quiz progress cannot be saved.", "error");
+      }
     }
+    if (database) {
+      try { await migrateLegacyStorage(); }
+      catch (error) {
+        console.error("Legacy storage migration failed:", error);
+        Utils.toast("Some older data could not be migrated.", "warning");
+      }
+    }
+    removeLegacyAISettings();
   }
 
   // Settings
   function getSettings() {
-    return { ...DEFAULT_SETTINGS, ...read(KEYS.SETTINGS, {}) };
+    const settings = { ...DEFAULT_SETTINGS, ...(read(KEYS.SETTINGS, {}) || {}) };
+    delete settings.apiKey;
+    delete settings.proxyUrl;
+    delete settings.model;
+    delete settings.defaultLanguage;
+    delete settings.defaultQuestionCount;
+    delete settings.defaultDifficulty;
+    return settings;
   }
 
   function saveSettings(partial) {
     const updated = { ...getSettings(), ...partial };
+    delete updated.apiKey;
+    delete updated.proxyUrl;
+    delete updated.model;
+    delete updated.defaultLanguage;
+    delete updated.defaultQuestionCount;
+    delete updated.defaultDifficulty;
     write(KEYS.SETTINGS, updated);
     return updated;
   }
@@ -646,7 +721,7 @@ const StorageService = (() => {
       attempts: getAttempts(),
       bank: getBank(),
       mistakes: getMistakes(),
-      settings: { ...getSettings(), apiKey: "" }, // Never export API secrets in backups
+      settings: getSettings(),
     };
   }
 
@@ -658,12 +733,7 @@ const StorageService = (() => {
     if (Array.isArray(payload.bank)) write(KEYS.BANK, payload.bank);
     if (Array.isArray(payload.mistakes)) write(KEYS.MISTAKES, payload.mistakes);
     if (payload.settings && typeof payload.settings === "object") {
-      const currentKey = getSettings().apiKey;
-      write(KEYS.SETTINGS, {
-        ...DEFAULT_SETTINGS,
-        ...payload.settings,
-        apiKey: currentKey,
-      });
+      saveSettings(payload.settings);
     }
     App.updateSidebarBadges();
   }
@@ -675,7 +745,6 @@ const StorageService = (() => {
   function resetAll() {
     cache.clear();
     Object.values(KEYS).forEach(removePersisted);
-    DuplicateDetector.clearHistory();
     App.updateSidebarBadges();
   }
 
@@ -709,744 +778,31 @@ const StorageService = (() => {
 
 /**
  * ============================================================================
- * MODULE 3: gemini.js — Google Gemini API Client with Retry & Rate-Limit Logic
+ * MODULE 3: quiz-utils.js - Question Ordering Helpers
  * ============================================================================
  */
-const GeminiService = (() => {
-  let activeRequests = 0;
-
-  function showLoadingDialog() {
-    activeRequests += 1;
-    const dialog = document.getElementById("ai-loading-dialog");
-    if (!dialog) return;
-    dialog.classList.remove("hidden");
-    dialog.classList.add("flex");
-    document.body.setAttribute("aria-busy", "true");
-  }
-
-  function hideLoadingDialog() {
-    activeRequests = Math.max(0, activeRequests - 1);
-    if (activeRequests > 0) return;
-    const dialog = document.getElementById("ai-loading-dialog");
-    if (!dialog) return;
-    dialog.classList.add("hidden");
-    dialog.classList.remove("flex");
-    document.body.removeAttribute("aria-busy");
-  }
-
-  const AVAILABLE_MODELS = [
-    {
-      id: "gemini-3-flash-preview",
-      label: "Gemini 3 Flash Preview (Recommended — Fast & Structured)",
-    },
-    {
-      id: "gemini-2.5-flash",
-      label: "Gemini 2.5 Flash (Balanced General Purpose)",
-    },
-    {
-      id: "gemini-2.5-pro",
-      label: "Gemini 2.5 Pro (Deep Reasoning & Complex STEM)",
-    },
-  ];
-
-  function sleep(ms) {
-    return new Promise((resolve) => setTimeout(resolve, ms));
-  }
-
-  async function generateContent({
-    prompt,
-    systemInstruction = "",
-    responseSchema = null,
-    temperature = 0.4,
-    maxRetries = 3,
-  }) {
-    const settings = StorageService.getSettings();
-    const apiKey = (settings.apiKey || "").trim();
-    const proxyUrl = (settings.proxyUrl || "").trim();
-    const model = settings.model || "gemini-3-flash-preview";
-
-    if (!apiKey && !proxyUrl) {
-      throw new Error(
-        "Missing Gemini API Key. Please configure your API key in Settings.",
-      );
-    }
-
-    showLoadingDialog();
-
-    const endpoint = proxyUrl
-      ? proxyUrl
-      : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-    const payload = {
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature,
-        responseMimeType: "application/json",
-      },
-    };
-
-    if (systemInstruction) {
-      payload.systemInstruction = { parts: [{ text: systemInstruction }] };
-    }
-
-    if (responseSchema) {
-      payload.generationConfig.responseSchema = responseSchema;
-    }
-
-    let attempt = 0;
-    try {
-      while (attempt <= maxRetries) {
-        try {
-          const response = await fetch(endpoint, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
-          });
-
-          if (response.status === 429) {
-            if (attempt === maxRetries) {
-              throw new Error(
-                "Gemini API rate limit exceeded (429). Please wait a moment and try again.",
-              );
-            }
-            await sleep(Math.pow(2, attempt) * 1200);
-            attempt++;
-            continue;
-          }
-
-          if (!response.ok) {
-            const errData = await response.json().catch(() => ({}));
-            const msg =
-              errData?.error?.message ||
-              `API request failed with HTTP ${response.status}`;
-            throw new Error(msg);
-          }
-
-          const data = await response.json();
-          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (!text) {
-            throw new Error(
-              "Gemini returned an empty response. Try adjusting your prompt or model.",
-            );
-          }
-          return text;
-        } catch (err) {
-          if (
-            attempt >= maxRetries ||
-            err.message.includes("Missing Gemini API Key") ||
-            err.message.includes("API key not valid")
-          ) {
-            throw err;
-          }
-          await sleep(Math.pow(2, attempt) * 1000);
-          attempt++;
-        }
-      }
-    } finally {
-      hideLoadingDialog();
-    }
-  }
-
-  async function testConnection() {
-    const text = await generateContent({
-      prompt: 'Return JSON: {"status":"connected"}',
-      systemInstruction: "Respond with valid JSON only.",
-      temperature: 0,
-      maxRetries: 1,
-    });
-    const parsed = JSON.parse(text.replace(/```json|```/g, "").trim());
-    return parsed.status === "connected";
-  }
-
-  return {
-    AVAILABLE_MODELS,
-    generateContent,
-    testConnection,
-  };
-})();
-
-/**
- * ============================================================================
- * MODULE 4: prompt-builder.js — Token-Efficient, Schema-Enforced Prompt Engine
- * ============================================================================
- */
-const PromptBuilder = (() => {
-  function buildSystemInstruction(language) {
-    return [
-      "You are an expert academic assessment architect and subject-matter educator.",
-      "Generate factually accurate, unambiguous, high-yield exam questions.",
-      "CRITICAL RULES:",
-      "1. Output ONLY valid raw JSON matching the requested structure. Never wrap in markdown code fences.",
-      "2. Never invent false statistics, dates, or fake citations.",
-      `3. Write all question text, options, hints, and explanations strictly in ${language}.`,
-      "4. Ensure zero duplicate questions within the quiz.",
-      "5. Question type schemas:",
-      '   - "single_select": 4 distinct options, "correctAnswer" is integer index (0..3).',
-      '   - "multi_select": 4 distinct options, "correctAnswers" is sorted array of integer indices (e.g. [0, 2]).',
-      '   - "true_false": options MUST be ["True", "False"] (or localized equivalent), "correctAnswer" is 0 or 1.',
-      '   - "fill_blank": question includes "____", "correctText" is the exact expected short answer string, plus "acceptableAnswers" array of valid variants.',
-      '   - "matching": "pairs" is an array of 4 objects [{"left":"Term","right":"Definition"}], and "correctMapping" is [0,1,2,3] corresponding to right indices.',
-    ].join("\n");
-  }
-
-  function buildQuizPrompt(config) {
-    const subject =
-      config.subject === "Custom Subject"
-        ? config.customSubject
-        : config.subject;
-    const formatInstruction =
-      config.format === "mixed"
-        ? "Use a balanced mix of single_select, multi_select, true_false, fill_blank, and matching questions."
-        : `All questions MUST use the exact type "${config.format}".`;
-
-    const excludedQuestions = Array.isArray(config.excludedQuestions)
-      ? config.excludedQuestions.slice(-150)
-      : [];
-    const exclusionInstruction = excludedQuestions.length
-      ? `\nDo NOT repeat any of these previously generated questions. Avoid exact duplicates, close paraphrases, and questions that test the same fact or concept:\n${excludedQuestions.map((question) => `- ${question}`).join("\n")}\n`
-      : "";
-
-    return `Create a ${config.questionCount}-question assessment on Subject: "${subject}"${
-      config.topic ? `, Topic: "${config.topic}"` : ""
-    }${config.subtopic ? `, Subtopic/Chapter: "${config.subtopic}"` : ""}.
-Difficulty Level: ${config.difficulty}.
-Language: ${config.language}.
-${formatInstruction}
-${config.includeHints ? 'Include a helpful non-spoiler "hint" for every question.' : 'Set "hint" to "".'}
-${config.includeExplanations ? 'Include a concise, accurate "explanation" for every question.' : 'Set "explanation" to "".'}
-${config.includeReferences ? 'Include a real, verifiable textbook/standard reference in "reference" only if certain; otherwise "".' : ""}
-${config.customInstructions ? `Additional Educator Instructions: ${config.customInstructions}` : ""}
-${exclusionInstruction}
-Return a single JSON object with keys:
-{
-  "title": "Descriptive Quiz Title",
-  "subject": "${subject}",
-  "difficulty": "${config.difficulty}",
-  "language": "${config.language}",
-  "questions": [
-    {
-      "id": 1,
-      "type": "single_select | multi_select | true_false | fill_blank | matching",
-      "question": "Question prompt",
-      "options": ["Option A", "Option B", "Option C", "Option D"],
-      "correctAnswer": 0,
-      "correctAnswers": [0, 2],
-      "correctText": "Expected text for fill_blank",
-      "acceptableAnswers": ["variant1"],
-      "pairs": [{"left": "Item 1", "right": "Match 1"}],
-      "explanation": "Why the answer is correct",
-      "hint": "Conceptual clue",
-      "difficulty": "${config.difficulty === "Mixed" ? "Easy|Medium|Hard" : config.difficulty}",
-      "topic": "${config.topic || subject}",
-      "reference": ""
-    }
-  ]
-}`;
-  }
-
-  function buildSingleQuestionRegenPrompt(
-    quizMeta,
-    existingQuestion,
-    allQuestions,
-  ) {
-    const existingPrompts = allQuestions
-      .map((q) => `- ${q.question}`)
-      .join("\n");
-    return `Generate ONE replacement question for a quiz on "${quizMeta.subject}" (${quizMeta.language}, Difficulty: ${existingQuestion.difficulty || quizMeta.difficulty}).
-Question Type MUST be: "${existingQuestion.type}".
-Topic tag: "${existingQuestion.topic || quizMeta.subject}".
-Do NOT repeat any of these existing questions:
-${existingPrompts}
-
-Return ONLY a single valid JSON object representing the question with keys: id, type, question, options, correctAnswer, correctAnswers, correctText, acceptableAnswers, pairs, explanation, hint, difficulty, topic, reference.`;
-  }
-
-  return {
-    buildSystemInstruction,
-    buildQuizPrompt,
-    buildSingleQuestionRegenPrompt,
-  };
-})();
-
-/**
- * ============================================================================
- * MODULE 5: duplicate-detector.js — Persistent Question History & Similarity
- * ============================================================================
- */
-const DuplicateDetector = (() => {
-  const HISTORY_KEY = "quizforge_question_history_v1";
-  const MAX_HISTORY_PER_TOPIC = 500;
-  const EXACT_THRESHOLD = 0.92;
-  const SIMILAR_THRESHOLD = 0.72;
-  const STOP_WORDS = new Set([
-    "a",
-    "an",
-    "and",
-    "are",
-    "as",
-    "at",
-    "be",
-    "by",
-    "for",
-    "from",
-    "how",
-    "in",
-    "is",
-    "it",
-    "of",
-    "on",
-    "or",
-    "that",
-    "the",
-    "to",
-    "what",
-    "when",
-    "which",
-    "who",
-    "why",
-    "with",
-  ]);
-
-  function normalizeText(text) {
-    return String(text || "")
-      .normalize("NFKC")
-      .toLowerCase()
-      // Keep Unicode letters and numbers (including Devanagari) so Hindi
-      // questions retain meaningful fingerprints instead of becoming empty.
-      .replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ")
-      .replace(/\b([a-z]{3,})s\b/g, "$1")
-      .replace(/\s+/g, " ")
-      .trim();
-  }
-
-  function tokenSet(text) {
-    return new Set(
-      normalizeText(text)
-        .split(" ")
-        .filter((token) => token.length > 2 && !STOP_WORDS.has(token)),
-    );
-  }
-
-  function getTopicKey(configOrQuiz) {
-    return normalizeText(
-      [
-        configOrQuiz.subject || configOrQuiz.customSubject,
-        configOrQuiz.topic,
-        configOrQuiz.subtopic,
-      ]
-        .filter(Boolean)
-        .join(" "),
-    );
-  }
-
-  function getFingerprint(text) {
-    return normalizeText(text);
-  }
-
-  function readHistory() {
-    try {
-      const parsed = JSON.parse(localStorage.getItem(HISTORY_KEY) || "{}");
-      return parsed && typeof parsed === "object" ? parsed : {};
-    } catch (error) {
-      console.error("Could not read question history:", error);
-      return {};
-    }
-  }
-
-  function writeHistory(history) {
-    try {
-      localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
-      return true;
-    } catch (error) {
-      console.error("Could not save question history:", error);
-      Utils.toast("Question history could not be saved.", "error");
-      return false;
-    }
-  }
-
-  function jaccardSimilarity(left, right) {
-    const leftTokens = tokenSet(left);
-    const rightTokens = tokenSet(right);
-    if (!leftTokens.size || !rightTokens.size) return 0;
-    let intersection = 0;
-    leftTokens.forEach((token) => {
-      if (rightTokens.has(token)) intersection++;
-    });
-    return intersection / new Set([...leftTokens, ...rightTokens]).size;
-  }
-
-  function sequenceSimilarity(left, right) {
-    const a = normalizeText(left).split(" ");
-    const b = normalizeText(right).split(" ");
-    if (!a.length || !b.length) return 0;
-    const matrix = Array.from({ length: a.length + 1 }, () =>
-      new Array(b.length + 1).fill(0),
-    );
-    let longest = 0;
-    for (let i = 1; i <= a.length; i++) {
-      for (let j = 1; j <= b.length; j++) {
-        if (a[i - 1] === b[j - 1]) {
-          matrix[i][j] = matrix[i - 1][j - 1] + 1;
-          longest = Math.max(longest, matrix[i][j]);
-        }
-      }
-    }
-    return longest / Math.max(a.length, b.length);
-  }
-
-  function similarity(left, right) {
-    const leftFingerprint = getFingerprint(left);
-    const rightFingerprint = getFingerprint(right);
-    if (!leftFingerprint || !rightFingerprint) return 0;
-    if (leftFingerprint === rightFingerprint) return 1;
-    const tokenSimilarity = jaccardSimilarity(leftFingerprint, rightFingerprint);
-    const sequence = sequenceSimilarity(leftFingerprint, rightFingerprint);
-    return Math.max(tokenSimilarity, sequence);
-  }
-
-  function getTopicHistory(configOrQuiz) {
-    const topicKey = getTopicKey(configOrQuiz);
-    return readHistory()[topicKey] || [];
-  }
-
-  function getAllHistory() {
-    return Object.values(readHistory()).flat().slice(-1500);
-  }
-
-  function isDuplicate(questionText, candidates) {
-    const fingerprint = getFingerprint(questionText);
-    if (!fingerprint) return true;
-    return candidates.some((candidate) => {
-      const candidateText =
-        typeof candidate === "string" ? candidate : candidate.question;
-      const candidateFingerprint = getFingerprint(candidateText);
-      if (fingerprint === candidateFingerprint) return true;
-      const score = similarity(fingerprint, candidateFingerprint);
-      return score >= EXACT_THRESHOLD || score >= SIMILAR_THRESHOLD;
-    });
-  }
-
-  function filterUniqueQuestions(questions, configOrQuiz) {
-    // Compare against the selected subject/topic only; unrelated subjects
-    // should not suppress valid questions with similar wording.
-    const history = getTopicHistory(configOrQuiz);
-    const accepted = [];
-    questions.forEach((question) => {
-      if (isDuplicate(question.question, [...history, ...accepted])) return;
-      accepted.push(question);
-    });
-    return accepted;
-  }
-
-  function recordQuestions(questions, configOrQuiz) {
-    if (!questions.length) return;
-    const history = readHistory();
-    const topicKey = getTopicKey(configOrQuiz);
-    const existing = Array.isArray(history[topicKey]) ? history[topicKey] : [];
-    const combined = [...existing];
-    questions.forEach((question) => {
-      const text = String(question.question || "").trim();
-      if (!text || isDuplicate(text, combined)) return;
-      combined.push({
-        question: text,
-        fingerprint: getFingerprint(text),
-        createdAt: new Date().toISOString(),
-      });
-    });
-    history[topicKey] = combined.slice(-MAX_HISTORY_PER_TOPIC);
-    writeHistory(history);
-  }
-
-  function clearHistory() {
-    try {
-      localStorage.removeItem(HISTORY_KEY);
-    } catch (error) {
-      console.error("Could not clear question history:", error);
-    }
-  }
-
-  return {
-    getTopicKey,
-    getTopicHistory,
-    getAllHistory,
-    isDuplicate,
-    filterUniqueQuestions,
-    recordQuestions,
-    clearHistory,
-  };
-})();
-
-/**
- * ============================================================================
- * MODULE 6: quiz-generator.js — JSON Recovery, Validation & Normalization
- * ============================================================================
- */
-const QuizGenerator = (() => {
-  // Recover valid JSON even if model adds stray prose or markdown fences
-  function extractAndParseJSON(rawText) {
-    let cleaned = rawText.trim();
-    // Strip markdown fences if present
-    cleaned = cleaned
-      .replace(/^```(?:json)?\s*/i, "")
-      .replace(/\s*```$/i, "")
-      .trim();
-
-    try {
-      return JSON.parse(cleaned);
-    } catch {
-      // Fallback: extract outermost JSON object
-      const firstBrace = cleaned.indexOf("{");
-      const lastBrace = cleaned.lastIndexOf("}");
-      if (firstBrace !== -1 && lastBrace > firstBrace) {
-        const slice = cleaned.slice(firstBrace, lastBrace + 1);
-        return JSON.parse(slice);
-      }
-      throw new Error(
-        "AI response could not be parsed as valid JSON. Please regenerate.",
-      );
-    }
-  }
-
-  function normalizeAndValidateQuestion(q, index, fallbackMeta) {
-    if (
-      !q ||
-      typeof q !== "object" ||
-      !q.question ||
-      typeof q.question !== "string"
-    ) {
-      throw new Error(`Question #${index + 1} is missing valid question text.`);
-    }
-
-    const validTypes = [
-      "single_select",
-      "multi_select",
-      "true_false",
-      "fill_blank",
-      "matching",
-    ];
-    const type = validTypes.includes(q.type) ? q.type : "single_select";
-
-    const base = {
-      id: index + 1,
-      type,
-      question: q.question.trim(),
-      explanation:
-        typeof q.explanation === "string" ? q.explanation.trim() : "",
-      hint: typeof q.hint === "string" ? q.hint.trim() : "",
-      difficulty: q.difficulty || fallbackMeta.difficulty || "Medium",
-      topic: q.topic || fallbackMeta.topic || fallbackMeta.subject || "General",
-      reference: typeof q.reference === "string" ? q.reference.trim() : "",
-    };
-
-    if (type === "single_select") {
-      if (!Array.isArray(q.options) || q.options.length < 2) {
-        throw new Error(
-          `Single-select question #${index + 1} lacks valid options.`,
-        );
-      }
-      const options = q.options.slice(0, 4).map((o) => String(o));
-      const ans = q.correctAnswer;
-      if (!Number.isInteger(ans) || ans < 0 || ans >= options.length) {
-        throw new Error(
-          `Single-select question #${index + 1} has a missing or invalid correctAnswer index.`,
-        );
-      }
-      return { ...base, options, correctAnswer: ans };
-    }
-
-    if (type === "multi_select") {
-      if (!Array.isArray(q.options) || q.options.length < 2) {
-        throw new Error(
-          `Multi-select question #${index + 1} lacks valid options.`,
-        );
-      }
-      const options = q.options.slice(0, 4).map((o) => String(o));
-      if (!Array.isArray(q.correctAnswers) || q.correctAnswers.length === 0) {
-        throw new Error(
-          `Multi-select question #${index + 1} lacks correctAnswers.`,
-        );
-      }
-      const answers = [...new Set(q.correctAnswers)];
-      if (answers.some((i) => !Number.isInteger(i) || i < 0 || i >= options.length)) {
-        throw new Error(
-          `Multi-select question #${index + 1} has an invalid correctAnswers index.`,
-        );
-      }
-      return {
-        ...base,
-        options,
-        correctAnswers: answers.sort((a, b) => a - b),
-      };
-    }
-
-    if (type === "true_false") {
-      const options =
-        Array.isArray(q.options) && q.options.length === 2
-          ? q.options.map(String)
-          : ["True", "False"];
-      const rawAnswer = q.correctAnswer;
-      let ans;
-      if (rawAnswer === 0 || rawAnswer === 1) {
-        ans = rawAnswer;
-      } else if (rawAnswer === true || String(rawAnswer).toLowerCase() === "true") {
-        ans = 0;
-      } else if (rawAnswer === false || String(rawAnswer).toLowerCase() === "false") {
-        ans = 1;
-      } else {
-        throw new Error(
-          `True/false question #${index + 1} has a missing or invalid correctAnswer.`,
-        );
-      }
-      return { ...base, options, correctAnswer: ans };
-    }
-
-    if (type === "fill_blank") {
-      const correctText = String(
-        q.correctText || (Array.isArray(q.options) ? q.options[0] : "") || "",
-      ).trim();
-      if (!correctText) {
-        throw new Error(
-          `Fill-in-the-blank question #${index + 1} lacks a correct answer.`,
-        );
-      }
-      const acceptable = Array.isArray(q.acceptableAnswers)
-        ? q.acceptableAnswers.map((s) => String(s).trim()).filter(Boolean)
-        : [correctText];
-      if (
-        !acceptable.some((a) => a.toLowerCase() === correctText.toLowerCase())
-      ) {
-        acceptable.unshift(correctText);
-      }
-      return { ...base, correctText, acceptableAnswers: acceptable };
-    }
-
-    if (type === "matching") {
-      if (!Array.isArray(q.pairs) || q.pairs.length < 2) {
-        throw new Error(`Matching question #${index + 1} lacks valid pairs.`);
-      }
-      const pairs = q.pairs.slice(0, 5).map((p) => ({
-        left: String(p.left || "").trim(),
-        right: String(p.right || "").trim(),
-      }));
-      if (pairs.some((pair) => !pair.left || !pair.right)) {
-        throw new Error(`Matching question #${index + 1} contains an empty pair.`);
-      }
-      const normalizedRight = pairs.map((pair) => pair.right.normalize("NFKC").toLowerCase());
-      if (new Set(normalizedRight).size !== normalizedRight.length) {
-        throw new Error(
-          `Matching question #${index + 1} must have unique right-side answers.`,
-        );
-      }
-      // Preserve pair identity while mapping each left item to its shuffled choice.
-      const rightItems = pairs.map((p) => p.right);
-      const shuffledRight = Utils.shuffleArray(rightItems);
-      const correctMapping = pairs.map((p) => shuffledRight.indexOf(p.right));
-      return {
-        ...base,
-        pairs,
-        shuffledRight,
-        correctMapping,
-      };
-    }
-
-    return base;
-  }
-
-  async function generateUniqueQuestions(config, requestedCount) {
-    const history = DuplicateDetector.getTopicHistory(config);
-    const excludedQuestions = history.map((item) =>
-      typeof item === "string" ? item : item.question,
-    );
-    const accepted = [];
-    let generatedTitle = "";
-    const maxAttempts = 3;
-
-    for (
-      let attempt = 0;
-      attempt < maxAttempts && accepted.length < requestedCount;
-      attempt++
-    ) {
-      const remaining = requestedCount - accepted.length;
-      const batchSize = Math.min(
-        50,
-        Math.max(remaining + 3, Math.ceil(remaining * 1.35)),
-      );
-      const batchConfig = {
-        ...config,
-        questionCount: batchSize,
-        excludedQuestions,
-      };
-      const raw = await GeminiService.generateContent({
-        prompt: PromptBuilder.buildQuizPrompt(batchConfig),
-        systemInstruction: PromptBuilder.buildSystemInstruction(
-          config.language,
-        ),
-        temperature: 0.35 + attempt * 0.08,
-      });
-      const parsed = extractAndParseJSON(raw);
-      if (!Array.isArray(parsed?.questions)) {
-        throw new Error("Generated quiz contained no valid questions.");
-      }
-      if (!generatedTitle && typeof parsed.title === "string") {
-        generatedTitle = parsed.title.trim();
-      }
-      const normalized = parsed.questions.map((q, idx) =>
-        normalizeAndValidateQuestion(q, idx, {
-          subject:
-            config.subject === "Custom Subject"
-              ? config.customSubject
-              : config.subject,
-          topic: config.topic,
-          difficulty: config.difficulty,
-        }),
-      );
-      const unique = DuplicateDetector.filterUniqueQuestions(
-        normalized,
-        config,
-      ).filter(
-        (question) =>
-          !DuplicateDetector.isDuplicate(question.question, accepted),
-      );
-      accepted.push(...unique.slice(0, remaining));
-    }
-
-    DuplicateDetector.recordQuestions(accepted, config);
-    return { questions: accepted, title: generatedTitle };
-  }
-
+const QuizUtils = (() => {
   function prepareQuestions(questions, config) {
     let prepared = [...questions];
     if (config.shuffleQuestions) {
-      prepared = Utils.shuffleArray(prepared).map((q, i) => ({
-        ...q,
-        id: i + 1,
-      }));
+      prepared = Utils.shuffleArray(prepared).map((q, i) => ({ ...q, id: i + 1 }));
     }
-
     if (config.shuffleOptions) {
       prepared = prepared.map((q) => {
         if (q.type === "single_select" || q.type === "true_false") {
           const correctVal = q.options[q.correctAnswer];
           const newOpts = Utils.shuffleArray(q.options);
-          return {
-            ...q,
-            options: newOpts,
-            correctAnswer: newOpts.indexOf(correctVal),
-          };
+          return { ...q, options: newOpts, correctAnswer: newOpts.indexOf(correctVal) };
         }
         if (q.type === "multi_select") {
           const correctVals = q.correctAnswers.map((idx) => q.options[idx]);
           const newOpts = Utils.shuffleArray(q.options);
-          const newAns = correctVals
-            .map((v) => newOpts.indexOf(v))
-            .sort((a, b) => a - b);
+          const newAns = correctVals.map((value) => newOpts.indexOf(value)).sort((a, b) => a - b);
           return { ...q, options: newOpts, correctAnswers: newAns };
         }
         if (q.type === "matching" && Array.isArray(q.shuffledRight)) {
           const newRight = Utils.shuffleArray(q.shuffledRight);
-          const newMapping = (q.correctMapping || []).map((oldIndex) =>
-            newRight.indexOf(q.shuffledRight[oldIndex]),
-          );
+          const newMapping = (q.correctMapping || []).map((oldIndex) => newRight.indexOf(q.shuffledRight[oldIndex]));
           return { ...q, shuffledRight: newRight, correctMapping: newMapping };
         }
         return q;
@@ -1454,79 +810,7 @@ const QuizGenerator = (() => {
     }
     return prepared;
   }
-
-  async function generateQuiz(config) {
-    const subject =
-      config.subject === "Custom Subject"
-        ? config.customSubject
-        : config.subject;
-    const generated = await generateUniqueQuestions(
-      config,
-      config.questionCount,
-    );
-    let questions = generated.questions;
-    if (!questions.length) {
-      throw new Error(
-        "Generated quiz contained zero valid questions. Please try again.",
-      );
-    }
-
-    questions = prepareQuestions(questions, config);
-
-    const quizObj = {
-      id: Utils.generateId("quiz"),
-      title:
-        generated.title ||
-        `${subject}${config.topic ? `: ${config.topic}` : ""} Quiz`,
-      subject,
-      topic: config.topic || "",
-      difficulty: config.difficulty,
-      language: config.language,
-      config: { ...config },
-      questions,
-      aiGeneratedDisclaimer: true,
-      createdAt: new Date().toISOString(),
-    };
-
-    StorageService.saveQuiz(quizObj);
-    return quizObj;
-  }
-
-  async function regenerateSingleQuestion(quiz, questionIndex) {
-    const target = quiz.questions[questionIndex];
-    const sys = PromptBuilder.buildSystemInstruction(
-      quiz.language || "English",
-    );
-    const prompt = PromptBuilder.buildSingleQuestionRegenPrompt(
-      quiz,
-      target,
-      quiz.questions,
-    );
-
-    const raw = await GeminiService.generateContent({
-      prompt,
-      systemInstruction: sys,
-      temperature: 0.5,
-    });
-
-    const parsed = extractAndParseJSON(raw);
-    const normalized = normalizeAndValidateQuestion(parsed, questionIndex, {
-      subject: quiz.subject,
-      topic: target.topic,
-      difficulty: target.difficulty,
-    });
-
-    quiz.questions[questionIndex] = normalized;
-    StorageService.saveQuiz(quiz);
-    return normalized;
-  }
-
-  return {
-    generateQuiz,
-    generateUniqueQuestions,
-    prepareQuestions,
-    regenerateSingleQuestion,
-  };
+  return { prepareQuestions };
 })();
 
 /**
@@ -1548,7 +832,7 @@ const QuizEngine = (() => {
     const totalSeconds = Math.max(0, Number(timerMinutes) * 60);
     quiz = {
       ...quiz,
-      questions: QuizGenerator.prepareQuestions(quiz.questions, {
+      questions: QuizUtils.prepareQuestions(quiz.questions, {
         shuffleQuestions: Boolean(settings.shuffleQuestions),
         shuffleOptions: Boolean(settings.shuffleOptions),
       }),
@@ -1662,7 +946,7 @@ const QuizEngine = (() => {
   }
 
   function goToQuestion(index) {
-    if (!state) return;
+    if (!state || state.isSubmitting || !Number.isInteger(index)) return;
     if (index < 0 || index >= state.quiz.questions.length) return;
     recordTimeOnCurrentQuestion();
     state.currentIndex = index;
@@ -1959,6 +1243,7 @@ const Multiplayer = (() => {
   let deadlineAt = 0;
   let completionMs = null;
   let gameIndex = 0;
+  let visitedQuestions = {};
   let leaderboard = [];
   let reactionFeed = [];
   let reactionTimers = new Map();
@@ -1970,6 +1255,7 @@ const Multiplayer = (() => {
   let reconnectTimer = null;
   let connectionAttemptTimer = null;
   let handshakeTimer = null;
+  let peerOpenTimer = null;
   let guestReconnectAttempts = 0;
   let signalingReconnectAttempts = 0;
   let textAnswerTimer = null;
@@ -2002,7 +1288,6 @@ const Multiplayer = (() => {
   let hostSelectedPreloadedPath = "";
   let hostPreloadedFolderFilter = "ALL";
   let preloadedCatalogSyncStarted = false;
-  let isGeneratingHostQuiz = false;
   let rematchDialogOpen = false;
   let roomLocked = false;
   let isPaused = false;
@@ -2025,6 +1310,10 @@ const Multiplayer = (() => {
   const QUIZ_TRANSFER_MAX_BYTES = 12 * 1024 * 1024;
   const HEARTBEAT_INTERVAL = 12000;
   const HEARTBEAT_TIMEOUT = 36000;
+  const PEER_CONNECTION_TIMEOUT = 20000;
+  const ROOM_HANDSHAKE_TIMEOUT = 60000;
+  const MAX_RECONNECT_DELAY = 15000;
+  const TRANSIENT_PEER_ERRORS = new Set(["network", "server-error", "socket-error", "socket-closed", "disconnected"]);
 
   // Optional PeerServer config: window.QUIZFORGE_PEER_OPTIONS = { host, port, path, secure, key }
   function getPeerOptions() { return { host: "0.peerjs.com", port: 443, path: "/", secure: true, ...(window.QUIZFORGE_PEER_OPTIONS || {}), debug: 0 }; }
@@ -2288,6 +1577,7 @@ const Multiplayer = (() => {
     clearTimeout(reconnectTimer);
     clearTimeout(connectionAttemptTimer);
     clearTimeout(handshakeTimer);
+    clearTimeout(peerOpenTimer);
     guestReconnectAttempts = 0;
     signalingReconnectAttempts = 0;
     clearTimeout(textAnswerTimer);
@@ -2314,6 +1604,7 @@ const Multiplayer = (() => {
     deadlineAt = 0;
     completionMs = null;
     gameIndex = 0;
+    visitedQuestions = {};
     leaderboard = [];
     reactionFeed = [];
     reactionTimers = new Map();
@@ -2344,6 +1635,10 @@ const Multiplayer = (() => {
       if (role !== "guest" || connection !== activeConnection || !activeConnection.open) {
         clearInterval(heartbeatTimer);
         heartbeatTimer = null;
+        return;
+      }
+      if (document.visibilityState === "hidden") {
+        heartbeatLastPongAt = Date.now();
         return;
       }
       if (Date.now() - heartbeatLastPongAt > HEARTBEAT_TIMEOUT) {
@@ -2378,6 +1673,10 @@ const Multiplayer = (() => {
     });
     peerInstance.on("open", () => {
       if (peer !== peerInstance) return;
+      clearTimeout(peerOpenTimer);
+      peerOpenTimer = null;
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
       signalingReconnectAttempts = 0;
       if (role === "guest" && status !== "ended") {
         if (connection?.open) {
@@ -2398,16 +1697,20 @@ const Multiplayer = (() => {
       setNetworkState("reconnecting");
       return;
     }
-    if (signalingReconnectAttempts >= 10) {
-      setNetworkState("failed");
-      return;
-    }
-    const delay = Math.min(1000 * (2 ** signalingReconnectAttempts), 8000) + Math.floor(Math.random() * 500);
+    const delay = Math.min(1000 * (2 ** Math.min(signalingReconnectAttempts, 4)), MAX_RECONNECT_DELAY) + Math.floor(Math.random() * 500);
     signalingReconnectAttempts += 1;
+    setNetworkState(hasActiveRoomConnection() ? "connected" : "reconnecting");
     reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
       if (peer !== peerInstance || peerInstance.destroyed || !peerInstance.disconnected) return;
       try {
         peerInstance.reconnect();
+        if (peerInstance.disconnected) {
+          reconnectTimer = setTimeout(() => {
+            reconnectTimer = null;
+            if (peer === peerInstance && peerInstance.disconnected) retrySignaling(peerInstance);
+          }, MAX_RECONNECT_DELAY + 1000);
+        }
       } catch (error) {
         console.error("PeerJS signaling reconnect failed:", error);
         retrySignaling(peerInstance);
@@ -2423,6 +1726,11 @@ const Multiplayer = (() => {
     }
     const instance = new window.Peer(id, getPeerOptions());
     peer = instance;
+    clearTimeout(peerOpenTimer);
+    peerOpenTimer = setTimeout(() => {
+      if (peer !== instance || instance.open || instance.destroyed) return;
+      setNetworkState("failed");
+    }, PEER_CONNECTION_TIMEOUT);
     handlePeerNetwork(instance);
     instance.on("error", (error) => {
       if (peer !== instance) return;
@@ -2434,14 +1742,41 @@ const Multiplayer = (() => {
         if (connection) {
           const failedConnection = connection;
           connection = null;
-          failedConnection.close();
+          try { failedConnection.close(); } catch (_) {}
         }
         scheduleGuestReconnect();
+      } else if (TRANSIENT_PEER_ERRORS.has(error.type)) {
+        setNetworkState(hasActiveRoomConnection() ? "connected" : "reconnecting");
+        if (instance.disconnected) retrySignaling(instance);
+        if (role === "guest" && !connection?.open) scheduleGuestReconnect();
       } else {
         Utils.toast(error.message || "The multiplayer connection failed.", "error");
       }
     });
     return instance;
+  }
+
+  function restartPeerConnection() {
+    const previousPeer = peer;
+    peer = null;
+    clearTimeout(peerOpenTimer);
+    peerOpenTimer = null;
+    if (previousPeer && !previousPeer.destroyed) previousPeer.destroy();
+    try {
+      const peerId = role === "host" ? `${PEER_PREFIX}${roomCode.toLowerCase()}` : undefined;
+      const instance = createPeer(peerId);
+      if (role === "host") {
+        instance.on("connection", hostConnection);
+        instance.once("error", (error) => {
+          if (peer !== instance || error.type !== "unavailable-id") return;
+          reset();
+          App.renderCurrentView();
+        });
+      }
+    } catch (error) {
+      setNetworkState("failed");
+      Utils.toast(error.message || "Could not restart the multiplayer connection.", "error");
+    }
   }
 
   function createRoom(quizId, name) {
@@ -2466,7 +1801,7 @@ const Multiplayer = (() => {
     playerId = Utils.generateId("player");
     const shuffleSettings = StorageService.getSettings();
     canonicalQuiz = JSON.parse(JSON.stringify(quiz));
-    canonicalQuiz.questions = QuizGenerator.prepareQuestions(canonicalQuiz.questions, {
+    canonicalQuiz.questions = QuizUtils.prepareQuestions(canonicalQuiz.questions, {
       shuffleQuestions: false,
       shuffleOptions: Boolean(shuffleSettings.shuffleOptions),
     });
@@ -2530,9 +1865,13 @@ const Multiplayer = (() => {
   }
 
   function setHostSetupStep(step) {
-    const next = Math.max(1, Math.min(3, Number(step) || 1));
+    const maxSteps = TestSeriesAccess.isOwner() ? 3 : 2;
+    const next = Math.max(1, Math.min(maxSteps, Number(step) || 1));
     if (next >= 2 && hostQuizMode === "preloaded" && !TestSeriesAccess.isOwner()) return;
-    if (next === 3) {
+    if (
+      (TestSeriesAccess.isOwner() && next === 3) ||
+      (!TestSeriesAccess.isOwner() && next === 2)
+    ) {
       const selected = hostQuizMode === "preloaded" ? hostSelectedPreloadedPath : hostSelectedSavedQuizId;
       if (!selected) { Utils.toast("Select a quiz before continuing.", "warning"); return; }
     }
@@ -2542,7 +1881,6 @@ const Multiplayer = (() => {
 
   function setHostQuizMode(mode) {
     if (mode === "preloaded" && !TestSeriesAccess.isOwner()) { Utils.toast("Test Series is available only to the owner.", "warning"); return; }
-    if (isGeneratingHostQuiz) return;
     if (mode === "saved" && !StorageService.getQuizzes().length) {
       Utils.toast("Save a quiz first or choose another source.", "info");
       return;
@@ -2611,7 +1949,7 @@ const Multiplayer = (() => {
   function downloadResultsCard() { return shareResultsCard(true); }
   function openRematchDialog() {
     if (role !== "host" || status !== "ended") return;
-    hostQuizMode = StorageService.getQuizzes().length ? "saved" : (PreloadedQuestions.getQuizSets().length ? "preloaded" : "generate");
+    hostQuizMode = StorageService.getQuizzes().length ? "saved" : (TestSeriesAccess.isOwner() && PreloadedQuestions.getQuizSets().length ? "preloaded" : "saved");
     rematchDialogOpen = true;
     App.renderCurrentView();
   }
@@ -2625,100 +1963,6 @@ const Multiplayer = (() => {
     hostNameDraft = String(name || "").slice(0, 40);
     const input = document.getElementById("multiplayer-host-name");
     if (input) input.setAttribute("aria-invalid", "false");
-  }
-
-  async function generateHostQuiz() {
-    if (isGeneratingHostQuiz) return;
-    const requiredName = requirePlayerName(document.getElementById("multiplayer-host-name")?.value || hostNameDraft);
-    if (!requiredName) return;
-    const subject = document
-      .getElementById("multiplayer-gen-subject")
-      ?.value.trim();
-    if (!subject) {
-      Utils.toast("Enter a subject for the quiz.", "warning");
-      return;
-    }
-
-    const settings = StorageService.getSettings();
-    const questionCount = Number(
-      document.getElementById("multiplayer-gen-count")?.value,
-    );
-    const timerMinutes = Number(
-      document.getElementById("multiplayer-gen-timer")?.value,
-    );
-    if (
-      !Number.isInteger(questionCount) ||
-      questionCount < 1 ||
-      questionCount > 50 ||
-      !Number.isFinite(timerMinutes) ||
-      timerMinutes < 1 ||
-      timerMinutes > 180
-    ) {
-      Utils.toast("Choose a valid question count and timer.", "warning");
-      return;
-    }
-
-    const config = {
-      subject,
-      customSubject: "",
-      topic:
-        document.getElementById("multiplayer-gen-topic")?.value.trim() || "",
-      subtopic: "",
-      language: document.getElementById("multiplayer-gen-language").value,
-      questionCount,
-      difficulty: document.getElementById("multiplayer-gen-difficulty").value,
-      format: document.getElementById("multiplayer-gen-format").value,
-      timerMinutes,
-      includeExplanations: true,
-      includeHints: true,
-      includeLabels: true,
-      includeReferences: false,
-      negativeMarking: settings.negativeMarking,
-      shuffleQuestions: Boolean(settings.shuffleQuestions),
-      shuffleOptions: Boolean(settings.shuffleOptions),
-      instantFeedback: false,
-      customInstructions: "",
-    };
-    const hostName = requiredName;
-    isGeneratingHostQuiz = true;
-    const generateButton = document.getElementById(
-      "multiplayer-generate-button",
-    );
-    if (generateButton) {
-      generateButton.disabled = true;
-      generateButton.textContent = "Generating quiz…";
-    }
-
-    try {
-      const quiz = await QuizGenerator.generateQuiz(config);
-      if (App.getCurrentRoute() !== "multiplayer") {
-        Utils.toast(
-          `"${quiz.title}" was saved. Return to Multiplayer to host it.`,
-          "info",
-        );
-        return;
-      }
-      hostQuizMode = "saved";
-      createRoom(quiz.id, hostName);
-    } catch (error) {
-      console.error("Could not generate a multiplayer quiz:", error);
-      Utils.toast(error.message || "Failed to generate quiz.", "error");
-    } finally {
-      isGeneratingHostQuiz = false;
-      if (App.getCurrentRoute() === "multiplayer") {
-        if (role === "host") {
-          App.renderCurrentView();
-        } else {
-          const currentButton = document.getElementById(
-            "multiplayer-generate-button",
-          );
-          if (currentButton) {
-            currentButton.disabled = false;
-            currentButton.textContent = "Generate Quiz & Create Room";
-          }
-        }
-      }
-    }
   }
 
   function beginCurrentQuiz() {
@@ -2740,6 +1984,7 @@ const Multiplayer = (() => {
     const durationMs = durationMinutes * 60 * 1000;
     deadlineAt = startAt + durationMs;
     status = "playing";
+    visitedQuestions = { 0: true };
     leaderboard = progressLeaderboard();
     hostConnections.forEach((id, conn) => {
       if (id && conn.open) {
@@ -2766,7 +2011,7 @@ const Multiplayer = (() => {
     endedAcknowledgements = new Set();
     const shuffleSettings = StorageService.getSettings();
     canonicalQuiz = JSON.parse(JSON.stringify(quiz));
-    canonicalQuiz.questions = QuizGenerator.prepareQuestions(canonicalQuiz.questions, {
+    canonicalQuiz.questions = QuizUtils.prepareQuestions(canonicalQuiz.questions, {
       shuffleQuestions: false,
       shuffleOptions: Boolean(shuffleSettings.shuffleOptions),
     });
@@ -2778,6 +2023,7 @@ const Multiplayer = (() => {
     answers = {};
     completionMs = null;
     gameIndex = 0;
+    visitedQuestions = {};
     reactionFeed = [];
     players.forEach((player) => {
       player.answers = {};
@@ -2804,70 +2050,6 @@ const Multiplayer = (() => {
       return;
     }
     startRematch(quiz);
-  }
-
-  async function generateRematchQuiz() {
-    if (isGeneratingHostQuiz) return;
-    const subject = document
-      .getElementById("multiplayer-rematch-subject")
-      ?.value.trim();
-    if (!subject) {
-      Utils.toast("Enter a subject for the rematch.", "warning");
-      return;
-    }
-    const questionCount = Number(
-      document.getElementById("multiplayer-rematch-count")?.value,
-    );
-    const timerMinutes = Number(
-      document.getElementById("multiplayer-rematch-timer")?.value,
-    );
-    if (
-      !Number.isInteger(questionCount) ||
-      questionCount < 1 ||
-      questionCount > 50 ||
-      !Number.isFinite(timerMinutes) ||
-      timerMinutes < 1 ||
-      timerMinutes > 180
-    ) {
-      Utils.toast("Choose a valid question count and timer.", "warning");
-      return;
-    }
-    const settings = StorageService.getSettings();
-    const config = {
-      subject,
-      customSubject: "",
-      topic:
-        document.getElementById("multiplayer-rematch-topic")?.value.trim() || "",
-      subtopic: "",
-      language: document.getElementById("multiplayer-rematch-language").value,
-      questionCount,
-      difficulty:
-        document.getElementById("multiplayer-rematch-difficulty").value,
-      format: document.getElementById("multiplayer-rematch-format").value,
-      timerMinutes,
-      includeExplanations: true,
-      includeHints: true,
-      includeLabels: true,
-      includeReferences: false,
-      negativeMarking: settings.negativeMarking,
-      shuffleQuestions: Boolean(settings.shuffleQuestions),
-      shuffleOptions: Boolean(settings.shuffleOptions),
-      instantFeedback: false,
-      customInstructions: "",
-    };
-    isGeneratingHostQuiz = true;
-    App.renderCurrentView();
-    try {
-      const quiz = await QuizGenerator.generateQuiz(config);
-      startRematch(quiz);
-    } catch (error) {
-      console.error("Could not generate a rematch quiz:", error);
-      Utils.toast(error.message || "Could not generate the rematch.", "error");
-    } finally {
-      isGeneratingHostQuiz = false;
-      if (App.getCurrentRoute() === "multiplayer" && status === "ended")
-        App.renderCurrentView();
-    }
   }
 
   function joinRoom(code, name, spectator = false) {
@@ -2932,7 +2114,7 @@ const Multiplayer = (() => {
       setNetworkState("reconnecting");
       scheduleGuestReconnect();
     };
-    connectionAttemptTimer = setTimeout(() => abandonAttempt("connection timeout"), 9000);
+    connectionAttemptTimer = setTimeout(() => abandonAttempt("connection timeout"), PEER_CONNECTION_TIMEOUT);
     nextConnection.on("open", () => {
       if (connection !== nextConnection) return;
       clearTimeout(connectionAttemptTimer);
@@ -2945,7 +2127,7 @@ const Multiplayer = (() => {
         return;
       }
       // A large quiz may arrive as multiple ordered chunks; allow time for assembly.
-    handshakeTimer = setTimeout(() => abandonAttempt("room handshake timeout"), 45000);
+      handshakeTimer = setTimeout(() => abandonAttempt("room handshake timeout"), ROOM_HANDSHAKE_TIMEOUT);
       if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
     });
     nextConnection.on("data", handleGuestMessage);
@@ -2971,12 +2153,7 @@ const Multiplayer = (() => {
       setNetworkState("reconnecting");
       return;
     }
-    if (guestReconnectAttempts >= 10) {
-      setNetworkState("failed");
-      Utils.toast("Could not reach this room. Check the code and connection, then retry.", "error");
-      return;
-    }
-    const delay = Math.min(1000 * (2 ** guestReconnectAttempts), 6000) + 250 + Math.floor(Math.random() * 500);
+    const delay = Math.min(1000 * (2 ** Math.min(guestReconnectAttempts, 4)), MAX_RECONNECT_DELAY) + 250 + Math.floor(Math.random() * 500);
     guestReconnectAttempts += 1;
     setNetworkState("reconnecting");
     reconnectTimer = setTimeout(() => {
@@ -2999,7 +2176,9 @@ const Multiplayer = (() => {
     signalingReconnectAttempts = 0;
     if (role === "host") {
       if (peer?.disconnected) retrySignaling(peer);
-      else setNetworkState("connecting");
+      else if (peer?.open) setNetworkState("connected");
+      else if (!hasActiveRoomConnection()) restartPeerConnection();
+      else setNetworkState("connected");
       return;
     }
     clearTimeout(connectionAttemptTimer);
@@ -3007,6 +2186,7 @@ const Multiplayer = (() => {
     if (connection) { try { connection.close(); } catch (_) {} connection = null; }
     guestReconnectAttempts = 0;
     if (peer?.disconnected) retrySignaling(peer);
+    else if (!peer || !peer.open) restartPeerConnection();
     else connectToHost();
   }
 
@@ -3126,6 +2306,7 @@ const Multiplayer = (() => {
     }
     if (
       message.type === "answer" &&
+      !isPaused &&
       Number.isInteger(message.index) &&
       message.index >= 0 &&
       message.index < canonicalQuiz.questions.length
@@ -3186,7 +2367,7 @@ const Multiplayer = (() => {
           console.warn("Quiz transfer made no progress before the handshake timeout.");
           try { connection.close(); } catch (_) {}
         }
-      }, 45000);
+      }, ROOM_HANDSHAKE_TIMEOUT);
       if ((message.index + 1) % QUIZ_TRANSFER_WINDOW_CHUNKS === 0 || message.index + 1 === transfer.totalChunks) {
         try { connection?.send({ type: "quiz_transfer_ack", transferId: message.transferId, received: transfer.received }); }
         catch (error) { console.warn("Could not acknowledge quiz chunks:", error); }
@@ -3271,6 +2452,7 @@ const Multiplayer = (() => {
       answers = {};
       completionMs = null;
       gameIndex = 0;
+      visitedQuestions = { 0: true };
       try {
         sessionStorage.removeItem(`quizforge-answers-${roomCode}`);
         sessionStorage.removeItem(`quizforge-completion-${roomCode}`);
@@ -3614,7 +2796,9 @@ const Multiplayer = (() => {
     if (isSpectator) return;
     if (
       status !== "playing" ||
+      isPaused ||
       !publicQuiz ||
+      !Number.isInteger(index) ||
       index < 0 ||
       index >= publicQuiz.questions.length
     )
@@ -3652,7 +2836,7 @@ const Multiplayer = (() => {
   }
 
   function setTextAnswer(value) {
-    if (isSpectator) return;
+    if (isSpectator || status !== "playing" || isPaused || !publicQuiz) return;
     const index = gameIndex;
     answers[index] = value;
     recordCompletion();
@@ -3698,19 +2882,46 @@ const Multiplayer = (() => {
   }
 
   function setMatchingAnswer(leftIndex, rightIndex) {
-    if (isSpectator) return;
-    const question = publicQuiz.questions[gameIndex];
+    const question = publicQuiz?.questions?.[gameIndex];
+    if (
+      isSpectator ||
+      status !== "playing" ||
+      isPaused ||
+      !question ||
+      question.type !== "matching" ||
+      !Array.isArray(question.pairs) ||
+      !Number.isInteger(leftIndex) ||
+      leftIndex < 0 ||
+      leftIndex >= question.pairs.length
+    )
+      return;
     const current = Array.isArray(answers[gameIndex])
       ? [...answers[gameIndex]]
       : new Array(question.pairs.length).fill(null);
-    current[leftIndex] = rightIndex === "" ? null : Number(rightIndex);
+    const rightValue = rightIndex === "" ? null : Number(rightIndex);
+    if (
+      rightValue !== null &&
+      (!Number.isInteger(rightValue) ||
+        rightValue < 0 ||
+        rightValue >= question.pairs.length)
+    )
+      return;
+    current[leftIndex] = rightValue;
     setAnswer(gameIndex, current);
   }
 
   function goToQuestion(index) {
-    if (!publicQuiz || index < 0 || index >= publicQuiz.questions.length) return;
+    if (
+      status !== "playing" ||
+      !publicQuiz ||
+      !Number.isInteger(index) ||
+      index < 0 ||
+      index >= publicQuiz.questions.length
+    )
+      return;
     flushTextAnswer();
     gameIndex = index;
+    visitedQuestions[index] = true;
     App.renderCurrentView();
   }
 
@@ -3929,6 +3140,38 @@ const Multiplayer = (() => {
     return role === "host" ? progressLeaderboard() : leaderboard;
   }
 
+  function networkStatusLabel() {
+    if (navigator.onLine === false) return "Offline";
+    return ({
+      connected: "Connected",
+      connecting: role === "host" ? "Starting room" : "Connecting",
+      "waiting-host": "Finding host",
+      handshaking: "Syncing quiz",
+      reconnecting: "Reconnecting",
+      failed: "Connection issue",
+    })[networkState] || "Connecting";
+  }
+
+  function networkStatusMessage() {
+    if (navigator.onLine === false) return "You’re offline. Keep this page open; QuizForge will reconnect when you’re back online.";
+    if (networkState === "connecting") return role === "host" ? "Connecting to the room service…" : "Connecting to the host…";
+    if (networkState === "waiting-host") return "The host may still be starting the room. We’ll keep looking for it.";
+    if (networkState === "handshaking") return "Connected. Syncing the quiz and room progress…";
+    if (networkState === "reconnecting") return "Connection interrupted. Reconnecting automatically…";
+    if (networkState === "failed") return "The room could not sync. Check your connection, then try again.";
+    return role === "host" ? "Room is live. Share the code or invite link with your players." : "You’re in. Waiting for the host to start the quiz.";
+  }
+
+  function renderNetworkStatus(showRetry = false) {
+    const tone = networkState === "connected" && navigator.onLine !== false
+      ? "connected"
+      : networkState === "failed" || navigator.onLine === false
+        ? "issue"
+        : "pending";
+    const canRetry = showRetry && role && !["connected", "connecting", "handshaking"].includes(networkState);
+    return `<span class="multiplayer-network-status multiplayer-network-status-${tone}" role="status" aria-live="polite"><span class="multiplayer-network-dot" aria-hidden="true"></span>${networkStatusLabel()}</span>${canRetry ? `<button type="button" onclick="Multiplayer.retryConnection()" class="multiplayer-retry-button">Retry now</button>` : ""}`;
+  }
+
   function renderView() {
     if (status === "playing" && publicQuiz) return renderGame();
     if (status === "ended" && canonicalQuiz)
@@ -3948,7 +3191,8 @@ const Multiplayer = (() => {
             <div>
               <p class="text-[11px] uppercase tracking-wider text-muted-theme">Room ${role === "host" ? "created" : "joining"}</p>
               <h2 class="font-mono text-3xl sm:text-4xl font-semibold tracking-[0.18em] mt-1">${Utils.escapeHTML(roomCode)}</h2>
-              <p class="text-xs text-muted-theme mt-2">${networkState === "reconnecting" ? "Reconnecting to the room…" : networkState === "waiting-host" ? "Waiting for the host to become available…" : networkState === "handshaking" ? "Connected — syncing room details…" : networkState === "failed" ? "Connection failed. Check the room code or retry." : role === "host" ? "Share this code with friends to invite them." : "Waiting for the host to start the quiz."}${networkState === "failed" ? ` <button onclick="Multiplayer.retryConnection()" class="ml-2 underline font-semibold">Retry</button>` : ""}</p>
+              <p class="text-xs text-muted-theme mt-2" role="status" aria-live="polite">${networkStatusMessage()}</p>
+              <div class="multiplayer-room-connection">${renderNetworkStatus(true)}</div>
             </div>
             <div class="flex flex-wrap gap-2">
               ${role === "host" ? `<button onclick="Multiplayer.copyRoomCode()" class="px-3 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5"><i data-lucide="copy" class="w-3.5 h-3.5"></i>Copy Code</button><button onclick="Multiplayer.copyInvite()" class="px-3 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5"><i data-lucide="link-2" class="w-3.5 h-3.5"></i>Copy Link</button><button onclick="Multiplayer.shareInvite()" class="px-3 py-2 rounded-lg text-xs font-medium bg-indigo-600 text-white hover:bg-indigo-500 inline-flex items-center gap-1.5"><i data-lucide="share-2" class="w-3.5 h-3.5"></i>Share</button>` : ""}
@@ -3957,7 +3201,7 @@ const Multiplayer = (() => {
           </div>
           <div class="p-4 rounded-lg surface-subtle flex flex-wrap items-center justify-between gap-3">
 
-            <div><p class="text-sm font-medium">${Utils.escapeHTML(canonicalQuiz?.title || publicQuiz?.title || "Quiz room")}</p><p class="text-xs text-muted-theme mt-1">${role === "host" ? `${canonicalQuiz?.questions.length || 0} questions · ${playerName}` : `${playerName} · ${networkState}`}</p></div>
+            <div><p class="text-sm font-medium">${Utils.escapeHTML(canonicalQuiz?.title || publicQuiz?.title || "Quiz room")}</p><p class="text-xs text-muted-theme mt-1">${role === "host" ? `${canonicalQuiz?.questions.length || 0} questions · ${playerName}` : `${playerName}${isSpectator ? " · Spectator" : ""}`}</p></div>
             ${role === "host" ? `<div class="flex gap-2"><button onclick="Multiplayer.toggleRoomLock()" class="px-3 py-2 rounded-lg text-xs border border-theme">${roomLocked ? "Unlock Room" : "Lock Room"}</button><button onclick="Multiplayer.startQuiz()" ${networkState !== "connected" ? "disabled" : ""} class="px-4 py-2.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50">Start Quiz</button><label class="flex items-center gap-1.5 text-[11px] text-muted-theme"><input type="checkbox" ${shuffleQuestions ? "checked" : ""} onchange="Multiplayer.toggleShuffleQuestions(this.checked)" /> Shuffle questions for this room</label></div>` : isSpectator ? `<span class="text-xs text-amber-400">Spectator · Watching only</span>` : `<span class="text-xs font-medium ${networkState === "connected" ? "text-emerald-500" : "text-amber-500"}">${networkState === "connected" ? "Connected to room" : "Connecting to room…"}</span>`}
           </div>
           <section><div class="flex items-center justify-between mb-3"><h3 class="text-xs font-semibold uppercase tracking-wider text-muted-theme">Players</h3><span class="text-xs text-muted-theme">${progressLeaderboardForView().length} joined</span></div>${renderLeaderboard()}</section>
@@ -3967,60 +3211,62 @@ const Multiplayer = (() => {
     }
 
     const quizzes = StorageService.getQuizzes();
-    const settings = StorageService.getSettings();
     const preloadedSets = typeof PreloadedQuestions !== "undefined"
       ? PreloadedQuestions.getQuizSets()
       : [];
     if (!preloadedSets.some((file) => file.path === hostSelectedPreloadedPath)) hostSelectedPreloadedPath = preloadedSets[0]?.path || "";
     if (!quizzes.some((quiz) => quiz.id === hostSelectedSavedQuizId)) hostSelectedSavedQuizId = quizzes[0]?.id || "";
+    const isOwner = TestSeriesAccess.isOwner();
+    if (!isOwner) {
+      hostQuizMode = "saved";
+      if (hostSetupStep > 2) hostSetupStep = 1;
+    }
     if (TestSeriesAccess.isOwner() && !preloadedCatalogSyncStarted && typeof PreloadedQuestions !== "undefined") {
       preloadedCatalogSyncStarted = true;
       PreloadedQuestions.sync().then(() => {
         if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
       }).catch(() => {});
     }
-    if (!quizzes.length && TestSeriesAccess.isOwner()) hostQuizMode = "preloaded";
-    const showHostQuizGenerator = false;
+    if (!quizzes.length && isOwner) hostQuizMode = "preloaded";
     const showPreloadedQuiz = hostQuizMode === "preloaded" && TestSeriesAccess.isOwner();
-    const queryCode = new URLSearchParams(window.location.search).get("room") || "";
-    return `<div class="multiplayer-view max-w-4xl mx-auto space-y-6">
-      <div>
+    const hostStepCount = isOwner ? 3 : 2;
+    const quizSelectionStep = isOwner ? 2 : 1;
+    const hostReviewStep = isOwner ? 3 : 2;
+    const queryCode = (new URLSearchParams(window.location.search).get("room") || "")
+      .toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+    return `<div class="multiplayer-view multiplayer-entry-view max-w-6xl mx-auto space-y-6">
+      <header class="multiplayer-entry-hero">
         <span class="px-2.5 py-1 rounded-full bg-indigo-500/10 text-indigo-400 text-[11px] font-semibold uppercase tracking-wider">Live rooms</span>
         <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight mt-3">Challenge your friends</h2>
-        <p class="text-sm text-muted-theme mt-2 max-w-2xl">Choose a saved quiz or a Test Series set, then invite friends with a 6-character code. Everyone answers privately while the host keeps time and shares the final leaderboard.</p>
-      </div>
-      <div class="${TestSeriesAccess.isOwner() ? "grid lg:grid-cols-2 gap-5" : "grid grid-cols-1 gap-5"}">
-        <section class="surface-card rounded-2xl p-5 sm:p-6 space-y-5 border border-indigo-500/30 ring-1 ring-indigo-500/10">
-          <div class="flex items-start gap-3">
+        <p class="text-sm text-muted-theme mt-2 max-w-2xl">Join with a room code or host a quiz of your own. Answers stay private while everyone plays.</p>
+      </header>
+      <div class="multiplayer-entry-grid">
+        <section class="multiplayer-entry-card surface-card rounded-2xl p-5 sm:p-6 space-y-5" aria-labelledby="multiplayer-join-title">
+          <div class="multiplayer-entry-card-heading">
             <span class="w-11 h-11 rounded-xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center shrink-0"><i data-lucide="door-open" class="w-5 h-5"></i></span>
-            <div class="min-w-0"><p class="text-[11px] uppercase tracking-wider font-semibold text-indigo-400">Ready to play?</p><h3 class="text-lg font-semibold">Join a room</h3><p class="text-xs text-muted-theme mt-1">Enter the invite code shared by your host.</p></div>
+            <div class="min-w-0"><p class="multiplayer-entry-kicker">Join a game</p><h3 id="multiplayer-join-title" class="text-lg font-semibold">Enter room code</h3><p class="text-xs text-muted-theme mt-1">Use the 6-character code your host shared.</p></div>
           </div>
           <form onsubmit="event.preventDefault(); Multiplayer.joinRoom(document.getElementById('multiplayer-room-code').value, document.getElementById('multiplayer-join-name').value, document.getElementById('multiplayer-join-spectator').checked)" class="space-y-4">
             <div>
-              <div class="flex items-center justify-between mb-2"><label for="multiplayer-room-code" class="text-xs font-semibold text-muted-theme">6-character room code</label><span class="text-[10px] text-muted-theme">Letters & numbers</span></div>
-              <input id="multiplayer-room-code" name="roomCode" type="text" maxlength="6" value="${Utils.escapeHTML(queryCode)}" placeholder="ABC123" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" autofocus oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6); document.getElementById('room-code-count').textContent=this.value.length+'/6'; this.setAttribute('aria-invalid','false')" aria-describedby="multiplayer-room-code-help" class="w-full px-4 py-4 rounded-xl surface-subtle border-2 border-indigo-500/35 focus:border-indigo-500 focus:outline-none font-mono text-2xl sm:text-3xl text-center font-bold tracking-[0.32em] uppercase placeholder:text-zinc-600" />
+              <div class="flex items-center justify-between mb-2"><label for="multiplayer-room-code" class="text-xs font-semibold text-muted-theme">Room code</label><span class="text-[10px] text-muted-theme">6 letters or numbers</span></div>
+              <input id="multiplayer-room-code" name="roomCode" type="text" maxlength="24" required pattern="[A-Za-z0-9]{6}" title="Enter a 6-character room code." aria-invalid="false" value="${Utils.escapeHTML(queryCode)}" placeholder="ABC123" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6); document.getElementById('room-code-count').textContent=this.value.length+'/6'; this.setAttribute('aria-invalid','false')" aria-describedby="multiplayer-room-code-help" class="multiplayer-room-code-input w-full px-4 py-4 rounded-xl surface-subtle border-2 border-indigo-500/35 focus:border-indigo-500 focus:outline-none font-mono text-2xl sm:text-3xl text-center font-bold tracking-[0.32em] uppercase placeholder:text-zinc-600" />
               <div class="flex justify-between mt-2"><p id="multiplayer-room-code-help" class="text-[11px] text-muted-theme">Ask your host for the room code.</p><span id="room-code-count" class="text-[10px] tabular-nums text-muted-theme">${queryCode.length}/6</span></div>
             </div>
             <label for="multiplayer-join-name" class="block text-xs font-medium text-muted-theme">Display name<input id="multiplayer-join-name" name="playerName" type="text" maxlength="40" required value="${Utils.escapeHTML(getSavedPlayerName())}" placeholder="How should others see you?" autocomplete="name" class="mt-1.5 w-full px-3.5 py-3 rounded-xl surface-subtle border border-theme focus:border-indigo-500 focus:outline-none text-sm" /></label>
-            <label class="flex items-center gap-2.5 p-3 rounded-xl border border-theme surface-subtle text-xs text-muted-theme"><input id="multiplayer-join-spectator" type="checkbox" class="w-4 h-4 accent-indigo-500" /><span><strong class="block text-current">Join as spectator</strong><span class="text-[11px]">Watch the quiz without answering.</span></span></label>
-            <button type="submit" class="w-full px-4 py-3.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 active:scale-[.99] text-white inline-flex items-center justify-center gap-2 transition-all shadow-lg shadow-indigo-600/15"><i data-lucide="log-in" class="w-4 h-4"></i>Join Quiz Room</button>
+            <label class="multiplayer-spectator-option flex items-center gap-2.5 p-3 rounded-xl border border-theme surface-subtle text-xs text-muted-theme"><input id="multiplayer-join-spectator" type="checkbox" class="w-4 h-4 accent-indigo-500" /><span><strong class="block text-current">Join as spectator</strong><span class="text-[11px]">Watch the quiz without answering.</span></span></label>
+            <button type="submit" class="multiplayer-join-submit w-full px-4 py-3.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 active:scale-[.99] text-white inline-flex items-center justify-center gap-2 transition-all shadow-lg shadow-indigo-600/15"><i data-lucide="log-in" class="w-4 h-4"></i>Join room</button>
           </form>
-          <div class="flex items-center gap-2 text-[10px] text-muted-theme"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-500"></i>Your answers stay private until the quiz ends.</div>
+          <div class="multiplayer-entry-footnote flex items-center gap-2 text-[10px] text-muted-theme"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-500"></i>Your answers stay private until the quiz ends.</div>
         </section>
-        ${TestSeriesAccess.isOwner() ? `<section class="surface-card rounded-2xl p-5 sm:p-6 space-y-5 border border-emerald-500/25">
+        <section class="multiplayer-entry-card multiplayer-host-card surface-card rounded-2xl p-5 sm:p-6 space-y-5" aria-labelledby="multiplayer-host-title">
           <div class="flex items-center justify-between gap-3">
-            <div class="flex items-center gap-3"><span class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center"><i data-lucide="radio-tower" class="w-5 h-5"></i></span><div><h3 class="font-semibold">Host a Quiz</h3><p class="text-xs text-muted-theme">Set up your room in three simple steps</p></div></div>
-            <span class="text-[10px] font-semibold text-emerald-400">STEP ${hostSetupStep} OF 3</span>
+            <div class="multiplayer-entry-card-heading"><span class="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center shrink-0"><i data-lucide="radio-tower" class="w-5 h-5"></i></span><div><p class="multiplayer-entry-kicker multiplayer-host-kicker">Create a game</p><h3 id="multiplayer-host-title" class="text-lg font-semibold">Host a quiz</h3><p class="text-xs text-muted-theme mt-1">${isOwner ? "Pick a quiz and invite your friends." : "Choose one of your saved quizzes to host."}</p></div></div>
+            <span class="multiplayer-host-step-count">STEP ${hostSetupStep} OF ${hostStepCount}</span>
           </div>
-          <div class="grid grid-cols-3 gap-2" aria-label="Host setup progress">
-            ${[1,2,3].map((step) => '<div class="h-1.5 rounded-full ' + (hostSetupStep >= step ? 'bg-emerald-500' : 'surface-subtle') + '"></div>').join("")}
+          <div class="multiplayer-setup-progress-track grid gap-2" style="grid-template-columns: repeat(${hostStepCount}, minmax(0, 1fr))" role="progressbar" aria-label="Host setup progress" aria-valuemin="1" aria-valuemax="${hostStepCount}" aria-valuenow="${hostSetupStep}">
+            ${Array.from({ length: hostStepCount }, (_, index) => '<div aria-hidden="true" class="multiplayer-setup-progress ' + (hostSetupStep >= index + 1 ? 'is-active' : '') + '"></div>').join("")}
           </div>
-          <div class="multiplayer-host-step-actions flex items-center justify-between gap-2 pt-3 border-t border-theme">
-            <button type="button" onclick="Multiplayer.setHostSetupStep(${hostSetupStep - 1})" ${hostSetupStep === 1 ? "disabled" : ""} class="px-4 py-2.5 rounded-xl text-xs font-semibold border border-theme disabled:opacity-30">Back</button>
-            ${hostSetupStep < 3 ? '<button type="button" onclick="Multiplayer.setHostSetupStep(' + (hostSetupStep + 1) + ')" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Continue <span aria-hidden="true">→</span></button>' :
-              '<button id="multiplayer-create-room" onclick="Multiplayer.createSelectedRoom()" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Create Room</button>'}
-          </div>
-          ${hostSetupStep === 1 ? `
+          ${isOwner && hostSetupStep === 1 ? `
             <div class="space-y-2"><p class="text-sm font-semibold">1. Choose your quiz source</p><p class="text-xs text-muted-theme">Where should the questions come from?</p>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button type="button" onclick="Multiplayer.setHostQuizMode('saved')" ${quizzes.length ? "" : "disabled"} class="text-left p-4 rounded-xl border ${hostQuizMode === "saved" ? "border-indigo-500 bg-indigo-500/10 ring-1 ring-indigo-500/20" : "border-theme surface-subtle"} disabled:opacity-40">
@@ -4032,20 +3278,25 @@ const Multiplayer = (() => {
               </div>
               ${showPreloadedQuiz ? '<p class="text-[11px] text-emerald-400">Private owner library selected. Friends will only see the quiz after you create the room.</p>' : ''}
             </div>
-          ` : hostSetupStep === 2 ? `
-            <div class="space-y-3"><div><p class="text-sm font-semibold">2. Select a quiz</p><p class="text-xs text-muted-theme mt-1">Use the folder filters or search to find the quiz you want to host.</p></div>
-              ${showPreloadedQuiz ? renderHostQuizPicker(preloadedSets, "preloaded") : quizzes.length ? renderHostQuizPicker(quizzes, "saved") : '<p class="text-xs text-muted-theme p-4 rounded-xl surface-subtle">No saved quizzes yet. Go back and choose Test Series.</p>'}
+          ` : hostSetupStep === quizSelectionStep ? `
+            <div class="space-y-3"><div><p class="text-sm font-semibold">${isOwner ? "2." : "1."} Select a quiz</p><p class="text-xs text-muted-theme mt-1">Choose the quiz your friends will play.</p></div>
+              ${showPreloadedQuiz ? renderHostQuizPicker(preloadedSets, "preloaded") : quizzes.length ? renderHostQuizPicker(quizzes, "saved") : '<div class="multiplayer-host-empty"><i data-lucide="library" class="w-5 h-5"></i><p>No saved quizzes yet.</p><span>Save or import a quiz before hosting a room.</span><button type="button" onclick="App.navigate(&quot;saved&quot;)">Open saved quizzes</button></div>'}
             </div>
           ` : `
-            <div class="space-y-4"><div><p class="text-sm font-semibold">3. Review and create your room</p><p class="text-xs text-muted-theme mt-1">Confirm your quiz and enter the name players will see.</p></div>
+            <div class="space-y-4"><div><p class="text-sm font-semibold">${hostReviewStep}. Review and create your room</p><p class="text-xs text-muted-theme mt-1">Confirm your quiz and enter the name players will see.</p></div>
               <div class="p-4 rounded-xl surface-subtle border border-emerald-500/20"><p class="text-[10px] uppercase tracking-wider text-muted-theme">Selected quiz</p><p class="text-sm font-semibold mt-1">${Utils.escapeHTML((showPreloadedQuiz ? preloadedSets.find(x => x.path === hostSelectedPreloadedPath)?.name : quizzes.find(x => x.id === hostSelectedSavedQuizId)?.title) || "No quiz selected")}</p><p class="text-[11px] text-muted-theme mt-1">${showPreloadedQuiz ? "Test Series" : "Saved Quiz"}</p></div>
               <label class="block text-xs font-medium text-muted-theme">Your display name<input id="multiplayer-host-name" type="text" maxlength="40" required value="${Utils.escapeHTML(hostNameDraft || getSavedPlayerName())}" oninput="Multiplayer.updateHostName(this.value)" placeholder="e.g. Ranjan" class="mt-1.5 w-full px-3.5 py-3 rounded-xl surface-subtle border border-theme text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40" /></label>
               <p class="text-[11px] text-muted-theme">After creating the room, share its code or invite link with your friends.</p>
             </div>
           `}
-        </section>` : ""}
+          <div class="multiplayer-host-step-actions ${hostSetupStep === 1 ? "is-first-step" : ""} flex items-center justify-between gap-2 pt-3 border-t border-theme">
+            ${hostSetupStep > 1 ? `<button type="button" onclick="Multiplayer.setHostSetupStep(${hostSetupStep - 1})" class="px-4 py-2.5 rounded-xl text-xs font-semibold border border-theme">Back</button>` : ""}
+            ${hostSetupStep < hostStepCount ? '<button type="button" onclick="Multiplayer.setHostSetupStep(' + (hostSetupStep + 1) + ')" ' + (!isOwner && !quizzes.length ? "disabled" : "") + ' class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-40">Continue <span aria-hidden="true">→</span></button>' :
+              '<button id="multiplayer-create-room" onclick="Multiplayer.createSelectedRoom()" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Create Room</button>'}
+          </div>
+        </section>
       </div>
-      <p class="text-[11px] text-muted-theme">Multiplayer uses PeerJS for signaling and WebRTC for direct peer connections. A stable internet connection is required.</p>
+      <p class="multiplayer-entry-network-note">Rooms use PeerJS signaling and direct WebRTC connections. Reconnection is automatic; TURN relay is not bundled, so restrictive firewalls or carrier-grade NAT may require a network that provides it.</p>
     </div>`;
   }
 
@@ -4055,32 +3306,64 @@ const Multiplayer = (() => {
     const answer = answers[gameIndex];
     const answeredCount = countAnswered(answers, quiz.questions.length);
     return `<div class="multiplayer-view max-w-6xl mx-auto space-y-4">
-      <div class="surface-card rounded-xl p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div class="min-w-0 w-full sm:flex-1"><div class="flex flex-wrap items-center gap-2"><span class="px-2 py-1 rounded-full bg-indigo-500/10 text-indigo-400 text-[10px] font-semibold uppercase tracking-wide">${Utils.escapeHTML(quiz.subject || "Quiz")}</span><span class="text-[10px] text-muted-theme rounded-full surface-subtle px-2 py-1">Question ${gameIndex + 1}/${quiz.questions.length}</span></div><h2 class="text-base sm:text-lg font-bold leading-snug mt-2 whitespace-normal break-words">${Utils.escapeHTML(quiz.title)}</h2><p class="text-[11px] sm:text-xs text-muted-theme mt-1">${answeredCount} answered by you</p></div>
-        <div class="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-2"><button type="button" onclick="App.toggleFullscreen()" class="px-3 py-2 rounded-lg border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5 text-xs font-medium" title="Toggle Focus Mode" aria-label="Toggle Focus Mode"><i data-lucide="maximize-2" class="w-4 h-4"></i><span>Focus Mode</span></button><div class="flex items-center gap-2 px-3 py-2 rounded-lg surface-subtle font-mono text-sm"><i data-lucide="timer" class="w-4 h-4 text-indigo-400"></i><span id="multiplayer-timer">${Utils.formatDuration(Math.max(0, Math.ceil((deadlineAt - Date.now()) / 1000)))}</span></div><span class="hidden sm:inline text-xs ${networkState === "connected" ? "text-emerald-400" : "text-amber-400"}">${networkState === "connected" ? "Connected" : "Reconnecting…"}</span></div>
+      <div class="multiplayer-game-header surface-card rounded-xl p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div class="min-w-0 w-full sm:flex-1"><div class="flex flex-wrap items-center gap-2"><span class="multiplayer-accent-badge px-2 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wide">${Utils.escapeHTML(quiz.subject || "Quiz")}</span><span class="text-[10px] text-muted-theme rounded-full surface-subtle px-2 py-1">Question ${gameIndex + 1}/${quiz.questions.length}</span></div><h2 class="text-base sm:text-lg font-bold leading-snug mt-2 whitespace-normal break-words">${Utils.escapeHTML(quiz.title)}</h2><p class="text-[11px] sm:text-xs text-muted-theme mt-1">${answeredCount} answered by you</p></div>
+        <div class="w-full sm:w-auto flex flex-wrap items-center justify-between sm:justify-end gap-2"><button type="button" onclick="App.toggleFullscreen()" class="px-3 py-2 rounded-lg border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5 text-xs font-medium" title="Toggle Focus Mode" aria-label="Toggle Focus Mode"><i data-lucide="maximize-2" class="w-4 h-4"></i><span>Focus Mode</span></button><div class="multiplayer-timer-badge flex items-center gap-2 px-3 py-2 rounded-lg surface-subtle font-mono text-sm"><i data-lucide="timer" class="multiplayer-accent-text w-4 h-4"></i><span id="multiplayer-timer">${Utils.formatDuration(Math.max(0, Math.ceil((deadlineAt - Date.now()) / 1000)))}</span></div>${renderNetworkStatus(true)}</div>
       </div>
-      <div class="w-full h-1.5 rounded-full bg-zinc-500/20 overflow-hidden"><div class="h-full bg-indigo-600" style="width:${Math.round(((gameIndex + 1) / quiz.questions.length) * 100)}%"></div></div>
+      <div class="quiz-progress-track" role="progressbar" aria-label="Quiz progress" aria-valuemin="0" aria-valuemax="${quiz.questions.length}" aria-valuenow="${gameIndex + 1}"><div class="quiz-progress-fill" style="width:${Math.round(((gameIndex + 1) / quiz.questions.length) * 100)}%"></div></div>
       <div class="space-y-1" aria-live="polite">${reactionFeed.map((reaction) => `<div class="inline-flex items-center gap-2 px-3 py-2 mr-2 rounded-full surface-card border border-theme text-sm"><span aria-hidden="true">${reaction.emoji}</span><span>${Utils.escapeHTML(reaction.name)} reacted</span></div>`).join("")}</div>
-      ${role === "host" ? `<div class="flex flex-wrap gap-2"><button onclick="Multiplayer.${isPaused ? "resumeQuiz" : "pauseQuiz"}()" class="px-3 py-2 rounded-lg text-xs border border-theme">${isPaused ? "Resume Quiz" : "Pause Quiz"}</button><button onclick="Multiplayer.confirmEndQuiz()" class="px-3 py-2 rounded-lg text-xs border border-rose-500/40 text-rose-400">End Quiz</button></div>` : isPaused ? `<p class="p-3 rounded-lg text-center text-amber-400 border border-amber-500/30">Quiz paused by host</p>` : ""}
+      ${role === "host" ? `<div class="flex flex-wrap gap-2"><button onclick="Multiplayer.${isPaused ? "resumeQuiz" : "pauseQuiz"}()" class="px-3 py-2 rounded-lg text-xs border border-theme">${isPaused ? "Resume Quiz" : "Pause Quiz"}</button><button onclick="Multiplayer.confirmEndQuiz()" class="px-3 py-2 rounded-lg text-xs border border-rose-500/40 text-rose-400">End Quiz</button></div>` : ""}
       <div class="multiplayer-game-layout">
         <section class="multiplayer-game-main surface-card rounded-xl p-5 sm:p-7 space-y-6">
           <div class="flex flex-wrap items-center justify-between gap-2"><span class="px-2 py-1 rounded surface-subtle text-[11px] uppercase font-mono">${Utils.escapeHTML(question.type.replace("_", " "))}</span><span class="text-xs text-muted-theme">${Utils.escapeHTML(question.topic || "")}</span></div>
-          <h3 class="multiplayer-question-text text-base sm:text-lg font-medium leading-relaxed"><span class="font-mono text-indigo-400 mr-2">Q${gameIndex + 1}.</span>${Utils.escapeHTML(question.question)}</h3>
-          <div class="space-y-2.5">${isSpectator ? '<p class="p-4 rounded-xl surface-subtle text-center text-sm text-muted-theme">Spectator mode — answers are hidden.</p>' : renderGameControls(question, answer)}</div>
-          <div class="multiplayer-action-row pt-4 border-t border-theme"><button onclick="Multiplayer.goToQuestion(${gameIndex - 1})" ${gameIndex === 0 ? "disabled" : ""} class="px-3.5 py-2 rounded-lg text-xs border border-theme disabled:opacity-40">Previous</button>${gameIndex === quiz.questions.length - 1 ? (role === "host" ? `<button onclick="Multiplayer.finishQuiz()" class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">End Quiz</button>` : `<span class="px-3.5 py-2 rounded-lg text-xs text-muted-theme">Waiting for host to end quiz</span>`) : `<button onclick="Multiplayer.goToQuestion(${gameIndex + 1})" class="px-3.5 py-2 rounded-lg text-xs bg-indigo-600 text-white">Next</button>`}</div>
+          <h3 class="multiplayer-question-text text-base sm:text-lg font-medium leading-relaxed"><span class="multiplayer-accent-text font-mono mr-2">Q${gameIndex + 1}.</span>${Utils.escapeHTML(question.question)}</h3>
+          <div class="space-y-2.5">${isSpectator ? '<p class="p-4 rounded-xl surface-subtle text-center text-sm text-muted-theme">Spectator mode — answers are hidden.</p>' : isPaused ? '<p class="p-4 rounded-xl surface-subtle text-center text-sm text-muted-theme" role="status">Answering is paused until the quiz resumes.</p>' : renderGameControls(question, answer)}</div>
+          <div class="multiplayer-action-row pt-4 border-t border-theme" role="group" aria-label="Question navigation"><button type="button" aria-label="Previous question" onclick="Multiplayer.goToQuestion(${gameIndex - 1})" ${gameIndex === 0 ? "disabled" : ""} class="px-3.5 py-2 rounded-lg text-xs border border-theme disabled:opacity-40">Previous</button>${gameIndex === quiz.questions.length - 1 ? (role === "host" ? `<button type="button" onclick="Multiplayer.finishQuiz()" class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">End Quiz</button>` : `<span class="px-3.5 py-2 rounded-lg text-xs text-muted-theme">Waiting for host to end quiz</span>`) : `<button type="button" aria-label="Next question" onclick="Multiplayer.goToQuestion(${gameIndex + 1})" class="multiplayer-accent-button px-3.5 py-2 rounded-lg text-xs">Next</button>`}</div>
         </section>
-        <aside class="multiplayer-game-side surface-card rounded-xl p-4 sm:p-5 space-y-4 h-fit"><div><h3 class="text-xs font-semibold uppercase tracking-wider text-muted-theme">Live leaderboard</h3><p class="text-[11px] text-muted-theme mt-1">Progress only — scores unlock at the end.</p></div>${renderLeaderboard()}<div class="pt-3 border-t border-theme"><p class="text-[11px] font-medium text-muted-theme mb-2">Send a reaction</p><div class="flex items-center gap-2">${REACTIONS.map((emoji) => `<button type="button" onclick="Multiplayer.sendReaction('${emoji}')" aria-label="Send reaction ${emoji}" title="Send reaction" class="w-9 h-9 rounded-lg border border-theme hover:bg-zinc-500/10 text-lg">${emoji}</button>`).join("")}</div></div><button onclick="Multiplayer.toggleQuestionGrid()" class="w-full px-3 py-2 rounded-lg border border-theme text-xs sm:hidden">${showQuestionGrid ? "Hide question navigator" : "Show question navigator"}</button><div class="multiplayer-question-nav ${showQuestionGrid ? "grid" : "hidden"} sm:grid pt-3 border-t border-theme">${quiz.questions.map((_, index) => `<button onclick="Multiplayer.goToQuestion(${index})" class="h-8 rounded-lg border text-xs font-mono ${index === gameIndex ? "border-indigo-500 bg-indigo-500/15 text-indigo-400" : answers[index] !== undefined ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400" : "border-theme text-muted-theme"}">${index + 1}</button>`).join("")}</div></aside>
+        <aside class="multiplayer-game-side surface-card rounded-xl p-4 sm:p-5 space-y-4 h-fit" aria-label="Live quiz tools">
+          <div>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-muted-theme">Live leaderboard</h3>
+            <p class="text-[11px] text-muted-theme mt-1">Progress only — scores unlock at the end.</p>
+          </div>
+          ${renderLeaderboard()}
+          <div class="pt-3 border-t border-theme">
+            <p class="text-[11px] font-medium text-muted-theme mb-2">Send a reaction</p>
+            <div class="flex items-center gap-2">${REACTIONS.map((emoji) => `<button type="button" onclick="Multiplayer.sendReaction('${emoji}')" aria-label="Send reaction ${emoji}" title="Send reaction" class="w-9 h-9 rounded-lg border border-theme hover:bg-zinc-500/10 text-lg">${emoji}</button>`).join("")}</div>
+          </div>
+          <button type="button" onclick="Multiplayer.toggleQuestionGrid()" aria-expanded="${showQuestionGrid}" aria-controls="multiplayer-question-nav" class="multiplayer-question-grid-toggle w-full px-3 py-2 rounded-lg border border-theme text-xs sm:hidden">${showQuestionGrid ? "Hide question navigator" : "Show question navigator"}</button>
+          <div id="multiplayer-question-nav" class="multiplayer-question-nav ${showQuestionGrid ? "grid" : "hidden"} sm:grid pt-3 border-t border-theme" aria-label="Question navigator">
+            ${quiz.questions.map((_, index) => {
+              const isCurrent = index === gameIndex;
+              const isAnswered =
+                countAnswered({ 0: answers[index] }, 1) > 0;
+              const stateClass = isCurrent
+                ? "is-current"
+                : isAnswered
+                  ? "is-answered"
+                  : visitedQuestions[index]
+                    ? "is-visited"
+                    : "is-unvisited";
+              return `<button type="button" aria-label="Go to question ${index + 1}" ${isCurrent ? 'aria-current="step"' : ""} onclick="Multiplayer.goToQuestion(${index})" class="h-8 rounded-lg border text-xs font-mono multiplayer-question-nav-item ${stateClass}">${index + 1}</button>`;
+            }).join("")}
+          </div>
+        </aside>
       </div>
     </div>`;
   }
 
   function renderGameControls(question, answer) {
     if (question.type === "single_select" || question.type === "true_false") {
-      return question.options.map((option, index) => `<button onclick="Multiplayer.setSingleAnswer(${index})" class="w-full text-left p-3.5 rounded-xl border flex items-center gap-3 ${Number(answer) === index ? "border-indigo-500 bg-indigo-500/10 ring-1 ring-indigo-500" : "border-theme surface-subtle hover:border-indigo-500/40"}"><span class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-mono ${Number(answer) === index ? "bg-indigo-600 text-white" : "border border-theme text-muted-theme"}">${String.fromCharCode(65 + index)}</span><span class="text-sm">${Utils.escapeHTML(option)}</span></button>`).join("");
+      return question.options.map((option, index) => {
+        const selected = Number(answer) === index;
+        return `<button onclick="Multiplayer.setSingleAnswer(${index})" class="multiplayer-answer-option w-full text-left p-3.5 rounded-xl border flex items-center gap-3 ${selected ? "is-selected" : "surface-subtle"}"><span class="multiplayer-answer-marker w-7 h-7 rounded-lg flex items-center justify-center text-xs font-mono ${selected ? "is-selected" : "border border-theme text-muted-theme"}">${String.fromCharCode(65 + index)}</span><span class="text-sm">${Utils.escapeHTML(option)}</span></button>`;
+      }).join("");
     }
     if (question.type === "multi_select") {
       const selected = Array.isArray(answer) ? answer : [];
-      return `<p class="text-xs text-muted-theme">Select all that apply</p>${question.options.map((option, index) => `<button onclick="Multiplayer.toggleMultiAnswer(${index})" class="w-full text-left p-3.5 rounded-xl border flex items-center gap-3 ${selected.includes(index) ? "border-indigo-500 bg-indigo-500/10" : "border-theme surface-subtle"}"><span class="w-5 h-5 rounded border flex items-center justify-center ${selected.includes(index) ? "bg-indigo-600 border-indigo-600 text-white" : "border-theme"}">${selected.includes(index) ? "✓" : ""}</span><span class="text-sm">${Utils.escapeHTML(option)}</span></button>`).join("")}`;
+      return `<p class="text-xs text-muted-theme">Select all that apply</p>${question.options.map((option, index) => {
+        const isSelected = selected.includes(index);
+        return `<button onclick="Multiplayer.toggleMultiAnswer(${index})" class="multiplayer-answer-option w-full text-left p-3.5 rounded-xl border flex items-center gap-3 ${isSelected ? "is-selected" : "surface-subtle"}"><span class="multiplayer-answer-marker w-5 h-5 rounded border flex items-center justify-center ${isSelected ? "is-selected" : "border-theme"}">${isSelected ? "✓" : ""}</span><span class="text-sm">${Utils.escapeHTML(option)}</span></button>`;
+      }).join("")}`;
     }
     if (question.type === "fill_blank") {
       return `<label class="block text-xs text-muted-theme">Your answer<input type="text" value="${Utils.escapeHTML(answer || "")}" oninput="Multiplayer.setTextAnswer(this.value)" placeholder="Type your answer…" class="mt-2 w-full px-4 py-3 rounded-xl surface-subtle border border-theme text-sm" /></label>`;
@@ -4133,68 +3416,82 @@ const Multiplayer = (() => {
           : correct
             ? "Correct"
             : "Incorrect";
-        const resultClass = !attempted
+        const statusClass = !attempted
           ? "text-muted-theme"
           : correct
             ? "text-emerald-400"
             : "text-rose-400";
         return `<article class="p-4 sm:p-5 rounded-xl surface-subtle space-y-3">
-          <div class="flex flex-wrap items-start justify-between gap-2"><p class="text-sm font-medium"><span class="font-mono text-indigo-400 mr-2">${index + 1}.</span>${Utils.escapeHTML(question.question)}</p><span class="text-[11px] font-semibold ${resultClass}">${resultLabel}</span></div>
-          <div class="grid sm:grid-cols-2 gap-3 text-xs"><p><span class="block text-muted-theme mb-1">Your response</span><span>${Utils.escapeHTML(responseLabel(question, answer))}</span></p><p><span class="block text-muted-theme mb-1">Correct answer</span><span class="text-emerald-400">${Utils.escapeHTML(answerLabel(question))}</span></p></div>
-          ${question.explanation ? `<p class="pt-3 border-t border-theme text-xs text-muted-theme leading-relaxed"><strong class="text-indigo-400">Explanation:</strong> ${Utils.escapeHTML(question.explanation)}</p>` : ""}
+          <div class="flex flex-wrap items-start gap-2">
+            <span class="multiplayer-review-number">${index + 1}</span>
+            <p class="flex-1 min-w-0 text-sm font-medium">${Utils.escapeHTML(question.question)}</p>
+            <span class="px-2 py-1 rounded-full text-xs font-semibold ${statusClass}">${resultLabel}</span>
+          </div>
+          <div class="grid sm:grid-cols-2 gap-3 text-xs">
+            <div class="p-3.5 rounded-lg surface-card border border-theme">
+              <span class="block text-muted-theme mb-1">Your response</span>
+              <p class="m-0 leading-relaxed">${Utils.escapeHTML(responseLabel(question, answer))}</p>
+            </div>
+            <div class="multiplayer-review-answer-correct p-3.5 rounded-lg border">
+              <span class="block mb-1 text-[10px] font-bold uppercase tracking-wide">Correct answer</span>
+              <p class="m-0 leading-relaxed font-semibold">${Utils.escapeHTML(answerLabel(question))}</p>
+            </div>
+          </div>
+          ${question.explanation ? `<details class="multiplayer-review-explanation pt-3 border-t border-theme text-xs text-muted-theme leading-relaxed"><summary class="multiplayer-explanation-toggle cursor-pointer font-semibold">Show explanation</summary><p class="mt-2">${Utils.escapeHTML(question.explanation)}</p></details>` : ""}
         </article>`;
       })
       .join("");
-    return `<div class="max-w-4xl mx-auto space-y-5">
+    return `<div class="multiplayer-results max-w-4xl mx-auto space-y-5">
       <section class="surface-card rounded-xl p-5 sm:p-7 text-center space-y-3"><span class="mx-auto w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center"><i data-lucide="trophy" class="w-6 h-6"></i></span><p class="text-[11px] uppercase tracking-wider text-muted-theme">Quiz complete</p><h2 class="text-2xl font-semibold">${Utils.escapeHTML(canonicalQuiz.title)}</h2><p class="text-sm text-muted-theme">The final leaderboard and answer key are now available.</p></section>
-      <section class="surface-card rounded-xl p-5 sm:p-6"><h3 class="font-semibold mb-4">Your performance</h3><div class="grid grid-cols-2 sm:grid-cols-4 gap-3"><div class="p-3 rounded-lg surface-subtle"><span class="text-[11px] text-muted-theme">Score</span><strong class="block text-lg text-indigo-400 mt-1">${personalResult.scorePercentage}%</strong></div><div class="p-3 rounded-lg surface-subtle"><span class="text-[11px] text-muted-theme">Accuracy</span><strong class="block text-lg text-emerald-400 mt-1">${personalResult.accuracy}%</strong></div><div class="p-3 rounded-lg surface-subtle"><span class="text-[11px] text-muted-theme">Correct</span><strong class="block text-lg mt-1">${personalResult.correctCount}/${personalResult.totalQuestions}</strong></div><div class="p-3 rounded-lg surface-subtle"><span class="text-[11px] text-muted-theme">Completion time</span><strong class="block text-lg font-mono mt-1">${completionMs === null ? "—" : Utils.formatDuration(Math.ceil(completionMs / 1000))}</strong></div></div></section>
-      <section class="surface-card rounded-xl p-5 sm:p-6 space-y-4"><div><h3 class="font-semibold">Winners podium</h3><p class="text-xs text-muted-theme mt-1">Top three players in this round.</p></div><div class="grid grid-cols-3 gap-2 sm:gap-4 items-end">${leaderboard.slice(0,3).map((p,i)=>`<div class="text-center p-3 rounded-xl surface-subtle ${i===0 ? "border border-amber-500/40 -translate-y-1" : "border border-theme"}"><div class="text-xl sm:text-2xl">${["🥇","🥈","🥉"][i]}</div><p class="text-xs font-semibold mt-2 break-words">${Utils.escapeHTML(p.name)}</p><p class="text-sm font-bold text-indigo-400 mt-1">${p.score}%</p><p class="text-[10px] text-muted-theme">${p.correct}/${p.total} correct</p></div>`).join("")}</div></section><section class="surface-card rounded-xl p-5 sm:p-6"><h3 class="font-semibold mb-4">Final leaderboard</h3>${renderLeaderboard(true)}</section>
-      <section class="surface-card rounded-xl p-5 sm:p-6 space-y-4"><div><h3 class="font-semibold">Your answer review</h3><p class="text-xs text-muted-theme mt-1">Only your own responses are shown here.</p></div>${personalReview}</section>
+      <section class="surface-card rounded-xl p-5 sm:p-6"><h3 class="font-semibold mb-4">Your performance</h3><div class="grid grid-cols-2 sm:grid-cols-4 gap-3"><div class="multiplayer-accent-card p-3 rounded-lg surface-subtle score-sticker"><span class="text-[11px] text-muted-theme">Score</span><strong class="multiplayer-accent-text block text-lg mt-1">${personalResult.scorePercentage}%</strong></div><div class="p-3 rounded-lg surface-subtle score-sticker score-sticker-sky"><span class="text-[11px] text-muted-theme">Accuracy</span><strong class="block text-lg text-emerald-400 mt-1">${personalResult.accuracy}%</strong></div><div class="p-3 rounded-lg surface-subtle"><span class="text-[11px] text-muted-theme">Correct</span><strong class="block text-lg mt-1">${personalResult.correctCount}/${personalResult.totalQuestions}</strong></div><div class="p-3 rounded-lg surface-subtle"><span class="text-[11px] text-muted-theme">Completion time</span><strong class="block text-lg font-mono mt-1">${completionMs === null ? "—" : Utils.formatDuration(Math.ceil(completionMs / 1000))}</strong></div></div></section>
+      <section class="surface-card rounded-xl p-5 sm:p-6 space-y-4"><div><h3 class="font-semibold">Winners podium</h3><p class="text-xs text-muted-theme mt-1">Top three players in this round.</p></div><div class="grid grid-cols-3 gap-2 sm:gap-4 items-end">${leaderboard.slice(0,3).map((p,i)=>`<div class="text-center p-3 rounded-xl surface-subtle ${i===0 ? "border border-amber-500/40 -translate-y-1" : "border border-theme"}"><div class="text-xl sm:text-2xl">${["🥇","🥈","🥉"][i]}</div><p class="text-xs font-semibold mt-2 break-words">${Utils.escapeHTML(p.name)}</p><p class="multiplayer-accent-text text-sm font-bold mt-1">${p.score}%</p><p class="text-[10px] text-muted-theme">${p.correct}/${p.total} correct</p></div>`).join("")}</div></section><section class="surface-card rounded-xl p-5 sm:p-6"><h3 class="font-semibold mb-4">Final leaderboard</h3>${renderLeaderboard(true)}</section>
+      <section class="surface-card rounded-xl p-5 sm:p-6 space-y-4" aria-labelledby="multiplayer-answer-review-title">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div><h3 id="multiplayer-answer-review-title" class="font-semibold">Your answer review</h3><p class="text-xs text-muted-theme mt-1">Only your own responses are shown here.</p></div>
+          <span class="multiplayer-accent-badge px-2.5 py-1 rounded-full text-[11px] font-semibold">${canonicalQuiz.questions.length} questions</span>
+        </div>
+        <div class="space-y-3">${personalReview}</div>
+      </section>
       <div class="flex flex-wrap justify-end gap-2">
         <button onclick="Multiplayer.shareResults()" class="px-4 py-2.5 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10">Share Results</button>
-        <button onclick="Multiplayer.shareResultsCard()" class="px-4 py-2.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Share Result Image</button><button onclick="Multiplayer.downloadResultsCard()" class="px-4 py-2.5 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10">Download Result Image</button>
+        <button onclick="Multiplayer.shareResultsCard()" class="multiplayer-accent-button px-4 py-2.5 rounded-lg text-xs font-semibold">Share Result Image</button><button onclick="Multiplayer.downloadResultsCard()" class="px-4 py-2.5 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10">Download Result Image</button>
         ${role === "host" ? `<button onclick="Multiplayer.openRematchDialog()" class="px-4 py-2.5 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-500 text-white inline-flex items-center gap-2"><i data-lucide="refresh-cw" class="w-4 h-4"></i>Rematch with Same Players</button>` : ""}
         <button onclick="Multiplayer.leaveRoom()" class="px-4 py-2.5 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10">Back to Multiplayer</button>
       </div>
     </div>`;
   }
 
+  function startSameQuizRematch() {
+    if (!canonicalQuiz) {
+      Utils.toast("The current quiz is unavailable for a rematch.", "error");
+      return;
+    }
+    startRematch(canonicalQuiz);
+  }
+
   function renderRematchDialog() {
     if (!rematchDialogOpen || role !== "host") return "";
     const quizzes = StorageService.getQuizzes();
-    const settings = StorageService.getSettings();
     const preloadedSets = PreloadedQuestions.getQuizSets();
-    const showGenerator = hostQuizMode === "generate";
-    const showPreloaded = hostQuizMode === "preloaded";
+    const showPreloaded = hostQuizMode === "preloaded" && TestSeriesAccess.isOwner();
     return `<div class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="rematch-dialog-title">
-      <div class="surface-card rounded-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto p-4 sm:p-6 space-y-5 shadow-2xl border border-emerald-500/25">
+      <div class="surface-card rounded-2xl w-full max-w-xl max-h-[92vh] overflow-y-auto p-4 sm:p-6 space-y-5 shadow-2xl border border-emerald-500/25">
         <div class="flex items-start justify-between gap-4">
-          <div><p class="text-[11px] uppercase tracking-wider font-semibold text-emerald-400">Same room · Same players</p><h2 id="rematch-dialog-title" class="text-xl font-semibold mt-1">Host a Rematch</h2><p class="text-xs text-muted-theme mt-1">Choose a saved or preloaded quiz, or generate a fresh round.</p></div>
+          <div><p class="text-[11px] uppercase tracking-wider font-semibold text-emerald-400">Same room - Same players</p><h2 id="rematch-dialog-title" class="text-xl font-semibold mt-1">Host a Rematch</h2><p class="text-xs text-muted-theme mt-1">Replay this quiz or choose another saved quiz.</p></div>
           <button type="button" onclick="Multiplayer.closeRematchDialog()" aria-label="Close rematch dialog" class="p-2 rounded-lg border border-theme hover:bg-zinc-500/10"><i data-lucide="x" class="w-4 h-4"></i></button>
         </div>
-        <div class="grid grid-cols-3 gap-2">
-          <button type="button" onclick="Multiplayer.setHostQuizMode(&quot;saved&quot;)" ${quizzes.length ? "" : "disabled"} class="px-2 py-2.5 rounded-xl text-[11px] sm:text-xs font-semibold border ${!showGenerator && !showPreloaded ? "border-emerald-500 bg-emerald-500/10 text-emerald-400" : "border-theme text-muted-theme"} disabled:opacity-40">Saved</button>
-          <button type="button" onclick="Multiplayer.setHostQuizMode(&quot;preloaded&quot;)" class="px-2 py-2.5 rounded-xl text-[11px] sm:text-xs font-semibold border ${showPreloaded ? "border-emerald-500 bg-emerald-500/10 text-emerald-400" : "border-theme text-muted-theme"}">Preloaded</button>
-          <button type="button" onclick="Multiplayer.setHostQuizMode(&quot;generate&quot;)" class="px-2 py-2.5 rounded-xl text-[11px] sm:text-xs font-semibold border ${showGenerator ? "border-emerald-500 bg-emerald-500/10 text-emerald-400" : "border-theme text-muted-theme"}">AI Generate</button>
+        <button type="button" onclick="Multiplayer.startSameQuizRematch()" class="w-full px-4 py-3 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Rematch with the same quiz</button>
+        <div class="${TestSeriesAccess.isOwner() ? "grid grid-cols-2" : "grid grid-cols-1"} gap-2">
+          <button type="button" onclick="Multiplayer.setHostQuizMode(&quot;saved&quot;)" ${quizzes.length ? "" : "disabled"} class="px-2 py-2.5 rounded-xl text-[11px] sm:text-xs font-semibold border ${hostQuizMode === "saved" ? "border-emerald-500 bg-emerald-500/10 text-emerald-400" : "border-theme text-muted-theme"} disabled:opacity-40">Saved</button>
+          ${TestSeriesAccess.isOwner() ? `<button type="button" onclick="Multiplayer.setHostQuizMode(&quot;preloaded&quot;)" class="px-2 py-2.5 rounded-xl text-[11px] sm:text-xs font-semibold border ${showPreloaded ? "border-emerald-500 bg-emerald-500/10 text-emerald-400" : "border-theme text-muted-theme"}">Test Series</button>` : ""}
         </div>
-        ${showGenerator ? `
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label class="block text-xs font-medium text-muted-theme sm:col-span-2">Subject<input id="multiplayer-rematch-subject" type="text" required value="General Knowledge" placeholder="e.g. Biology, World History" class="mt-1.5 w-full px-3 py-2.5 rounded-xl surface-subtle text-sm" /></label>
-            <label class="block text-xs font-medium text-muted-theme sm:col-span-2">Topic (optional)<input id="multiplayer-rematch-topic" type="text" placeholder="e.g. Cell structure" class="mt-1.5 w-full px-3 py-2.5 rounded-xl surface-subtle text-sm" /></label>
-            <label class="block text-xs font-medium text-muted-theme">Questions<select id="multiplayer-rematch-count" class="mt-1.5 w-full px-3 py-2.5 rounded-xl surface-subtle text-sm">${[5, 10, 15, 20, 30, 50].map((count) => `<option value="${count}" ${Number(settings.defaultQuestionCount) === count ? "selected" : ""}>${count}</option>`).join("")}</select></label>
-            <label class="block text-xs font-medium text-muted-theme">Difficulty<select id="multiplayer-rematch-difficulty" class="mt-1.5 w-full px-3 py-2.5 rounded-xl surface-subtle text-sm">${["Beginner", "Easy", "Medium", "Hard", "Expert", "Mixed"].map((difficulty) => `<option value="${difficulty}" ${settings.defaultDifficulty === difficulty ? "selected" : ""}>${difficulty}</option>`).join("")}</select></label>
-            <label class="block text-xs font-medium text-muted-theme">Language<select id="multiplayer-rematch-language" class="mt-1.5 w-full px-3 py-2.5 rounded-xl surface-subtle text-sm">${["English", "Hindi", "Hinglish"].map((language) => `<option value="${language}" ${settings.defaultLanguage === language ? "selected" : ""}>${language}</option>`).join("")}</select></label>
-            <label class="block text-xs font-medium text-muted-theme">Question format<select id="multiplayer-rematch-format" class="mt-1.5 w-full px-3 py-2.5 rounded-xl surface-subtle text-sm"><option value="single_select">Multiple choice</option><option value="mixed">Mixed types</option><option value="true_false">True / false</option></select></label>
-            <label class="block text-xs font-medium text-muted-theme sm:col-span-2">Timer (minutes)<input id="multiplayer-rematch-timer" type="number" min="1" max="180" value="${Math.min(180, Math.max(1, Number(settings.defaultTimerMinutes) || 10))}" class="mt-1.5 w-full px-3 py-2.5 rounded-xl surface-subtle text-sm" /></label>
-          </div>
-          <button type="button" onclick="Multiplayer.generateRematchQuiz()" ${isGeneratingHostQuiz ? "disabled" : ""} class="w-full px-4 py-3 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white">${isGeneratingHostQuiz ? "Generating rematch…" : "Generate & Start Rematch"}</button>
-        ` : showPreloaded ? `
-          <label class="block text-xs font-medium text-muted-theme">Preloaded question set<select id="multiplayer-rematch-preloaded" class="mt-1.5 w-full px-3 py-2.5 rounded-xl surface-subtle text-sm"><option value="">Choose a preloaded set</option>${preloadedSets.map((file) => `<option value="${Utils.escapeHTML(file.path)}">${Utils.escapeHTML(file.name)} · ${file.metadataLoaded ? file.questionCount + " questions" : "Loading details…"}</option>`).join("")}</select></label>
-          <button type="button" onclick="Multiplayer.startPreloadedRematch()" class="w-full px-4 py-3 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Start Preloaded Rematch</button>
+        ${showPreloaded ? `
+          <label class="block text-xs font-medium text-muted-theme">Test Series question set<select id="multiplayer-rematch-preloaded" class="mt-1.5 w-full px-3 py-2.5 rounded-xl surface-subtle text-sm"><option value="">Choose a question set</option>${preloadedSets.map((entry) => `<option value="${Utils.escapeHTML(entry.path)}">${Utils.escapeHTML(entry.name)} - ${entry.metadataLoaded ? entry.questionCount + " questions" : "Loading details..."}</option>`).join("")}</select></label>
+          <button type="button" onclick="Multiplayer.startPreloadedRematch()" class="w-full px-4 py-3 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Start Test Series Rematch</button>
         ` : quizzes.length ? `
-          <label class="block text-xs font-medium text-muted-theme">Saved quiz<select id="multiplayer-rematch-quiz" class="mt-1.5 w-full px-3 py-2.5 rounded-xl surface-subtle text-sm">${quizzes.map((quiz) => `<option value="${Utils.escapeHTML(quiz.id)}">${Utils.escapeHTML(quiz.title)} · ${quiz.questions.length} questions</option>`).join("")}</select></label>
+          <label class="block text-xs font-medium text-muted-theme">Saved quiz<select id="multiplayer-rematch-quiz" class="mt-1.5 w-full px-3 py-2.5 rounded-xl surface-subtle text-sm">${quizzes.map((quiz) => `<option value="${Utils.escapeHTML(quiz.id)}">${Utils.escapeHTML(quiz.title)} - ${quiz.questions.length} questions</option>`).join("")}</select></label>
           <button type="button" onclick="Multiplayer.startSavedRematch()" class="w-full px-4 py-3 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Start Saved Rematch</button>
-        ` : `<p class="text-sm text-muted-theme">Choose a preloaded set or generate a new quiz.</p>`}
+        ` : `<p class="text-sm text-muted-theme">No saved quizzes are available. Replay this quiz or import one from the Saved Quizzes page.</p>`}
       </div>
     </div>`;
   }
@@ -4231,9 +3528,8 @@ const Multiplayer = (() => {
     closeRematchDialog,
     startSavedRematch,
     startPreloadedRematch,
-    generateRematchQuiz,
+    startSameQuizRematch,
     updateHostName,
-    generateHostQuiz,
     joinRoom,
     retryConnection,
     startQuiz,
@@ -4478,7 +3774,7 @@ const CertificateManager = (() => {
     }
 
     nameInput.value = "";
-    recipient.textContent = "QuizForge AI Learner";
+    recipient.textContent = "QuizForge Learner";
     details.innerHTML = `
           <strong>${Utils.escapeHTML(attempt.quizTitle)}</strong>
           <span>${Utils.escapeHTML(attempt.subject)} · ${attempt.scorePercentage}% score</span>
@@ -4493,7 +3789,7 @@ const CertificateManager = (() => {
   function setRecipient(name) {
     const recipient = document.getElementById("certificate-recipient");
     if (recipient)
-      recipient.textContent = name.trim() || "QuizForge AI Learner";
+      recipient.textContent = name.trim() || "QuizForge Learner";
   }
 
   function close() {
@@ -4538,7 +3834,7 @@ const AnalyticsEngine = (() => {
     const quizzes = StorageService.getQuizzes();
     const attempts = StorageService.getAttempts();
 
-    const totalQuizzesGenerated = quizzes.length;
+    const totalSavedQuizzes = quizzes.length;
     const totalAttempts = attempts.length;
     const totalQuestionsAttempted = attempts.reduce(
       (sum, a) => sum + (a.correctCount + a.incorrectCount),
@@ -4625,7 +3921,7 @@ const AnalyticsEngine = (() => {
       .map(([topic, count]) => ({ topic, count }));
 
     return {
-      totalQuizzesGenerated,
+      totalSavedQuizzes,
       totalAttempts,
       totalQuestionsAttempted,
       avgAccuracy,
@@ -4643,9 +3939,14 @@ const AnalyticsEngine = (() => {
     destroyCharts();
     if (!window.Chart) return;
     const summary = computeSummary();
-    const isDark = document.documentElement.classList.contains("dark");
-    const gridColor = isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)";
-    const textColor = isDark ? "#a1a1aa" : "#52525b";
+    const rootStyles = getComputedStyle(document.documentElement);
+    const themeColor = (name) => rootStyles.getPropertyValue(name).trim();
+    const gridColor = themeColor("--neo-chart-grid");
+    const textColor = themeColor("--text-muted");
+    const violet = themeColor("--neo-violet");
+    const violetSoft = themeColor("--neo-violet-soft");
+    const sky = themeColor("--neo-sky");
+    const mint = themeColor("--neo-mint");
 
     // 1. Score Progression Line Chart
     const trendCanvas = document.getElementById("chart-score-trend");
@@ -4662,15 +3963,15 @@ const AnalyticsEngine = (() => {
               {
                 label: "Score %",
                 data: ordered.map((a) => a.scorePercentage),
-                borderColor: "#10b981",
-                backgroundColor: "rgba(16, 185, 129, 0.15)",
+                borderColor: violet,
+                backgroundColor: violetSoft,
                 fill: true,
                 tension: 0.35,
               },
               {
                 label: "Accuracy %",
                 data: ordered.map((a) => a.accuracy),
-                borderColor: "#10b981",
+                borderColor: sky,
                 backgroundColor: "transparent",
                 borderDash: [4, 4],
                 tension: 0.35,
@@ -4707,8 +4008,8 @@ const AnalyticsEngine = (() => {
               {
                 label: "Avg Accuracy %",
                 data: summary.subjectList.map((s) => s.avgAccuracy),
-                backgroundColor: "#10b981",
-                borderRadius: 6,
+                backgroundColor: mint,
+                borderRadius: 2,
               },
             ],
           },
@@ -4746,11 +4047,8 @@ const AnalyticsEngine = (() => {
 const SettingsManager = (() => {
   function applyTheme(theme) {
     const html = document.documentElement;
-    if (theme === "dark") {
-      html.classList.add("dark");
-    } else {
-      html.classList.remove("dark");
-    }
+    if (theme === "dark") html.classList.add("dark");
+    else html.classList.remove("dark");
     const icon = document.getElementById("theme-icon");
     const label = document.getElementById("theme-label");
     if (icon && label) {
@@ -4759,7 +4057,6 @@ const SettingsManager = (() => {
       if (window.lucide) lucide.createIcons();
     }
   }
-
   function toggleTheme() {
     const current = StorageService.getSettings().theme;
     const next = current === "dark" ? "light" : "dark";
@@ -4767,35 +4064,7 @@ const SettingsManager = (() => {
     applyTheme(next);
     if (App.getCurrentRoute() === "analytics") AnalyticsEngine.renderCharts();
   }
-
-  function updateApiStatusBadge(verified = null) {
-    const settings = StorageService.getSettings();
-    const dot = document.getElementById("sidebar-api-dot");
-    const statusText = document.getElementById("sidebar-api-status");
-    const modelText = document.getElementById("sidebar-model-name");
-
-    if (modelText) modelText.textContent = settings.model;
-
-    if (!dot || !statusText) return;
-    if (verified === true) {
-      dot.className = "w-2 h-2 rounded-full bg-emerald-500";
-      statusText.textContent = "Connected & Verified";
-    } else if (settings.apiKey || settings.proxyUrl) {
-      dot.className = "w-2 h-2 rounded-full bg-indigo-500";
-      statusText.textContent = settings.proxyUrl
-        ? "Proxy Configured"
-        : "API Key Saved";
-    } else {
-      dot.className = "w-2 h-2 rounded-full bg-amber-500";
-      statusText.textContent = "Not Configured";
-    }
-  }
-
-  return {
-    applyTheme,
-    toggleTheme,
-    updateApiStatusBadge,
-  };
+  return { applyTheme, toggleTheme };
 })();
 
 /**
@@ -4806,41 +4075,18 @@ const SettingsManager = (() => {
 const App = (() => {
   let currentRoute = "dashboard";
   let currentResultId = null;
-  let isGenerating = false;
   let savedFilter = { search: "", subject: "ALL" };
   let bankFilter = { search: "", subject: "ALL", difficulty: "ALL" };
   let mistakesFilter = { search: "", subject: "ALL" };
 
-  const SUBJECTS = [
-    "General Knowledge",
-    "Geography",
-    "History",
-    "Indian Polity",
-    "General Science",
-    "Physics",
-    "Chemistry",
-    "Biology",
-    "Mathematics",
-    "Reasoning",
-    "Computer Knowledge",
-    "English Grammar",
-    "Current Affairs",
-    "Chhattisgarh GK",
-    "Custom Subject",
-  ];
-
   const ROUTE_META = {
     dashboard: {
       title: "Dashboard",
-      subtitle: "Overview of your AI quiz studio and learning metrics",
+      subtitle: "Practice quizzes and track your learning progress",
     },
     preloaded: {
       title: "Test Series",
       subtitle: "Browse and practice question sets synced from your GitHub repository",
-    },
-    generate: {
-      title: "AI Quiz Generator",
-      subtitle: "Configure structured assessments powered by Google Gemini",
     },
     practice: {
       title: "Practice Session",
@@ -4852,7 +4098,7 @@ const App = (() => {
     },
     saved: {
       title: "Saved Quizzes",
-      subtitle: "Manage, retake, export, or import your generated quizzes",
+      subtitle: "Manage, practice, export, or import quizzes",
     },
     bank: {
       title: "Question Bank",
@@ -4877,14 +4123,13 @@ const App = (() => {
     },
     settings: {
       title: "Platform Settings",
-      subtitle: "Configure Gemini API keys, models, defaults, and backups",
+      subtitle: "Manage preferences, backups, and local data",
     },
   };
 
   function init() {
     const settings = StorageService.getSettings();
     SettingsManager.applyTheme(settings.theme);
-    SettingsManager.updateApiStatusBadge();
     StorageService.migrateMistakesFromHistory();
     updateSidebarBadges();
     const hasRoomInvite = new URLSearchParams(window.location.search).has(
@@ -4967,9 +4212,6 @@ const App = (() => {
         main.innerHTML = PreloadedQuestions.renderView();
         PreloadedQuestions.bindEvents();
         break;
-      case "generate":
-        navigate("dashboard");
-        return;
       case "practice":
         main.innerHTML = renderPracticeView();
         break;
@@ -5011,7 +4253,6 @@ const App = (() => {
     const quizzes = StorageService.getQuizzes().slice(0, 4);
     const activeSession =
       QuizEngine.getState() || StorageService.getActiveSession();
-    const settings = StorageService.getSettings();
 
     return `
           <div class="space-y-6">
@@ -5036,8 +4277,8 @@ const App = (() => {
             <!-- Welcome Hero -->
             <div class="surface-card rounded-xl p-6">
               <div>
-                <h2 class="text-xl sm:text-2xl font-semibold tracking-tight">Welcome back to QuizForge AI</h2>
-                <p class="text-sm text-muted-theme mt-1">Create quizzes, practice, and track your progress in one place.</p>
+                <h2 class="text-xl sm:text-2xl font-semibold tracking-tight">Welcome back to QuizForge</h2>
+                <p class="text-sm text-muted-theme mt-1">Browse quizzes, practice, and track your progress in one place.</p>
               </div>
             </div>
 
@@ -5045,10 +4286,10 @@ const App = (() => {
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div class="surface-card rounded-xl p-5">
                 <div class="flex items-center justify-between text-muted-theme mb-3">
-                  <span class="text-xs font-medium">Quizzes Generated</span>
+                  <span class="text-xs font-medium">Saved Quizzes</span>
                   <i data-lucide="layers" class="w-4 h-4 text-indigo-500"></i>
                 </div>
-                <div class="text-2xl font-semibold tracking-tight">${stats.totalQuizzesGenerated}</div>
+                <div class="text-2xl font-semibold tracking-tight">${stats.totalSavedQuizzes}</div>
                 <p class="text-xs text-muted-theme mt-1">Saved locally in studio</p>
               </div>
 
@@ -5097,8 +4338,8 @@ const App = (() => {
                     ? `<div class="py-10 text-center border border-dashed border-theme rounded-xl">
                         <i data-lucide="clipboard-list" class="w-8 h-8 mx-auto text-muted-theme mb-2"></i>
                         <p class="text-sm font-medium">No attempts recorded yet</p>
-                        <p class="text-xs text-muted-theme mt-1 mb-4">Generate your first AI quiz and complete a session to see live analytics.</p>
-                        <button onclick="App.navigate('generate')" class="px-3.5 py-2 rounded-lg text-xs font-medium bg-indigo-600 text-white">Create First Quiz</button>
+                        <p class="text-xs text-muted-theme mt-1 mb-4">Import a quiz or choose one from your library to begin.</p>
+                        <button onclick="App.navigate('saved')" class="px-3.5 py-2 rounded-lg text-xs font-medium bg-indigo-600 text-white">Open Quiz Library</button>
                       </div>`
                     : `<div class="divide-y divide-zinc-800/50">
                         ${stats.recentAttempts
@@ -5190,260 +4431,6 @@ const App = (() => {
   }
 
   // ------------------------------------------------------------------------
-  // VIEW 2: AI QUIZ GENERATOR
-  // ------------------------------------------------------------------------
-  function renderGeneratorView() {
-    const settings = StorageService.getSettings();
-
-    return `
-          <div class="max-w-4xl mx-auto space-y-6">
-            <form id="quiz-generator-form" class="space-y-6">
-              <!-- Section 1: Topic Configuration -->
-              <div class="surface-card rounded-xl p-6 space-y-4">
-                <div class="flex items-center gap-2 border-b border-theme pb-3">
-                  <i data-lucide="book-open" class="w-4 h-4 text-indigo-500"></i>
-                  <h2 class="text-sm font-semibold">1. Topic & Curriculum Configuration</h2>
-                </div>
-
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label for="gen-subject" class="block text-xs font-medium mb-1.5">Subject *</label>
-                    <select id="gen-subject" class="w-full px-3 py-2.5 rounded-lg surface-subtle text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                      ${SUBJECTS.map((s) => `<option value="${Utils.escapeHTML(s)}">${Utils.escapeHTML(s)}</option>`).join("")}
-                    </select>
-                  </div>
-
-                  <div id="custom-subject-wrapper" class="hidden">
-                    <label for="gen-custom-subject" class="block text-xs font-medium mb-1.5">Custom Subject Name *</label>
-                    <input id="gen-custom-subject" type="text" placeholder="e.g., Quantum Computing, Indian Economy" class="w-full px-3 py-2.5 rounded-lg surface-subtle text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-                  </div>
-
-                  <div>
-                    <label for="gen-language" class="block text-xs font-medium mb-1.5">Language *</label>
-                    <select id="gen-language" class="w-full px-3 py-2.5 rounded-lg surface-subtle text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                      ${["English", "Hindi", "Hinglish"]
-                        .map(
-                          (l) =>
-                            `<option value="${l}" ${settings.defaultLanguage === l ? "selected" : ""}>${l}</option>`,
-                        )
-                        .join("")}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label for="gen-topic" class="block text-xs font-medium mb-1.5">Topic Name</label>
-                    <input id="gen-topic" type="text" placeholder="e.g., Fundamental Rights, Thermodynamics, Mahanadi River" class="w-full px-3 py-2.5 rounded-lg surface-subtle text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-                  </div>
-
-                  <div>
-                    <label for="gen-subtopic" class="block text-xs font-medium mb-1.5">Specific Chapter or Subtopic</label>
-                    <input id="gen-subtopic" type="text" placeholder="e.g., Articles 14-18, Carnot Engine" class="w-full px-3 py-2.5 rounded-lg surface-subtle text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-                  </div>
-                </div>
-              </div>
-
-              <!-- Section 2: Quiz Structure & Format -->
-              <div class="surface-card rounded-xl p-6 space-y-4">
-                <div class="flex items-center gap-2 border-b border-theme pb-3">
-                  <i data-lucide="sliders" class="w-4 h-4 text-indigo-500"></i>
-                  <h2 class="text-sm font-semibold">2. Assessment Structure & Format</h2>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-                  <div>
-                    <label for="gen-count" class="block text-xs font-medium mb-1.5">Number of Questions</label>
-                    <select id="gen-count" class="w-full px-3 py-2.5 rounded-lg surface-subtle text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                      ${[5, 10, 15, 20, 30, 50]
-                        .map(
-                          (n) =>
-                            `<option value="${n}" ${Number(settings.defaultQuestionCount) === n ? "selected" : ""}>${n} Questions</option>`,
-                        )
-                        .join("")}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label for="gen-difficulty" class="block text-xs font-medium mb-1.5">Difficulty Level</label>
-                    <select id="gen-difficulty" class="w-full px-3 py-2.5 rounded-lg surface-subtle text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                      ${[
-                        "Beginner",
-                        "Easy",
-                        "Medium",
-                        "Hard",
-                        "Expert",
-                        "Mixed",
-                      ]
-                        .map(
-                          (d) =>
-                            `<option value="${d}" ${settings.defaultDifficulty === d ? "selected" : ""}>${d}</option>`,
-                        )
-                        .join("")}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label for="gen-format" class="block text-xs font-medium mb-1.5">Question Format</label>
-                    <select id="gen-format" class="w-full px-3 py-2.5 rounded-lg surface-subtle text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                      <option value="single_select">Single Correct MCQ</option>
-                      <option value="multi_select">Multiple Select</option>
-                      <option value="true_false">True / False</option>
-                      <option value="fill_blank">Fill in the Blanks</option>
-                      <option value="matching">Match the Following</option>
-                      <option value="mixed">Mixed Question Types</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label for="gen-timer" class="block text-xs font-medium mb-1.5">Timer (Minutes, 0 = Off)</label>
-                    <input id="gen-timer" type="number" min="0" max="180" value="${settings.defaultTimerMinutes}" class="w-full px-3 py-2.5 rounded-lg surface-subtle text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-                  </div>
-                </div>
-              </div>
-
-              <!-- Section 3: Pedagogical & Exam Controls -->
-              <div class="surface-card rounded-xl p-6 space-y-4">
-                <div class="flex items-center gap-2 border-b border-theme pb-3">
-                  <i data-lucide="settings-2" class="w-4 h-4 text-indigo-500"></i>
-                  <h2 class="text-sm font-semibold">3. Pedagogical & Examination Options</h2>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-                  <label class="flex items-center gap-2.5 p-3 rounded-lg surface-subtle cursor-pointer">
-                    <input id="opt-explanations" type="checkbox" checked class="rounded text-indigo-600 focus:ring-indigo-500" />
-                    <span>Include Explanations</span>
-                  </label>
-                  <label class="flex items-center gap-2.5 p-3 rounded-lg surface-subtle cursor-pointer">
-                    <input id="opt-hints" type="checkbox" checked class="rounded text-indigo-600 focus:ring-indigo-500" />
-                    <span>Include Hints</span>
-                  </label>
-                  <label class="flex items-center gap-2.5 p-3 rounded-lg surface-subtle cursor-pointer">
-                    <input id="opt-labels" type="checkbox" checked class="rounded text-indigo-600 focus:ring-indigo-500" />
-                    <span>Difficulty & Topic Tags</span>
-                  </label>
-                  <label class="flex items-center gap-2.5 p-3 rounded-lg surface-subtle cursor-pointer">
-                    <input id="opt-references" type="checkbox" class="rounded text-indigo-600 focus:ring-indigo-500" />
-                    <span>Include References</span>
-                  </label>
-                  <label class="flex items-center gap-2.5 p-3 rounded-lg surface-subtle cursor-pointer">
-                    <input id="opt-negative" type="checkbox" ${settings.negativeMarking ? "checked" : ""} class="rounded text-indigo-600 focus:ring-indigo-500" />
-                    <span>Negative Marking (-${settings.negativeMarkValue})</span>
-                  </label>
-                  <label class="flex items-center gap-2.5 p-3 rounded-lg surface-subtle cursor-pointer">
-                    <input id="opt-shuffle-q" type="checkbox" ${settings.shuffleQuestions ? "checked" : ""} disabled class="rounded text-indigo-600 focus:ring-indigo-500" />
-                    <span>Shuffle Questions <small class="block text-muted-theme mt-0.5">Controlled in Settings</small></span>
-                  </label>
-                  <label class="flex items-center gap-2.5 p-3 rounded-lg surface-subtle cursor-pointer">
-                    <input id="opt-shuffle-opt" type="checkbox" ${settings.shuffleOptions ? "checked" : ""} disabled class="rounded text-indigo-600 focus:ring-indigo-500" />
-                    <span>Shuffle Options <small class="block text-muted-theme mt-0.5">Controlled in Settings</small></span>
-                  </label>
-                  <label class="flex items-center gap-2.5 p-3 rounded-lg surface-subtle cursor-pointer">
-                    <input id="opt-instant" type="checkbox" ${settings.instantFeedback ? "checked" : ""} class="rounded text-indigo-600 focus:ring-indigo-500" />
-                    <span>Instant Feedback Mode</span>
-                  </label>
-                </div>
-
-                <div>
-                  <label for="gen-instructions" class="block text-xs font-medium mb-1.5">Custom AI Instructions (Optional)</label>
-                  <textarea id="gen-instructions" rows="2" placeholder="e.g., Focus on UPSC/CGPSC prelims style conceptual statements, avoid trivial trivia." class="w-full px-3 py-2 rounded-lg surface-subtle text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
-                </div>
-
-                <div class="p-3 rounded-lg bg-indigo-500/5 border border-indigo-500/20 text-xs text-muted-theme flex items-start gap-2">
-                  <i data-lucide="info" class="w-4 h-4 text-indigo-400 shrink-0 mt-0.5"></i>
-                  <span>AI-generated questions are produced dynamically via Google Gemini. Always cross-verify critical exam statistics or citations against official textbooks.</span>
-                </div>
-              </div>
-
-              <!-- Submit Action -->
-              <div class="flex flex-col sm:flex-row items-center justify-between gap-3">
-                <span class="text-xs text-muted-theme">Active Model: <strong class="font-mono text-indigo-400">${Utils.escapeHTML(settings.model)}</strong></span>
-                <button id="btn-generate-submit" type="submit" ${isGenerating ? "disabled" : ""} class="w-full sm:w-auto px-6 py-3 rounded-xl text-sm font-medium bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white shadow-sm transition-all inline-flex items-center justify-center gap-2">
-                  ${
-                    isGenerating
-                      ? `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Forging Questions with Gemini...</span>`
-                      : `<i data-lucide="sparkles" class="w-4 h-4"></i><span>Generate Quiz</span>`
-                  }
-                </button>
-              </div>
-            </form>
-          </div>
-        `;
-  }
-
-  function bindGeneratorEvents() {
-    const subjectSelect = document.getElementById("gen-subject");
-    const customWrapper = document.getElementById("custom-subject-wrapper");
-    if (subjectSelect && customWrapper) {
-      subjectSelect.addEventListener("change", () => {
-        customWrapper.classList.toggle(
-          "hidden",
-          subjectSelect.value !== "Custom Subject",
-        );
-      });
-    }
-
-    const form = document.getElementById("quiz-generator-form");
-    if (form) {
-      form.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        if (isGenerating) return;
-
-        const subject = document.getElementById("gen-subject").value;
-        const customSubject = document
-          .getElementById("gen-custom-subject")
-          .value.trim();
-        if (subject === "Custom Subject" && !customSubject) {
-          Utils.toast("Please enter a custom subject name.", "warning");
-          return;
-        }
-
-        const config = {
-          subject,
-          customSubject,
-          topic: document.getElementById("gen-topic").value.trim(),
-          subtopic: document.getElementById("gen-subtopic").value.trim(),
-          language: document.getElementById("gen-language").value,
-          questionCount: Number(document.getElementById("gen-count").value),
-          difficulty: document.getElementById("gen-difficulty").value,
-          format: document.getElementById("gen-format").value,
-          timerMinutes: Number(document.getElementById("gen-timer").value),
-          includeExplanations:
-            document.getElementById("opt-explanations").checked,
-          includeHints: document.getElementById("opt-hints").checked,
-          includeLabels: document.getElementById("opt-labels").checked,
-          includeReferences: document.getElementById("opt-references").checked,
-          negativeMarking: document.getElementById("opt-negative").checked,
-          shuffleQuestions: Boolean(StorageService.getSettings().shuffleQuestions),
-          shuffleOptions: Boolean(StorageService.getSettings().shuffleOptions),
-          instantFeedback: document.getElementById("opt-instant").checked,
-          customInstructions: document
-            .getElementById("gen-instructions")
-            .value.trim(),
-        };
-
-        isGenerating = true;
-        renderCurrentView();
-
-        try {
-          const quiz = await QuizGenerator.generateQuiz(config);
-          Utils.toast(
-            `Generated "${quiz.title}" (${quiz.questions.length} questions)!`,
-            "success",
-          );
-          QuizEngine.startQuiz(quiz, {
-            timerMinutes: config.timerMinutes,
-            negativeMarking: config.negativeMarking,
-            instantFeedback: config.instantFeedback,
-          });
-        } catch (err) {
-          Utils.toast(err.message || "Failed to generate quiz.", "error");
-        } finally {
-          isGenerating = false;
-          if (currentRoute === "generate") renderCurrentView();
-        }
-      });
-    }
-  }
-
   // ------------------------------------------------------------------------
   // VIEW 3: INTERACTIVE PRACTICE ENGINE
   // ------------------------------------------------------------------------
@@ -5458,19 +4445,14 @@ const App = (() => {
                 <i data-lucide="play" class="w-6 h-6"></i>
               </div>
               <h2 class="text-lg font-semibold">No Active Practice Session</h2>
-              <p class="text-sm text-muted-theme">Start a newly generated quiz, resume an unfinished attempt, or launch a saved quiz from your library.</p>
+              <p class="text-sm text-muted-theme">Resume an unfinished quiz or choose a saved quiz from your library.</p>
               <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
                 ${
                   savedSession
                     ? `<button onclick="QuizEngine.resumeActiveSession()" class="px-4 py-2.5 rounded-lg text-xs font-medium bg-emerald-600 text-white">Resume Unfinished Quiz</button>`
                     : ""
                 }
-                <button onclick="App.navigate('generate')" class="px-4 py-2.5 rounded-lg text-xs font-medium bg-indigo-600 text-white">Generate New Quiz</button>
-                ${
-                  savedQuizzes.length > 0
-                    ? `<button onclick="App.navigate('saved')" class="px-4 py-2.5 rounded-lg text-xs font-medium border border-theme">Choose Saved Quiz</button>`
-                    : ""
-                }
+                <button onclick="App.navigate('saved')" class="px-4 py-2.5 rounded-lg text-xs font-medium bg-indigo-600 text-white">Choose a Quiz</button>
               </div>
             </div>
           `;
@@ -5498,7 +4480,7 @@ const App = (() => {
       not_answered: "border-rose-500/40 bg-rose-500/10 text-rose-400",
       answered: "border-emerald-500/40 bg-emerald-500/15 text-emerald-400",
       marked: "border-amber-500/40 bg-amber-500/15 text-amber-400",
-      answered_marked: "border-indigo-500/50 bg-indigo-500/20 text-indigo-300",
+      answered_marked: "border-amber-500/40 bg-amber-500/15 text-amber-400",
     };
 
     return `
@@ -5513,7 +4495,7 @@ const App = (() => {
               <div class="flex items-center gap-2.5">
                 ${
                   hasTimer
-                    ? `<div class="flex items-center gap-2 px-3 py-1.5 rounded-lg surface-subtle font-mono text-sm">
+                    ? `<div class="quiz-timer-badge flex items-center gap-2 px-3 py-1.5 rounded-lg surface-subtle font-mono text-sm">
                         <i data-lucide="timer" class="w-4 h-4 text-indigo-400"></i>
                         <span id="quiz-timer-display">${Utils.formatDuration(remainingSeconds)}</span>
                         <button onclick="QuizEngine.togglePause()" class="ml-1 p-1 rounded hover:bg-zinc-500/10" title="${isPaused ? "Resume" : "Pause"}">
@@ -5532,8 +4514,8 @@ const App = (() => {
             </div>
 
             <!-- Progress Bar -->
-            <div class="w-full h-1.5 rounded-full bg-zinc-500/20 overflow-hidden">
-              <div class="h-full bg-indigo-600 transition-all duration-300" style="width: ${progressPct}%"></div>
+            <div class="quiz-progress-track" role="progressbar" aria-label="Quiz progress" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${currentIndex + 1}">
+              <div class="quiz-progress-fill" style="width: ${progressPct}%"></div>
             </div>
 
             ${
@@ -5561,9 +4543,6 @@ const App = (() => {
                             }
                             <button onclick="App.bookmarkQuestionFromPractice(${currentIndex})" class="p-1.5 rounded-lg border border-theme hover:bg-zinc-500/10" title="Save to Question Bank">
                               <i data-lucide="bookmark" class="w-3.5 h-3.5"></i>
-                            </button>
-                            <button onclick="App.regenerateQuestionInQuiz(${currentIndex})" class="p-1.5 rounded-lg border border-theme hover:bg-zinc-500/10" title="Regenerate this question with AI">
-                              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
                             </button>
                           </div>
                         </div>
@@ -5616,9 +4595,9 @@ const App = (() => {
                       <!-- Question utilities remain in the scrollable content; navigation is pinned on mobile. -->
                       <div class="quiz-utility-actions flex flex-wrap items-center gap-2 pt-4">
                         <div class="flex items-center gap-2">
-                          <button onclick="QuizEngine.toggleMarkForReview()" class="px-3 py-2 rounded-lg text-xs font-medium border ${
+                          <button onclick="QuizEngine.toggleMarkForReview()" class="quiz-review-toggle px-3 py-2 rounded-lg text-xs font-medium border ${
                             markedForReview[currentIndex]
-                              ? "border-amber-500/50 bg-amber-500/15 text-amber-400"
+                              ? "is-marked"
                               : "border-theme hover:bg-zinc-500/10"
                           } inline-flex items-center gap-1.5">
                             <i data-lucide="flag" class="w-3.5 h-3.5"></i>
@@ -5631,19 +4610,19 @@ const App = (() => {
                       </div>
 
                       <!-- Bottom Question Navigation -->
-                      <div class="quiz-action-bar pt-4 border-t border-theme flex items-center justify-end gap-3">
+                      <div class="quiz-action-bar pt-4 border-t border-theme flex items-center justify-end gap-3" role="group" aria-label="Question navigation">
                         <div class="flex items-center justify-between gap-2 w-full">
-                          <button onclick="QuizEngine.goToQuestion(${currentIndex - 1})" ${currentIndex === 0 ? "disabled" : ""} class="px-3.5 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 disabled:opacity-40 inline-flex items-center gap-1">
+                          <button type="button" aria-label="Previous question" onclick="QuizEngine.goToQuestion(${currentIndex - 1})" ${currentIndex === 0 ? "disabled" : ""} class="px-3.5 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 disabled:opacity-40 inline-flex items-center gap-1">
                             <i data-lucide="chevron-left" class="w-4 h-4"></i>
                             <span>Previous</span>
                           </button>
                           ${
                             currentIndex < total - 1
-                              ? `<button onclick="QuizEngine.goToQuestion(${currentIndex + 1})" class="px-4 py-2 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white inline-flex items-center gap-1">
+                              ? `<button type="button" aria-label="Next question" onclick="QuizEngine.goToQuestion(${currentIndex + 1})" class="px-4 py-2 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white inline-flex items-center gap-1">
                                   <span>Next</span>
                                   <i data-lucide="chevron-right" class="w-4 h-4"></i>
                                 </button>`
-                              : `<button onclick="QuizEngine.confirmSubmit()" class="px-4 py-2 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-500 text-white">
+                              : `<button type="button" aria-label="Submit quiz" onclick="QuizEngine.confirmSubmit()" class="px-4 py-2 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-500 text-white">
                                   Finish & Submit
                                 </button>`
                           }
@@ -5913,27 +4892,27 @@ const App = (() => {
 
               <!-- Key Score Metrics -->
               <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                <div class="p-3.5 rounded-xl surface-subtle">
+                <div class="p-3.5 rounded-xl surface-subtle score-sticker score-sticker-violet">
                   <div class="text-xs text-muted-theme">Score</div>
                   <div class="text-xl font-semibold text-indigo-400 mt-0.5">${attempt.scorePercentage}%</div>
                   <div class="text-[11px] text-muted-theme">${attempt.totalMarks} / ${attempt.maxMarks} marks</div>
                 </div>
-                <div class="p-3.5 rounded-xl surface-subtle">
+                <div class="p-3.5 rounded-xl surface-subtle score-sticker score-sticker-sky">
                   <div class="text-xs text-muted-theme">Accuracy</div>
                   <div class="text-xl font-semibold text-sky-400 mt-0.5">${attempt.accuracy}%</div>
                   <div class="text-[11px] text-muted-theme">On attempted Qs</div>
                 </div>
-                <div class="p-3.5 rounded-xl surface-subtle">
+                <div class="p-3.5 rounded-xl surface-subtle score-sticker score-sticker-mint">
                   <div class="text-xs text-muted-theme">Correct</div>
                   <div class="text-xl font-semibold text-emerald-500 mt-0.5">${attempt.correctCount}</div>
                   <div class="text-[11px] text-muted-theme">Right answers</div>
                 </div>
-                <div class="p-3.5 rounded-xl surface-subtle">
+                <div class="p-3.5 rounded-xl surface-subtle score-sticker score-sticker-yellow">
                   <div class="text-xs text-muted-theme">Incorrect</div>
                   <div class="text-xl font-semibold text-rose-500 mt-0.5">${attempt.incorrectCount}</div>
                   <div class="text-[11px] text-muted-theme">${attempt.negativeMarking ? "Neg. marking on" : "No penalty"}</div>
                 </div>
-                <div class="p-3.5 rounded-xl surface-subtle">
+                <div class="p-3.5 rounded-xl surface-subtle score-sticker score-sticker-coral">
                   <div class="text-xs text-muted-theme">Unattempted</div>
                   <div class="text-xl font-semibold text-amber-500 mt-0.5">${attempt.unattemptedCount}</div>
                   <div class="text-[11px] text-muted-theme">Skipped</div>
@@ -5980,8 +4959,8 @@ const App = (() => {
                     </p>
                     ${
                       attempt.weakTopics.length > 0
-                        ? `<button onclick="App.generateWeakTopicDrill('${Utils.escapeHTML(attempt.subject)}', '${Utils.escapeHTML(attempt.weakTopics[0])}')" class="mt-2 px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 text-white no-print">
-                            Practice Weak Topic: ${Utils.escapeHTML(attempt.weakTopics[0])}
+                        ? `<button onclick="App.navigate('mistakes')" class="mt-2 px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 text-white no-print">
+                            Review Mistake Notebook ${Utils.escapeHTML(attempt.weakTopics[0])}
                           </button>`
                         : ""
                     }
@@ -6162,9 +5141,6 @@ const App = (() => {
                   <span>Import JSON</span>
                   <input type="file" accept=".json" class="hidden" onchange="App.importQuizJSON(event)" />
                 </label>
-                <button onclick="App.navigate('generate')" class="px-3.5 py-2 rounded-lg text-xs font-medium bg-indigo-600 text-white">
-                  + New Quiz
-                </button>
               </div>
             </div>
 
@@ -6173,7 +5149,7 @@ const App = (() => {
                 ? `<div class="surface-card rounded-xl p-12 text-center space-y-3">
                     <i data-lucide="folder-open" class="w-9 h-9 mx-auto text-muted-theme"></i>
                     <h3 class="text-base font-semibold">No Saved Quizzes Found</h3>
-                    <p class="text-xs text-muted-theme">Generate a new AI quiz or import a shared JSON quiz file.</p>
+                    <p class="text-xs text-muted-theme">Import a quiz JSON file to add it to your library.</p>
                   </div>`
                 : `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     ${filtered
@@ -6436,7 +5412,7 @@ const App = (() => {
               <i data-lucide="history" class="w-9 h-9 mx-auto text-muted-theme"></i>
               <h3 class="text-base font-semibold">No Quiz Attempts Yet</h3>
               <p class="text-xs text-muted-theme">Complete a quiz session to view detailed scorecards and historical performance.</p>
-              <button onclick="App.navigate('generate')" class="px-4 py-2 rounded-lg text-xs font-medium bg-indigo-600 text-white">Generate Quiz</button>
+              <button onclick="App.navigate('saved')" class="px-4 py-2 rounded-lg text-xs font-medium bg-indigo-600 text-white">Choose Quiz</button>
             </div>
           `;
     }
@@ -6494,7 +5470,7 @@ const App = (() => {
               <i data-lucide="bar-chart-3" class="w-9 h-9 mx-auto text-muted-theme"></i>
               <h3 class="text-base font-semibold">Analytics Awaiting Your First Attempt</h3>
               <p class="text-xs text-muted-theme max-w-md mx-auto">All charts and insights on this dashboard are computed strictly from your real quiz attempts—zero dummy data.</p>
-              <button onclick="App.navigate('generate')" class="px-4 py-2 rounded-lg text-xs font-medium bg-indigo-600 text-white">Take a Quiz</button>
+              <button onclick="App.navigate('saved')" class="px-4 py-2 rounded-lg text-xs font-medium bg-indigo-600 text-white">Take a Quiz</button>
             </div>
           `;
     }
@@ -6575,8 +5551,8 @@ const App = (() => {
                               <span class="text-xs font-medium">${Utils.escapeHTML(w.topic)}</span>
                               <span class="text-[11px] text-muted-theme block">Flagged in ${w.count} attempt(s)</span>
                             </div>
-                            <button onclick="App.generateWeakTopicDrill('General Knowledge', '${Utils.escapeHTML(w.topic)}')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 text-white">
-                              Drill Topic
+                            <button onclick="App.navigate('mistakes')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 text-white">
+                              Review Mistakes
                             </button>
                           </div>
                         `,
@@ -6591,7 +5567,7 @@ const App = (() => {
   }
 
   // ------------------------------------------------------------------------
-  // VIEW 10: SETTINGS & API CONFIGURATION
+  // VIEW 10: SETTINGS
   // ------------------------------------------------------------------------
   function renderSettingsView() {
     const s = StorageService.getSettings();
@@ -6602,35 +5578,12 @@ const App = (() => {
             <div class="surface-card rounded-xl p-6 space-y-4">
               <h2 class="text-sm font-semibold border-b border-theme pb-3">Default Assessment Preferences</h2>
 
-              <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label class="block text-xs font-medium mb-1.5">Theme</label>
                   <select id="pref-theme" class="w-full px-3 py-2 rounded-lg surface-subtle text-sm">
                     <option value="dark" ${s.theme === "dark" ? "selected" : ""}>Dark Mode</option>
                     <option value="light" ${s.theme === "light" ? "selected" : ""}>Light Mode</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="block text-xs font-medium mb-1.5">Default Language</label>
-                  <select id="pref-lang" class="w-full px-3 py-2 rounded-lg surface-subtle text-sm">
-                    ${["English", "Hindi", "Hinglish"].map((l) => `<option value="${l}" ${s.defaultLanguage === l ? "selected" : ""}>${l}</option>`).join("")}
-                  </select>
-                </div>
-                <div>
-                  <label class="block text-xs font-medium mb-1.5">Default Question Count</label>
-                  <select id="pref-count" class="w-full px-3 py-2 rounded-lg surface-subtle text-sm">
-                    ${[5, 10, 15, 20, 30, 50].map((n) => `<option value="${n}" ${Number(s.defaultQuestionCount) === n ? "selected" : ""}>${n}</option>`).join("")}
-                  </select>
-                </div>
-                <div>
-                  <label class="block text-xs font-medium mb-1.5">Default Difficulty</label>
-                  <select id="pref-diff" class="w-full px-3 py-2 rounded-lg surface-subtle text-sm">
-                    ${["Beginner", "Easy", "Medium", "Hard", "Expert", "Mixed"]
-                      .map(
-                        (d) =>
-                          `<option value="${d}" ${s.defaultDifficulty === d ? "selected" : ""}>${d}</option>`,
-                      )
-                      .join("")}
                   </select>
                 </div>
               </div>
@@ -6666,6 +5619,7 @@ const App = (() => {
             <!-- Backup & Data Management -->
             <div class="surface-card rounded-xl p-6 space-y-4">
               <h2 class="text-sm font-semibold border-b border-theme pb-3">Data Backup & Destructive Actions</h2>
+              <p class="text-xs text-muted-theme">Quizzes and progress stay in this browser. Export a backup to move them to another device; automatic cross-device sync is not available.</p>
               <div class="flex flex-wrap items-center gap-3">
                 <button type="button" onclick="Utils.downloadJSON(StorageService.exportAllData(), 'quizforge_backup.json')" class="px-4 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5">
                   <i data-lucide="download" class="w-3.5 h-3.5"></i>
@@ -6691,58 +5645,9 @@ const App = (() => {
   // ------------------------------------------------------------------------
   // ACTION HANDLERS & PREMIUM FEATURES
   // ------------------------------------------------------------------------
-  function toggleApiKeyVisibility() {
-    const input = document.getElementById("set-api-key");
-    const icon = document.getElementById("api-eye-icon");
-    if (!input) return;
-    const isPass = input.type === "password";
-    input.type = isPass ? "text" : "password";
-    if (icon) {
-      icon.setAttribute("data-lucide", isPass ? "eye-off" : "eye");
-      if (window.lucide) lucide.createIcons();
-    }
-  }
-
-  function saveApiConfiguration() {
-    const apiKey = document.getElementById("set-api-key").value.trim();
-    const model = document.getElementById("set-model").value;
-    const proxyUrl = document.getElementById("set-proxy-url").value.trim();
-    StorageService.saveSettings({ apiKey, model, proxyUrl });
-    SettingsManager.updateApiStatusBadge();
-    Utils.toast("API configuration saved.", "success");
-  }
-
-  async function testApiConnection() {
-    saveApiConfiguration();
-    const btn = document.getElementById("btn-test-api");
-    if (btn) btn.disabled = true;
-    try {
-      const ok = await GeminiService.testConnection();
-      if (ok) {
-        SettingsManager.updateApiStatusBadge(true);
-        Utils.toast("Gemini API connection verified successfully!", "success");
-      }
-    } catch (err) {
-      SettingsManager.updateApiStatusBadge(false);
-      Utils.toast(err.message || "API connection test failed.", "error");
-    } finally {
-      if (btn) btn.disabled = false;
-    }
-  }
-
-  function clearSavedApiKey() {
-    StorageService.saveSettings({ apiKey: "" });
-    SettingsManager.updateApiStatusBadge(false);
-    renderCurrentView();
-    Utils.toast("Saved API key removed from browser storage.", "info");
-  }
-
   function saveGeneralPreferences() {
     const updated = StorageService.saveSettings({
       theme: document.getElementById("pref-theme").value,
-      defaultLanguage: document.getElementById("pref-lang").value,
-      defaultQuestionCount: Number(document.getElementById("pref-count").value),
-      defaultDifficulty: document.getElementById("pref-diff").value,
       negativeMarking: document.getElementById("pref-neg").checked,
       soundEffects: document.getElementById("pref-sound").checked,
       instantFeedback: document.getElementById("pref-instant").checked,
@@ -7000,71 +5905,6 @@ const App = (() => {
     QuizEngine.startQuiz(quiz, { timerMinutes: 0 });
   }
 
-  async function regenerateQuestionInQuiz(qIndex) {
-    const state = QuizEngine.getState();
-    if (!state) return;
-    Utils.toast("Regenerating question via Gemini...", "info");
-    try {
-      await QuizGenerator.regenerateSingleQuestion(state.quiz, qIndex);
-      delete state.answers[qIndex];
-      delete state.instantChecked[qIndex];
-      StorageService.saveActiveSession(state);
-      renderCurrentView();
-      Utils.toast("Question replaced with a fresh AI question.", "success");
-    } catch (err) {
-      Utils.toast(err.message || "Could not regenerate question.", "error");
-    }
-  }
-
-  async function startDailyChallenge() {
-    const todaySubject = SUBJECTS[new Date().getDate() % (SUBJECTS.length - 1)];
-    Utils.toast(
-      `Generating 5-Question Daily Challenge (${todaySubject})...`,
-      "info",
-    );
-    try {
-      const quiz = await QuizGenerator.generateQuiz({
-        subject: todaySubject,
-        topic: "Daily Mixed Concept Challenge",
-        language: StorageService.getSettings().defaultLanguage,
-        questionCount: 5,
-        difficulty: "Mixed",
-        format: "mixed",
-        timerMinutes: 5,
-        includeExplanations: true,
-        includeHints: true,
-        shuffleQuestions: Boolean(settings.shuffleQuestions),
-      shuffleOptions: Boolean(settings.shuffleOptions),
-      });
-      QuizEngine.startQuiz(quiz);
-    } catch (err) {
-      Utils.toast(err.message || "Failed to launch Daily Challenge.", "error");
-      navigate("settings");
-    }
-  }
-
-  async function generateWeakTopicDrill(subject, topic) {
-    Utils.toast(`Generating targeted drill for "${topic}"...`, "info");
-    try {
-      const quiz = await QuizGenerator.generateQuiz({
-        subject,
-        topic,
-        language: StorageService.getSettings().defaultLanguage,
-        questionCount: 5,
-        difficulty: "Medium",
-        format: "single_select",
-        timerMinutes: 5,
-        includeExplanations: true,
-        includeHints: true,
-        shuffleQuestions: Boolean(settings.shuffleQuestions),
-      shuffleOptions: Boolean(settings.shuffleOptions),
-      });
-      QuizEngine.startQuiz(quiz);
-    } catch (err) {
-      Utils.toast(err.message || "Could not generate topic drill.", "error");
-    }
-  }
-
   function toggleFullscreen() {
     const entering = !document.body.classList.contains("quiz-focus-mode");
     document.body.classList.toggle("quiz-focus-mode", entering);
@@ -7098,7 +5938,7 @@ const App = (() => {
 
   function confirmResetApp() {
     Utils.openModal({
-      title: "Factory Reset QuizForge AI?",
+      title: "Factory Reset QuizForge?",
       bodyHTML:
         "<p>This will erase all saved quizzes, attempts, bookmarked questions, and settings from browser storage.</p>",
       confirmText: "Reset Everything",
@@ -7106,7 +5946,6 @@ const App = (() => {
       onConfirm: () => {
         StorageService.resetAll();
         SettingsManager.applyTheme("dark");
-        SettingsManager.updateApiStatusBadge(false);
         navigate("dashboard");
         Utils.toast("Application reset to factory defaults.", "info");
       },
@@ -7122,10 +5961,6 @@ const App = (() => {
     renderCurrentView,
     viewResult,
     shareResultCard,
-    toggleApiKeyVisibility,
-    saveApiConfiguration,
-    testApiConnection,
-    clearSavedApiKey,
     saveGeneralPreferences,
     launchSavedQuiz,
     renameSavedQuiz,
@@ -7146,9 +5981,6 @@ const App = (() => {
     practiceIncorrect,
     practiceMistake,
     practiceMistakes,
-    regenerateQuestionInQuiz,
-    startDailyChallenge,
-    generateWeakTopicDrill,
     toggleFullscreen,
     confirmClearHistory,
     confirmResetApp,

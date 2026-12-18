@@ -1,13 +1,13 @@
 {
   "id": "./",
-  "name": "QuizForge AI — Smart Quiz Generation & Assessment Platform",
+  "name": "QuizForge - Quiz Practice and Assessment",
   "short_name": "QuizForge",
-  "description": "Create, practice, and review AI-powered quizzes.",
+  "description": "Browse, import, practice, and review quizzes.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#09090b",
-  "theme_color": "#09090b",
+  "background_color": "#fff7e8",
+  "theme_color": "#fff7e8",
   "categories": ["education", "productivity"],
   "icons": [
     {

@@ -1,12 +1,12 @@
 [README.md](https://github.com/user-attachments/files/36134254/README.md)
-# QuizForge AI
+# QuizForge
 
-**An AI-powered quiz and exam preparation platform** for students
+**A browser-based quiz and exam preparation platform** for students
 preparing for competitive examinations such as SSC, Railway, CG Police,
 CG Vyapam, Banking and other state-level exams.
 
-QuizForge AI helps learners generate practice quizzes, test their
-knowledge, review mistakes and track their performance through a clean,
+QuizForge helps learners browse or import quizzes, test their knowledge,
+review mistakes and track their performance through a clean,
 browser-based interface.
 
 **Live website:** https://ranjan-builds.github.io/QuizForge/\
@@ -16,12 +16,11 @@ browser-based interface.
 
 ## Features
 
-### AI Quiz Generation
+### Quiz Practice
 
--   Generate topic-based quizzes using AI.
--   Choose the number of questions and practice at your own pace.
--   Build focused practice sets for subjects and exam topics.
--   Generate additional questions to continue practising.
+-   Browse the shared Test Series question library.
+-   Import quizzes from JSON files and practice at your own pace.
+-   Build focused practice from saved quizzes, bookmarked questions, and mistakes.
 
 ### Practice and Review
 
@@ -33,7 +32,6 @@ browser-based interface.
 ### Progress and Motivation
 
 -   View performance analytics and quiz history.
--   Use the daily challenge to build a regular practice habit.
 -   Track achievements and generate completion certificates.
 -   Identify weaker topics and focus revision where it matters.
 
@@ -41,13 +39,13 @@ browser-based interface.
 
 -   Join or host multiplayer quiz sessions.
 -   Compete with friends and follow the live leaderboard.
--   Multiplayer connectivity is powered by PeerJS.
+-   Multiplayer uses PeerJS signaling and WebRTC, with automatic reconnect attempts when a connection drops.
 
 ### Study Tools
 
 -   Save quizzes for later practice.
 -   Maintain a question bank.
--   Use topic-focused practice and weak-topic drills.
+-   Use saved quizzes, bookmarked questions, and mistake reviews for focused practice.
 -   Print question-wise solutions for offline revision.
 
 ### Installable Experience
@@ -63,7 +61,7 @@ browser-based interface.
 
 ## Exams and Subjects
 
-QuizForge AI is intended for a range of competitive-exam preparation
+QuizForge is intended for a range of competitive-exam preparation
 needs, including:
 
 -   SSC
@@ -75,18 +73,17 @@ needs, including:
 -   General Knowledge and Chhattisgarh GK
 -   Reasoning, Mathematics, Computer Knowledge and other practice topics
 
-The availability of questions depends on the selected source and
-quiz-generation options.
+The availability of questions depends on the selected question source.
 
 ------------------------------------------------------------------------
 
 ## Getting Started
 
-You can use QuizForge AI directly in your browser:
+You can use QuizForge directly in your browser:
 
-1.  Open [QuizForge AI](https://ranjan-builds.github.io/QuizForge/).
+1.  Open [QuizForge](https://ranjan-builds.github.io/QuizForge/).
 2.  Choose the quiz or practice feature you want to use.
-3.  Select a topic and configure the quiz.
+3.  Select a question set or import a quiz.
 4.  Attempt the questions and review your result.
 5.  Save useful quizzes and revisit your mistakes for revision.
 
@@ -114,15 +111,14 @@ extension in Visual Studio Code.
 
 ## Technology
 
-QuizForge AI is built with web technologies and a lightweight frontend
+QuizForge is built with web technologies and a lightweight frontend
 approach.
 
 -   **HTML** --- application structure
 -   **CSS** --- styling and responsive interface
 -   **JavaScript** --- quiz logic and interactivity
--   **Gemini API** --- AI-powered quiz generation
 -   **PeerJS** --- peer-to-peer multiplayer connectivity
--   **localStorage** --- browser-side persistence
+-   **IndexedDB/localStorage** --- browser-side persistence
 -   **PWA technologies** --- installable web-app experience
 
 The project uses vanilla JavaScript rather than React.
@@ -131,19 +127,15 @@ The project uses vanilla JavaScript rather than React.
 
 ## Data and Privacy Notes
 
--   Data stored with `localStorage` is generally tied to the browser and
-    device being used.
+-   Saved quizzes and progress are stored in browser storage and are tied
+    to the browser and device being used.
 -   Clearing browser data, using a different browser or switching
     devices may make locally stored information unavailable.
 -   Multiplayer sessions use PeerJS for peer connectivity.
--   AI quiz generation may send the selected topic and generation
-    instructions to the configured AI service.
 
-**API key security:** Do not publish a private Gemini API key in
-client-side JavaScript or commit it to a public repository. A production
-deployment should route AI requests through a secure server-side proxy
-or backend that keeps secrets out of the browser.
-
+The shared Test Series library refreshes from GitHub; that does not sync
+personal quizzes or progress between devices. Use the backup export/import
+tools in Settings to move personal data between browsers.
 ------------------------------------------------------------------------
 
 ## Current Limitations
@@ -154,10 +146,11 @@ or backend that keeps secrets out of the browser.
     requires a shared backend/database; local storage alone can only
     track questions on the current browser.
 -   Multiplayer availability depends on peer connectivity and the
-    configured PeerJS service.
--   AI-generated questions can contain inaccuracies. Always verify
-    important facts against trusted study material or official exam
-    sources.
+    configured PeerJS service. QuizForge does not bundle a TURN relay.
+    Some firewalls or carrier-grade NAT setups block direct WebRTC
+    connections and need a network or server that provides TURN.
+-   Imported and shared quiz content may contain inaccuracies. Verify
+    important facts against trusted study material or official exam sources.
 
 ------------------------------------------------------------------------
 
@@ -193,14 +186,13 @@ proposal.
 
 ## Disclaimer
 
-QuizForge AI is an independent learning and practice project. It is not
+QuizForge is an independent learning and practice project. It is not
 affiliated with SSC, Railway Recruitment Boards, CG Vyapam, banking
 recruitment organisations or any government examination authority. Exam
 names are used only to describe preparation categories.
 
-AI-generated content may be incorrect or incomplete. Use official
-notifications, syllabi and trusted reference material for final exam
-preparation.
+Quiz content may be incorrect or incomplete. Use official notifications,
+syllabi and trusted reference material for final exam preparation.
 
 ------------------------------------------------------------------------
 
