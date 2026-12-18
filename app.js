@@ -1987,16 +1987,16 @@ const Multiplayer = (() => {
     visitedQuestions = { 0: true };
     leaderboard = progressLeaderboard();
     hostConnections.forEach((id, conn) => {
-      if (id && conn.open) {
-        conn.send({
-          type: "start",
-          remainingMs: deadlineAt - Date.now(),
-          durationMs,
-          leaderboard,
-          ...(roomQuizReference ? { questionOrder: roomQuestionOrder } : {}),
-        });
-      }
+      if (!id || !conn.open) return;
+      if (pendingHostRematch && !pendingHostRematch.acceptedIds.has(id)) return;
+      const startMessage = {
+        type: "start", remainingMs: deadlineAt - Date.now(), durationMs, leaderboard,
+        ...(roomQuizReference ? { questionOrder: roomQuestionOrder } : {}),
+        ...(pendingHostRematch ? { quiz: publicQuiz, rematchId: pendingHostRematch.id } : {}),
+      };
+      void sendRoomMessage(conn, startMessage);
     });
+    if (pendingHostRematch) pendingHostRematch = null;
     startTimerDisplay();
     App.renderCurrentView();
   }
@@ -2012,6 +2012,7 @@ const Multiplayer = (() => {
     const eligible = [...hostConnections].filter(([conn, id]) => id && conn.open && players.get(id) && !players.get(id).isSpectator);
     const rematchId = Utils.generateId("rematch");
     pendingHostRematch = { id: rematchId, quiz: nextQuiz, acceptedIds: new Set(), respondedIds: new Set(), expectedIds: new Set(eligible.map(([, id]) => id)) };
+    clearInterval(endBroadcastTimer); endBroadcastTimer = null;
     rematchDialogOpen = false;
     eligible.forEach(([conn]) => {
       void sendRoomMessage(conn, { type: "rematch_offer", rematchId, quiz: stripAnswers(nextQuiz), quizTitle: nextQuiz.title || "Untitled quiz", hostName: playerName, roomCode, questionCount: nextQuiz.questions.length });
