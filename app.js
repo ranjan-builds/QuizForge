@@ -2003,38 +2003,52 @@ const Multiplayer = (() => {
 
   function startRematch(quiz) {
     if (role !== "host" || status !== "ended" || !quiz?.questions?.length) {
-      Utils.toast("Choose a valid quiz to start a rematch.", "warning");
-      return;
+      Utils.toast("Choose a valid quiz to start a rematch.", "warning"); return;
     }
-    clearInterval(endBroadcastTimer);
-    endBroadcastTimer = null;
-    endedAcknowledgements = new Set();
-    const shuffleSettings = StorageService.getSettings();
-    canonicalQuiz = JSON.parse(JSON.stringify(quiz));
-    canonicalQuiz.questions = QuizUtils.prepareQuestions(canonicalQuiz.questions, {
-      shuffleQuestions: false,
-      shuffleOptions: Boolean(shuffleSettings.shuffleOptions),
-    });
-    shuffleQuestions = Boolean(shuffleSettings.shuffleQuestions);
-    roomQuizReference = null;
-    roomQuestionOrder = null;
-    roomQuestionOrderApplied = false;
-    publicQuiz = stripAnswers(canonicalQuiz);
-    answers = {};
-    completionMs = null;
-    gameIndex = 0;
-    visitedQuestions = {};
-    reactionFeed = [];
-    players.forEach((player) => {
-      player.answers = {};
-      player.completionMs = null;
-      player.lastReactionAt = 0;
-    });
+    if (pendingHostRematch) { Utils.toast("A rematch invitation is already awaiting responses.", "warning"); return; }
+    const settings = StorageService.getSettings();
+    const nextQuiz = JSON.parse(JSON.stringify(quiz));
+    nextQuiz.questions = QuizUtils.prepareQuestions(nextQuiz.questions, { shuffleQuestions: false, shuffleOptions: Boolean(settings.shuffleOptions) });
+    const eligible = [...hostConnections].filter(([conn, id]) => id && conn.open && players.get(id) && !players.get(id).isSpectator);
+    const rematchId = Utils.generateId("rematch");
+    pendingHostRematch = { id: rematchId, quiz: nextQuiz, acceptedIds: new Set(), respondedIds: new Set(), expectedIds: new Set(eligible.map(([, id]) => id)) };
     rematchDialogOpen = false;
-    beginCurrentQuiz();
-    Utils.toast("Rematch started with the same connected players.", "success");
+    eligible.forEach(([conn]) => {
+      void sendRoomMessage(conn, { type: "rematch_offer", rematchId, quiz: stripAnswers(nextQuiz), quizTitle: nextQuiz.title || "Untitled quiz", hostName: playerName, roomCode, questionCount: nextQuiz.questions.length });
+    });
+    if (!eligible.length) commitPendingHostRematch();
+    App.renderCurrentView();
+    Utils.toast(eligible.length ? "Rematch invitation sent. Waiting for players to respond." : "Starting rematch.", "info");
   }
 
+  function commitPendingHostRematch() {
+    const pending = pendingHostRematch;
+    if (!pending || role !== "host") return;
+    canonicalQuiz = pending.quiz;
+    const settings = StorageService.getSettings();
+    shuffleQuestions = Boolean(settings.shuffleQuestions);
+    roomQuizReference = null; roomQuestionOrder = null; roomQuestionOrderApplied = false;
+    publicQuiz = stripAnswers(canonicalQuiz); answers = {}; completionMs = null; gameIndex = 0;
+    visitedQuestions = {}; reactionFeed = []; leaderboard = []; endedAcknowledgements = new Set();
+    clearInterval(endBroadcastTimer); endBroadcastTimer = null;
+    pending.expectedIds.forEach((id) => {
+      const player = players.get(id); if (!player) return;
+      player.answers = {}; player.completionMs = null; player.lastReactionAt = 0;
+    });
+    status = "lobby";
+    beginCurrentQuiz();
+    Utils.toast("Rematch started with the players who accepted.", "success");
+  }
+
+  function respondToRematch(id, accepted) {
+    if (role !== "host" || !pendingHostRematch || !pendingHostRematch.expectedIds.has(id)) return;
+    pendingHostRematch.respondedIds.add(id);
+    if (accepted) pendingHostRematch.acceptedIds.add(id);
+    if ([...pendingHostRematch.expectedIds].every((playerId) => pendingHostRematch.respondedIds.has(playerId))) {
+      if (!pendingHostRematch.acceptedIds.size) { pendingHostRematch = null; Utils.toast("No players accepted the rematch.", "info"); App.renderCurrentView(); return; }
+      commitPendingHostRematch();
+    }
+  }
   async function startPreloadedRematch() {
     const path = document.getElementById("multiplayer-rematch-preloaded")?.value;
     if (!path) { Utils.toast("Choose a preloaded question set for the rematch.", "warning"); return; }
@@ -2266,6 +2280,8 @@ const Multiplayer = (() => {
 
     const id = hostConnections.get(conn);
     const player = id && players.get(id);
+    if (message.type === "rematch_accept" && id) { if (pendingHostRematch && message.rematchId === pendingHostRematch.id) respondToRematch(id, true); return; }
+    if (message.type === "rematch_decline" && id) { if (pendingHostRematch && message.rematchId === pendingHostRematch.id) respondToRematch(id, false); return; }
     if (message.type === "quiz_ready" && id && roomQuizReference && String(message.quizId || "") === roomQuizReference.quizId) {
       player.isReady = true;
       try { conn.send({ type: "quiz_ready_ack", quizId: roomQuizReference.quizId }); } catch (_) {}
