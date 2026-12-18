@@ -1615,6 +1615,8 @@ const Multiplayer = (() => {
     endBroadcastAttempts = 0;
     endedAcknowledgements = new Set();
     rematchDialogOpen = false;
+    pendingHostRematch = null;
+    pendingGuestRematch = null;
     roomLocked = false; isPaused = false; pausedRemainingMs = 0;
     isSpectator = false; shuffleQuestions = false; countdownCount = null; clearInterval(countdownTimer);
     incomingQuizTransfers.clear();
@@ -3218,7 +3220,7 @@ const Multiplayer = (() => {
   }
 
   function renderView() {
-    if (status === "playing" && publicQuiz) return renderGame();
+    if (status === "playing" && publicQuiz) return `${renderGame()}${renderGuestRematchDialog()}`;
     if (status === "ended" && canonicalQuiz)
       return `${renderResults()}${renderRematchDialog()}${renderGuestRematchDialog()}`;
     if (role && status === "closed") {
@@ -3528,7 +3530,7 @@ const Multiplayer = (() => {
   }
 
   function renderGuestRematchDialog() {
-    if (!pendingGuestRematch || role !== "guest" || status !== "ended") return "";
+    if (!pendingGuestRematch || role !== "guest") return "";
     const offer = pendingGuestRematch;
     return `<div class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="guest-rematch-title">
       <div class="surface-card w-full max-w-md rounded-2xl border border-emerald-500/30 p-5 sm:p-6 shadow-2xl space-y-4">
