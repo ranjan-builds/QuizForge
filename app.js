@@ -5936,7 +5936,7 @@ const App = (() => {
       throw new Error("Each question must be an object with a non-empty question field.");
     }
     const quiz = { ...parsed };
-    quiz.title = String(quiz.title || "Imported Quiz").trim();
+    quiz.title = getQuizGitHubTitle(quiz);
     quiz.subject = String(quiz.subject || "General").trim();
     quiz.difficulty = String(quiz.difficulty || "Mixed");
     quiz.language = String(quiz.language || "English");
@@ -5990,16 +5990,19 @@ const App = (() => {
 
   function getQuizGitHubTitle(quiz) {
     const candidates = [
-      quiz?.title, quiz?.quizTitle, quiz?.name, quiz?.quizName,
-      quiz?.metadata?.title, quiz?.meta?.title, quiz?.config?.title,
-      quiz?.quiz?.title, quiz?.details?.title, quiz?.topicTitle,
-      quiz?.topic, quiz?.examName,
+      quiz?.title, quiz?.quizTitle, quiz?.quiz_title, quiz?.name,
+      quiz?.quizName, quiz?.label, quiz?.jsonTitle, quiz?.filename,
+      quiz?.metadata?.title, quiz?.metadata?.name,
+      quiz?.meta?.title, quiz?.meta?.name, quiz?.config?.title,
+      quiz?.quiz?.title, quiz?.quizData?.title, quiz?.data?.title,
+      quiz?.details?.title, quiz?.info?.title, quiz?.topicTitle,
+      quiz?.topic, quiz?.examName, quiz?.subject,
     ];
     const title = candidates.find((value) =>
       typeof value === "string" && value.trim() &&
-      !/^(quiz|untitled quiz|saved quiz|imported quiz)$/i.test(value.trim())
+      !/^(quiz|untitled|untitled quiz|saved quiz|imported quiz|quiz\.json)$/i.test(value.trim())
     );
-    return String(title || "Untitled Quiz").trim();
+    return String(title || "Imported Quiz").trim();
   }
 
   function githubQuizAccessHelp(statusCode, message = "") {
