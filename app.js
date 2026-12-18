@@ -5338,8 +5338,8 @@ const App = (() => {
                             <button onclick="App.exportSingleQuizJSON('${q.id}')" class="p-1.5 rounded-lg hover:bg-zinc-500/10 text-muted-theme" title="Export JSON">
                               <i data-lucide="download" class="w-3.5 h-3.5"></i>
                             </button>
-                            <button onclick="App.commitSavedQuizToGitHub('${q.id}')" class="p-1.5 rounded-lg hover:bg-emerald-500/10 text-emerald-500" title="Commit to GitHub">
-                              <i data-lucide="github" class="w-3.5 h-3.5"></i>
+                            <button onclick="App.commitSavedQuizToGitHub('${q.id}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 transition-colors" title="Commit this quiz to GitHub">
+                              <i data-lucide="git-commit-horizontal" class="w-4 h-4"></i><span>Commit</span>
                             </button>
                             <button onclick="App.confirmDeleteQuiz('${q.id}')" class="p-1.5 rounded-lg hover:bg-rose-500/10 text-rose-400" title="Delete">
                               <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
@@ -5781,6 +5781,28 @@ const App = (() => {
               </button>
             </div>
 
+            <!-- GitHub Integration -->
+            <div class="surface-card rounded-xl p-6 space-y-4">
+              <div>
+                <h2 class="text-sm font-semibold border-b border-theme pb-3">GitHub Integration</h2>
+                <p class="text-xs text-muted-theme mt-3">Save a fine-grained token for committing quizzes to QuizForgeQuestions. It stays in this browser only.</p>
+              </div>
+              <div>
+                <label class="block text-xs font-medium mb-1.5" for="github-integration-token">GitHub Personal Access Token</label>
+                <input id="github-integration-token" type="password" autocomplete="new-password" placeholder="github_pat_…" class="w-full px-3 py-2.5 rounded-xl surface-subtle border border-theme text-sm" />
+                <p class="text-[11px] text-muted-theme mt-1.5">Use a fine-grained token restricted to <strong>ranjan-builds/QuizForgeQuestions</strong> with Contents: Read and write. Browser storage is not encrypted.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="App.saveGitHubToken()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-indigo-500/10 text-indigo-400 hover:bg-indigo-500/20">
+                  <i data-lucide="save" class="w-3.5 h-3.5"></i><span>Save Token Locally</span>
+                </button>
+                <button type="button" onclick="App.removeGitHubToken()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-400 hover:bg-rose-500/20">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i><span>Remove Token</span>
+                </button>
+                <span class="text-[11px] text-muted-theme">${localStorage.getItem("quizforge_github_token") ? "Token saved in this browser" : "No token saved"}</span>
+              </div>
+            </div>
+
             <!-- Backup & Data Management -->
             <div class="surface-card rounded-xl p-6 space-y-4">
               <h2 class="text-sm font-semibold border-b border-theme pb-3">Data Backup & Destructive Actions</h2>
@@ -5946,33 +5968,93 @@ const App = (() => {
       .filter(Boolean).join("/");
   }
 
+  function saveGitHubToken() {
+    const token = document.getElementById("github-integration-token")?.value.trim();
+    if (!token) return Utils.toast("Enter a GitHub token first.", "warning");
+    try {
+      localStorage.setItem("quizforge_github_token", token);
+      const input = document.getElementById("github-integration-token");
+      if (input) input.value = "";
+      renderCurrentView();
+      Utils.toast("GitHub token saved locally in this browser.", "success");
+    } catch (error) {
+      Utils.toast("Could not save token in browser storage.", "error");
+    }
+  }
+
+  function removeGitHubToken() {
+    localStorage.removeItem("quizforge_github_token");
+    renderCurrentView();
+    Utils.toast("Saved GitHub token removed from this browser.", "info");
+  }
+
   function commitSavedQuizToGitHub(quizId) {
     const quiz = StorageService.getQuizzes().find((item) => item.id === quizId);
     if (!quiz) return Utils.toast("Saved quiz not found.", "error");
-    const folder = safeGitHubPathPart(quiz.subject || "general", "general");
-    const filename = String(quiz.title || "quiz").trim().replace(/[^a-z0-9_-]/gi, "_").replace(/_+/g, "_").replace(/^_+|_+$/g, "").toLowerCase() || "quiz";
+    const token = localStorage.getItem("quizforge_github_token");
+    if (!token) {
+      Utils.toast("Save your GitHub token in Settings → GitHub Integration first.", "warning");
+      navigate("settings");
+      return;
+    }
+    const filename = String(quiz.title || "quiz").trim().replace(/[^a-z0-9_.-]/gi, "_").replace(/_+/g, "_").replace(/^_+|_+$/g, "").toLowerCase().replace(/\.json$/i, "") || "quiz";
+    const defaultFolder = safeGitHubPathPart(quiz.subject || "General", "General");
     Utils.openModal({
       title: "Commit Quiz to GitHub",
-      bodyHTML: `<p class="text-xs text-muted-theme mb-3">Commit this quiz to <strong>ranjan-builds/QuizForgeQuestions</strong>. Use a fine-grained token restricted to this repository with Contents: Read and write. The token is used only for this commit and is never saved.</p>
-        <label class="block text-xs font-medium mb-1.5">Folder path</label>
-        <input id="quiz-github-folder" value="${Utils.escapeHTML(folder)}" placeholder="e.g. Geography/India" class="w-full px-3 py-2 rounded-lg surface-subtle border border-theme text-sm mb-3" />
-        <label class="block text-xs font-medium mb-1.5">Filename</label>
-        <div class="flex items-center gap-2 mb-3"><input id="quiz-github-filename" value="${Utils.escapeHTML(filename)}" placeholder="quiz-name" class="min-w-0 flex-1 px-3 py-2 rounded-lg surface-subtle border border-theme text-sm" /><span class="text-xs text-muted-theme">.json</span></div>
-        <label class="block text-xs font-medium mb-1.5">GitHub fine-grained token</label>
-        <input id="quiz-github-token" type="password" autocomplete="off" placeholder="github_pat_…" class="w-full px-3 py-2 rounded-lg surface-subtle border border-theme text-sm" />
-        <p class="text-[11px] text-amber-500 mt-2">Do not paste a token with broad account permissions. Never hard-code it into QuizForge.</p>`,
+      bodyHTML: `<p class="text-xs text-muted-theme mb-3">Choose an existing folder in <strong>ranjan-builds/QuizForgeQuestions</strong>. The filename is based on the quiz title.</p>
+        <label class="block text-xs font-medium mb-1.5">Existing repository folder</label>
+        <select id="quiz-github-folder" class="w-full px-3 py-2 rounded-lg surface-subtle border border-theme text-sm mb-3"><option value="">Loading folders…</option></select>
+        <label class="block text-xs font-medium mb-1.5">JSON filename</label>
+        <div class="flex items-center gap-2"><input id="quiz-github-filename" value="${Utils.escapeHTML(filename)}" class="min-w-0 flex-1 px-3 py-2 rounded-lg surface-subtle border border-theme text-sm" /><span class="text-xs text-muted-theme">.json</span></div>
+        <p id="quiz-github-folder-status" class="text-[11px] text-muted-theme mt-2">Fetching folders from GitHub…</p>`,
       confirmText: "Commit file",
       onConfirm: () => { void commitQuizGitHubRequest(quiz); },
     });
+    void loadGitHubQuizFolders(defaultFolder);
+  }
+
+  async function loadGitHubQuizFolders(preferredFolder) {
+    const select = document.getElementById("quiz-github-folder");
+    const status = document.getElementById("quiz-github-folder-status");
+    if (!select) return;
+    const token = localStorage.getItem("quizforge_github_token");
+    if (!token) {
+      if (status) status.textContent = "No saved token. Add one in Settings.";
+      return;
+    }
+    try {
+      const response = await fetch("https://api.github.com/repos/ranjan-builds/QuizForgeQuestions/git/trees/main?recursive=1", {
+        headers: { "Accept": "application/vnd.github+json", "Authorization": `Bearer ${token}`, "X-GitHub-Api-Version": "2022-11-28" },
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || `Could not load folders (${response.status}).`);
+      const folders = [...new Set((data.tree || []).filter((entry) => entry.type === "tree").map((entry) => entry.path))].sort((a,b) => a.localeCompare(b));
+      if (data.truncated) throw new Error("Repository folder listing was truncated by GitHub.");
+      if (!folders.length) {
+        select.innerHTML = '<option value="">Repository root</option>';
+      } else {
+        select.innerHTML = '<option value="">Repository root</option>' + folders.map((folder) =>
+          `<option value="${Utils.escapeHTML(folder)}">${Utils.escapeHTML(folder)}</option>`
+        ).join("");
+        const match = folders.find((folder) => folder.toLowerCase() === String(preferredFolder || "").toLowerCase())
+          || folders.find((folder) => folder.toLowerCase().startsWith(String(preferredFolder || "").toLowerCase() + "/"));
+        if (match) select.value = match;
+      }
+      if (status) status.textContent = `${folders.length} existing folder(s) loaded from GitHub.`;
+    } catch (error) {
+      select.innerHTML = '<option value="">Repository root</option>';
+      if (status) status.textContent = `${error.message} You can still commit to the repository root.`;
+    }
   }
 
   async function commitQuizGitHubRequest(quiz) {
-    const folder = safeGitHubPathPart(document.getElementById("quiz-github-folder")?.value, "General");
-    const filename = String(document.getElementById("quiz-github-filename")?.value || "quiz").trim().replace(/[^a-z0-9_.-]/gi, "_").replace(/_+/g, "_").replace(/^_+|_+$/g, "").toLowerCase() || "quiz";
-    const token = document.getElementById("quiz-github-token")?.value.trim();
-    if (!token) return Utils.toast("Enter a fine-grained GitHub token to commit.", "warning");
+    const folder = document.getElementById("quiz-github-folder")?.value || "";
+    const filename = String(document.getElementById("quiz-github-filename")?.value || "").trim()
+      .replace(/[^a-z0-9_.-]/gi, "_").replace(/_+/g, "_").replace(/^_+|_+$/g, "").toLowerCase().replace(/\.json$/i, "");
+    const token = localStorage.getItem("quizforge_github_token");
+    if (!token) return Utils.toast("Save your GitHub token in Settings first.", "warning");
     if (!filename) return Utils.toast("Enter a valid JSON filename.", "warning");
-    const path = `${folder ? folder + "/" : ""}${filename.endsWith(".json") ? filename : filename + ".json"}`;
+    const path = `${folder ? folder + "/" : ""}${filename}.json`;
     const url = `https://api.github.com/repos/ranjan-builds/QuizForgeQuestions/contents/${path.split("/").map(encodeURIComponent).join("/")}`;
     const headers = {
       "Accept": "application/vnd.github+json",
@@ -6006,9 +6088,6 @@ const App = (() => {
       if (result.content?.html_url) window.open(result.content.html_url, "_blank", "noopener");
     } catch (error) {
       Utils.toast(error.message || "Could not commit quiz to GitHub.", "error");
-    } finally {
-      const tokenInput = document.getElementById("quiz-github-token");
-      if (tokenInput) tokenInput.value = "";
     }
   }
 
@@ -6243,6 +6322,8 @@ const App = (() => {
     importQuizJSON,
     openPasteQuizJSON,
     commitSavedQuizToGitHub,
+    saveGitHubToken,
+    removeGitHubToken,
     importFullBackup,
     setSavedSearch,
     setSavedSubject,
