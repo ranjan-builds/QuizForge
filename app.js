@@ -2031,6 +2031,8 @@ const Multiplayer = (() => {
     roomQuizReference = null; roomQuestionOrder = null; roomQuestionOrderApplied = false;
     publicQuiz = stripAnswers(canonicalQuiz); answers = {}; completionMs = null; gameIndex = 0;
     visitedQuestions = {}; reactionFeed = []; leaderboard = []; endedAcknowledgements = new Set();
+    reactionTimers.forEach((timer) => clearTimeout(timer)); reactionTimers.clear();
+    isPaused = false; pausedRemainingMs = 0; countdownCount = null; clearInterval(countdownTimer); countdownTimer = null;
     clearInterval(endBroadcastTimer); endBroadcastTimer = null;
     pending.expectedIds.forEach((id) => {
       const player = players.get(id); if (!player) return;
@@ -2478,6 +2480,7 @@ const Multiplayer = (() => {
         catch (error) { Utils.toast(error.message || "The host's question order is invalid.", "error"); return; }
       }
       status = "playing";
+      isPaused = false; pausedRemainingMs = 0; countdownCount = null; clearInterval(countdownTimer); countdownTimer = null;
       answers = {};
       completionMs = null;
       gameIndex = 0;
