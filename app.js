@@ -2009,7 +2009,7 @@ const Multiplayer = (() => {
     const settings = StorageService.getSettings();
     const nextQuiz = JSON.parse(JSON.stringify(quiz));
     nextQuiz.questions = QuizUtils.prepareQuestions(nextQuiz.questions, { shuffleQuestions: false, shuffleOptions: Boolean(settings.shuffleOptions) });
-    const eligible = [...hostConnections].filter(([conn, id]) => id && conn.open && players.get(id) && !players.get(id).isSpectator);
+    const eligible = [...hostConnections].filter(([conn, id]) => id && conn.open && players.get(id));
     const rematchId = Utils.generateId("rematch");
     pendingHostRematch = { id: rematchId, quiz: nextQuiz, acceptedIds: new Set(), respondedIds: new Set(), expectedIds: new Set(eligible.map(([, id]) => id)) };
     clearInterval(endBroadcastTimer); endBroadcastTimer = null;
