@@ -3613,7 +3613,7 @@ const Multiplayer = (() => {
     setNetworkState("reconnecting");
   });
   window.addEventListener("online", () => {
-    if (!role || status === "ended") return;
+    if (!role || (status === "ended" && !(role === "guest" && pendingGuestRematch))) return;
     clearTimeout(reconnectTimer);
     reconnectTimer = null;
     signalingReconnectAttempts = 0;
