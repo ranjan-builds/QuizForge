@@ -2019,7 +2019,7 @@ const Multiplayer = (() => {
     clearInterval(endBroadcastTimer); endBroadcastTimer = null;
     rematchDialogOpen = false;
     eligible.forEach(([conn]) => {
-      void sendRoomMessage(conn, { type: "rematch_offer", rematchId, quiz: stripAnswers(nextQuiz), quizTitle: nextQuiz.title || "Untitled quiz", hostName: playerName, roomCode, questionCount: nextQuiz.questions.length });
+      void sendRoomMessage(conn, { type: "rematch_offer", rematchId, quizTitle: nextQuiz.title || "Untitled quiz", hostName: playerName, roomCode, questionCount: nextQuiz.questions.length });
     });
     if (!eligible.length) commitPendingHostRematch();
     App.renderCurrentView();
@@ -2282,7 +2282,7 @@ const Multiplayer = (() => {
       // Send the room snapshot immediately after the join handshake.
       sendSnapshot(conn);
       if (pendingHostRematch && pendingHostRematch.expectedIds.has(id)) {
-        void sendRoomMessage(conn, { type: "rematch_offer", rematchId: pendingHostRematch.id, quiz: stripAnswers(pendingHostRematch.quiz), quizTitle: pendingHostRematch.quiz.title || "Untitled quiz", hostName: playerName, roomCode, questionCount: pendingHostRematch.quiz.questions.length });
+        void sendRoomMessage(conn, { type: "rematch_offer", rematchId: pendingHostRematch.id, quizTitle: pendingHostRematch.quiz.title || "Untitled quiz", hostName: playerName, roomCode, questionCount: pendingHostRematch.quiz.questions.length });
       }
       if (status === "ended") scheduleEndBroadcast();
       publishProgress();
@@ -2426,9 +2426,9 @@ const Multiplayer = (() => {
       return;
     }
     if (message.type === "rematch_offer") {
-      if (!message.rematchId || !message.quiz || !Array.isArray(message.quiz.questions) || !message.quiz.questions.length) return;
+      if (!message.rematchId) return;
       const previousOffer = pendingGuestRematch;
-      pendingGuestRematch = { id: String(message.rematchId), quiz: message.quiz, quizTitle: String(message.quizTitle || message.quiz.title || "New quiz"), hostName: String(message.hostName || "Host"), roomCode: String(message.roomCode || roomCode), questionCount: Number(message.questionCount) || message.quiz.questions.length, acceptRequested: previousOffer?.id === String(message.rematchId) && Boolean(previousOffer.acceptRequested) };
+      pendingGuestRematch = { id: String(message.rematchId), quiz: null, quizTitle: String(message.quizTitle || "New quiz"), hostName: String(message.hostName || "Host"), roomCode: String(message.roomCode || roomCode), questionCount: Math.max(0, Number(message.questionCount) || 0), acceptRequested: previousOffer?.id === String(message.rematchId) && Boolean(previousOffer.acceptRequested) };
       if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
       return;
     }
