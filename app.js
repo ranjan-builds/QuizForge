@@ -1289,6 +1289,8 @@ const Multiplayer = (() => {
   let hostPreloadedFolderFilter = "ALL";
   let preloadedCatalogSyncStarted = false;
   let rematchDialogOpen = false;
+  let pendingHostRematch = null;
+  let pendingGuestRematch = null;
   let roomLocked = false;
   let isPaused = false;
   let pausedRemainingMs = 0;
