@@ -2219,6 +2219,7 @@ const Multiplayer = (() => {
           otherId === id && otherConnection.open,
       );
       if (player) player.connected = stillConnected;
+      if (pendingHostRematch && !stillConnected) respondToRematch(id, false);
       publishProgress();
       if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
     });
