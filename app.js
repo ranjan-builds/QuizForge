@@ -6378,13 +6378,13 @@ const App = (() => {
 
   function practiceMistakes() {
     const mistakes = StorageService.getMistakes();
-    if (mistakes.length === 0) {
-      Utils.toast("Your Mistake Notebook is empty.", "info");
-      return;
-    }
-    startMistakeQuiz(mistakes, "Mistake Notebook Revision");
+    if (!mistakes.length) { Utils.toast("Your Mistake Notebook is empty.", "info"); return; }
+    const field = document.getElementById("mistakes-practice-count");
+    const requested = Number.parseInt(field?.value || String(mistakes.length), 10);
+    if (!Number.isFinite(requested) || requested < 1) { Utils.toast("Enter at least 1 question.", "warning"); field?.focus(); return; }
+    const count = Math.min(requested, mistakes.length);
+    startMistakeQuiz(Utils.shuffleArray(mistakes).slice(0, count), "Mistake Notebook · " + count + " Questions");
   }
-
   function startMistakeQuiz(mistakes, title) {
     const subjects = [...new Set(mistakes.map((item) => item.subject))];
     const quiz = {
