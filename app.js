@@ -5223,13 +5223,13 @@ const App = (() => {
                   }[item.status];
 
                   return `
-                    <div class="surface-card rounded-xl p-5 space-y-3 ${item.status === "incorrect" ? "border-2 border-rose-600 bg-rose-600/10 shadow-sm shadow-rose-900/10" : "border border-theme"}">
+                    <div class="review-question-card surface-card rounded-xl p-4 sm:p-5 space-y-3 review-status-${item.status}">
                       <div class="flex flex-wrap items-center justify-between gap-2">
                         <div class="flex items-center gap-2">
-                          <span class="px-2.5 py-0.5 rounded-md border text-xs font-medium capitalize ${statusBadge}">${item.status}</span>
+                          <span class="review-status-pill review-status-pill-${item.status}"><i data-lucide="${item.status === "correct" ? "check-circle-2" : item.status === "incorrect" ? "x-circle" : "minus-circle"}" class="w-3.5 h-3.5"></i>${item.status === "unattempted" ? "Skipped" : item.status === "correct" ? "Correct answer" : "Incorrect answer"}</span>
                           <span class="text-xs text-muted-theme">${Utils.escapeHTML(q.difficulty)} • ${Utils.escapeHTML(q.topic)} • ${item.timeSpent}s</span>
                         </div>
-                        <button onclick="App.bookmarkFromResult('${attempt.id}', ${idx})" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold border border-indigo-500/25 bg-indigo-500/10 text-indigo-400 no-print whitespace-nowrap"><i data-lucide="bookmark-plus" class="w-3.5 h-3.5"></i><span>Save to Bank</span></button>
+                        <button onclick="App.bookmarkFromResult('${attempt.id}', ${idx})" class="mistake-action-chip mistake-save-chip no-print"><i data-lucide="bookmark-plus" class="w-3.5 h-3.5"></i><span>Save to Bank</span></button>
                       </div>
 
                       <p class="text-sm sm:text-base font-medium">
@@ -5268,10 +5268,9 @@ const App = (() => {
                   idx === Number(userAnswer);
                 let cls = "surface-subtle border-theme";
                 if (isCorrect)
-                  cls =
-                    "border-emerald-500/50 bg-emerald-500/10 text-emerald-300";
+                  cls = "review-option-correct";
                 else if (isUser)
-                  cls = "border-rose-500/50 bg-rose-500/10 text-rose-300";
+                  cls = "review-option-incorrect";
                 return `<div class="p-2.5 rounded-lg border ${cls} flex items-center justify-between gap-2">
                   <span>${Utils.escapeHTML(opt)}</span>
                   ${isCorrect ? '<span class="text-[10px] font-semibold uppercase">Correct</span>' : isUser ? '<span class="text-[10px] font-semibold uppercase">Your Choice</span>' : ""}
@@ -5290,10 +5289,9 @@ const App = (() => {
                 const isUser = userArr.includes(idx);
                 let cls = "surface-subtle border-theme";
                 if (isCorrect)
-                  cls =
-                    "border-emerald-500/50 bg-emerald-500/10 text-emerald-300";
+                  cls = "review-option-correct";
                 else if (isUser)
-                  cls = "border-rose-500/50 bg-rose-500/10 text-rose-300";
+                  cls = "review-option-incorrect";
                 return `<div class="p-2.5 rounded-lg border ${cls} flex items-center justify-between gap-2">
                   <span>${Utils.escapeHTML(opt)}</span>
                   <span class="text-[10px] font-semibold">${isCorrect ? "CORRECT" : isUser ? "SELECTED" : ""}</span>
@@ -5599,9 +5597,9 @@ const App = (() => {
                             <span class="px-2 py-0.5 rounded surface-subtle">${Utils.escapeHTML(item.question.difficulty || "Mixed")}</span>
                             <span class="text-muted-theme">Missed ${item.wrongCount} ${item.wrongCount === 1 ? "time" : "times"} · ${Utils.formatDate(item.lastWrongAt)}</span>
                           </div>
-                          <div class="flex items-center gap-3">
-                            <button onclick="App.practiceMistake(${mistakeIdArg})" class="text-xs font-medium text-indigo-400 hover:text-indigo-300">Retry</button>
-                            <button onclick="App.removeMistake(${mistakeIdArg})" class="text-xs text-rose-400 hover:underline">Remove</button>
+                          <div class="flex items-center gap-2">
+                            <button onclick="App.practiceMistake(${mistakeIdArg})" class="mistake-action-chip mistake-retry-chip"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>Retry</button>
+                            <button onclick="App.removeMistake(${mistakeIdArg})" class="mistake-action-chip mistake-remove-chip"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i>Remove</button>
                           </div>
                         </div>
 
@@ -5638,57 +5636,55 @@ const App = (() => {
   // ------------------------------------------------------------------------
   function renderHistoryView() {
     const attempts = StorageService.getAttempts();
-
-    if (attempts.length === 0) {
-      return `
-            <div class="surface-card rounded-xl p-12 text-center space-y-3">
-              <i data-lucide="history" class="w-9 h-9 mx-auto text-muted-theme"></i>
-              <h3 class="text-base font-semibold">No Quiz Attempts Yet</h3>
-              <p class="text-xs text-muted-theme">Complete a quiz session to view detailed scorecards and historical performance.</p>
-              <button onclick="App.navigate('saved')" class="px-4 py-2 rounded-lg text-xs font-medium bg-indigo-600 text-white">Choose Quiz</button>
-            </div>
-          `;
-    }
-
+    if (!attempts.length) return `
+      <div class="surface-card rounded-xl p-12 text-center space-y-3">
+        <i data-lucide="history" class="w-9 h-9 mx-auto text-muted-theme"></i>
+        <h3 class="text-base font-semibold">No Quiz Attempts Yet</h3>
+        <p class="text-xs text-muted-theme">Complete a quiz session to view detailed scorecards and historical performance.</p>
+        <button onclick="App.navigate('saved')" class="px-4 py-2 rounded-lg text-xs font-medium bg-indigo-600 text-white">Choose Quiz</button>
+      </div>`;
     return `
-          <div class="surface-card rounded-xl overflow-hidden">
-            <div class="overflow-x-auto">
-              <table class="w-full text-left border-collapse text-xs sm:text-sm">
-                <thead>
-                  <tr class="border-b border-theme surface-subtle text-xs text-muted-theme">
-                    <th class="py-3 px-4 font-medium">Quiz Title</th>
-                    <th class="py-3 px-4 font-medium">Subject</th>
-                    <th class="py-3 px-4 font-medium">Score</th>
-                    <th class="py-3 px-4 font-medium">Accuracy</th>
-                    <th class="py-3 px-4 font-medium">Time</th>
-                    <th class="py-3 px-4 font-medium">Date</th>
-                    <th class="py-3 px-4 font-medium text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-zinc-800/40">
-                  ${attempts
-                    .map(
-                      (a) => `
-                    <tr class="hover:bg-zinc-500/5">
-                      <td class="py-3 px-4 font-medium max-w-xs truncate">${Utils.escapeHTML(a.quizTitle)}</td>
-                      <td class="py-3 px-4 text-muted-theme">${Utils.escapeHTML(a.subject)}</td>
-                      <td class="py-3 px-4 font-mono">${a.totalMarks}/${a.maxMarks} (${a.scorePercentage}%)</td>
-                      <td class="py-3 px-4 font-mono">${a.accuracy}%</td>
-                      <td class="py-3 px-4 font-mono text-muted-theme">${Utils.formatDuration(a.totalTimeTaken)}</td>
-                      <td class="py-3 px-4 text-muted-theme">${Utils.formatDate(a.completedAt)}</td>
-                      <td class="py-3 px-4 text-right space-x-2">
-                        <button onclick="App.viewResult('${a.id}')" class="px-2.5 py-1 rounded-md text-xs font-medium bg-indigo-600/15 text-indigo-400 hover:bg-indigo-600/25">Report</button>
-                        <button onclick="App.launchSavedQuiz('${a.quizId}')" class="px-2.5 py-1 rounded-md text-xs font-medium border border-theme hover:bg-zinc-500/10">Retake</button>
-                      </td>
-                    </tr>
-                  `,
-                    )
-                    .join("")}
-                </tbody>
-              </table>
-            </div>
+      <div class="space-y-3">
+        <div class="hidden md:block surface-card rounded-xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead><tr class="border-b border-theme surface-subtle text-xs text-muted-theme">
+                <th class="py-3 px-4 font-medium">Quiz Title</th><th class="py-3 px-4 font-medium">Subject</th><th class="py-3 px-4 font-medium">Score</th><th class="py-3 px-4 font-medium">Accuracy</th><th class="py-3 px-4 font-medium">Time</th><th class="py-3 px-4 font-medium">Date</th><th class="py-3 px-4 font-medium text-right">Actions</th>
+              </tr></thead>
+              <tbody class="divide-y divide-zinc-800/40">
+                ${attempts.map(a => `
+                  <tr class="hover:bg-zinc-500/5">
+                    <td class="py-3 px-4 font-medium max-w-xs truncate">${Utils.escapeHTML(a.quizTitle)}</td>
+                    <td class="py-3 px-4 text-muted-theme">${Utils.escapeHTML(a.subject)}</td>
+                    <td class="py-3 px-4 font-mono">${a.totalMarks}/${a.maxMarks} (${a.scorePercentage}%)</td>
+                    <td class="py-3 px-4 font-mono">${a.accuracy}%</td>
+                    <td class="py-3 px-4 font-mono text-muted-theme">${Utils.formatDuration(a.totalTimeTaken)}</td>
+                    <td class="py-3 px-4 text-muted-theme">${Utils.formatDate(a.completedAt)}</td>
+                    <td class="py-3 px-4 text-right space-x-2"><button onclick="App.viewResult('${a.id}')" class="px-2.5 py-1 rounded-md text-xs font-medium bg-indigo-600/15 text-indigo-400">Report</button><button onclick="App.launchSavedQuiz('${a.quizId}')" class="px-2.5 py-1 rounded-md text-xs font-medium border border-theme">Retake</button></td>
+                  </tr>`).join("")}
+              </tbody>
+            </table>
           </div>
-        `;
+        </div>
+        <div class="grid grid-cols-1 gap-3 md:hidden">
+          ${attempts.map(a => `
+            <article class="history-mobile-card surface-card rounded-2xl p-4 space-y-3">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0"><h3 class="font-semibold text-sm leading-snug break-words">${Utils.escapeHTML(a.quizTitle)}</h3><p class="text-xs text-muted-theme mt-1">${Utils.escapeHTML(a.subject)} · ${Utils.formatDate(a.completedAt)}</p></div>
+                <span class="history-score-pill">${a.scorePercentage}%</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <div class="history-stat"><span>Accuracy</span><strong>${a.accuracy}%</strong></div>
+                <div class="history-stat"><span>Marks</span><strong>${a.totalMarks}/${a.maxMarks}</strong></div>
+                <div class="history-stat"><span>Time</span><strong>${Utils.formatDuration(a.totalTimeTaken)}</strong></div>
+              </div>
+              <div class="flex gap-2 pt-1">
+                <button onclick="App.viewResult('${a.id}')" class="history-action-primary flex-1"><i data-lucide="file-chart-column" class="w-3.5 h-3.5"></i>View Report</button>
+                <button onclick="App.launchSavedQuiz('${a.quizId}')" class="history-action-secondary flex-1"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>Retake</button>
+              </div>
+            </article>`).join("")}
+        </div>
+      </div>`;
   }
 
   // ------------------------------------------------------------------------
