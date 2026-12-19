@@ -211,78 +211,74 @@ const Utils = (() => {
 
   async function createResultCardBlob(data = {}) {
     const canvas = document.createElement("canvas");
-    canvas.width = 1200; canvas.height = 900;
+    canvas.width = 1200; canvas.height = 1000;
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Your browser could not create the result image.");
     const round = (x,y,w,h,r) => { ctx.beginPath(); ctx.roundRect(x,y,w,h,r); };
-    const rootStyles = getComputedStyle(document.documentElement);
-    const themeColor = (name, fallback) => rootStyles.getPropertyValue(name).trim() || fallback;
-    const ink = themeColor("--neo-ink", "#171329");
-    const cream = themeColor("--neo-cream", "#f7f4ff");
-    const card = themeColor("--neo-card", "#ffffff");
-    const violet = themeColor("--neo-violet", "#c4b5fd");
-    const violetInk = themeColor("--neo-violet-ink", "#6d28d9");
-    const yellow = themeColor("--neo-yellow", "#fde68a");
-    const mint = themeColor("--neo-mint", "#a7f3d0");
-    const sky = themeColor("--neo-sky", "#bae6fd");
-    const muted = themeColor("--text-muted", "#6b7280");
     const score = Math.max(0, Math.min(100, Number(data.score) || 0));
     const accuracy = Math.max(0, Math.min(100, Number(data.accuracy) || 0));
     const rows = Array.isArray(data.leaderboard) ? data.leaderboard.slice(0, 5) : [];
-    ctx.fillStyle = cream; round(0, 0, 1200, 900, 34); ctx.fill();
-    ctx.strokeStyle = ink; ctx.lineWidth = 8; round(8, 8, 1184, 884, 30); ctx.stroke();
-    ctx.fillStyle = violet; round(70, 48, 420, 48, 14); ctx.fill();
-    ctx.strokeStyle = ink; ctx.lineWidth = 4; round(70, 48, 420, 48, 14); ctx.stroke();
-    ctx.fillStyle = ink; ctx.font = "800 22px Arial"; ctx.fillText("QUIZFORGE  •  MULTIPLAYER RESULTS", 90, 80);
-    ctx.fillStyle = ink; ctx.font = "800 42px Arial"; ctx.fillText(String(data.title || "Quiz completed").slice(0, 48), 72, 158, 1040);
-    ctx.fillStyle = muted; ctx.font = "21px Arial";
-    ctx.fillText([data.subtitle, data.date].filter(Boolean).join("  •  ").slice(0, 110), 74, 198, 1050);
+    const correct = Math.max(0, Number(data.correct) || 0);
+    const incorrect = Math.max(0, Number(data.incorrect) || 0);
+    const skipped = Math.max(0, Number(data.skipped) || 0);
+    const total = Math.max(1, correct + incorrect + skipped);
+    const bg = ctx.createLinearGradient(0,0,1200,1000);
+    bg.addColorStop(0,"#111827"); bg.addColorStop(1,"#312e81");
+    ctx.fillStyle=bg; round(0,0,1200,1000,38); ctx.fill();
+    ctx.fillStyle="#1e1b4b"; round(34,34,1132,932,30); ctx.fill();
+    ctx.strokeStyle="rgba(196,181,253,.55)"; ctx.lineWidth=3; round(34,34,1132,932,30); ctx.stroke();
+    ctx.fillStyle="#a7f3d0"; round(78,72,300,46,14); ctx.fill();
+    ctx.fillStyle="#10251f"; ctx.font="800 20px Arial"; ctx.fillText("QUIZFORGE  /  RESULT REPORT",98,102);
+    ctx.fillStyle="#ffffff"; ctx.font="800 48px Arial"; ctx.fillText(String(data.title||"Quiz completed").slice(0,42),78,190,1030);
+    ctx.fillStyle="#cbd5e1"; ctx.font="22px Arial";
+    ctx.fillText([data.subtitle,data.date].filter(Boolean).join("  •  ").slice(0,100),80,230,1030);
 
-    ctx.fillStyle = card; round(70, 235, 1060, 190, 22); ctx.fill();
-    ctx.strokeStyle = ink; ctx.lineWidth = 5; round(70, 235, 1060, 190, 22); ctx.stroke();
-    const metrics = rows.length
-      ? [["WINNER SCORE", score + "%"], ["ACCURACY", accuracy + "%"], ["QUESTIONS", String(data.questionCount ?? "—")], ["ROUND TIME", String(data.time || "—")], ["PLAYERS", String(data.playerCount ?? rows.length)]]
-      : [["SCORE", score + "%"], ["ACCURACY", accuracy + "%"], ["CORRECT", String(data.correct ?? 0)], ["INCORRECT", String(data.incorrect ?? 0)], ["TIME", String(data.time || "—")]];
-    metrics.forEach((m, i) => {
-      const x = 92 + i * 207;
-      ctx.fillStyle = [yellow, sky, mint, violet, card][i];
-      round(x, 270, 185, 116, 14); ctx.fill();
-      ctx.strokeStyle = ink; ctx.lineWidth = 3; round(x, 270, 185, 116, 14); ctx.stroke();
-      ctx.fillStyle = muted; ctx.font = "800 14px Arial"; ctx.fillText(m[0], x + 13, 302);
-      ctx.fillStyle = ink; ctx.font = "800 28px Arial"; ctx.fillText(m[1].slice(0, 13), x + 13, 350, 158);
+    ctx.fillStyle="#f8fafc"; round(78,270,1044,250,24); ctx.fill();
+    ctx.fillStyle="#64748b"; ctx.font="800 17px Arial"; ctx.fillText(rows.length?"FINAL PERFORMANCE":"YOUR ASSESSMENT SCORE",112,316);
+    ctx.fillStyle="#312e81"; ctx.font="900 92px Arial"; ctx.fillText(score+"%",108,420);
+    ctx.fillStyle="#64748b"; ctx.font="20px Arial"; ctx.fillText("Overall score",114,460);
+    ctx.fillStyle="#e2e8f0"; round(520,330,550,22,11); ctx.fill();
+    ctx.fillStyle="#6366f1"; round(520,330,550*score/100,22,11); ctx.fill();
+    const metrics=rows.length
+      ? [["ACCURACY",accuracy+"%"],["QUESTIONS",String(data.questionCount??"—")],["PLAYERS",String(data.playerCount??rows.length)],["TIME",String(data.time||"—")]]
+      : [["ACCURACY",accuracy+"%"],["CORRECT",String(correct)],["INCORRECT",String(incorrect)],["TIME",String(data.time||"—")]];
+    metrics.forEach((m,i)=>{
+      const x=520+(i%2)*280, y=390+Math.floor(i/2)*66;
+      ctx.fillStyle="#475569";ctx.font="700 14px Arial";ctx.fillText(m[0],x,y);
+      ctx.fillStyle="#0f172a";ctx.font="800 27px Arial";ctx.fillText(m[1].slice(0,16),x,y+30,245);
     });
 
-    if (rows.length) {
-      ctx.fillStyle = ink; ctx.font = "800 24px Arial"; ctx.fillText("FINAL STANDINGS", 76, 480);
-      rows.forEach((p, i) => {
-        const y = 525 + i * 62;
-        const pct = Math.max(0, Math.min(100, Number(p.score) || 0));
-        ctx.fillStyle = i === 0 ? yellow : card; round(76, y - 28, 1048, 48, 12); ctx.fill();
-        ctx.strokeStyle = ink; ctx.lineWidth = 2; round(76, y - 28, 1048, 48, 12); ctx.stroke();
-        ctx.fillStyle = ink; ctx.font = "800 19px Arial";
-        ctx.fillText((i + 1) + ". " + String(p.name || "Player").slice(0, 22), 94, y + 2, 260);
-        ctx.fillStyle = "#e5e7eb"; round(390, y - 12, 500, 16, 8); ctx.fill();
-        ctx.fillStyle = i === 0 ? violetInk : "#0ea5e9"; round(390, y - 12, 500 * pct / 100, 16, 8); ctx.fill();
-        ctx.fillStyle = ink; ctx.textAlign = "right"; ctx.font = "800 18px Arial"; ctx.fillText(pct + "%", 1100, y + 2); ctx.textAlign = "left";
-        ctx.fillStyle = muted; ctx.font = "13px Arial";
-        ctx.fillText((p.correct ?? 0) + " correct  ·  " + (p.incorrect ?? 0) + " incorrect  ·  " + (p.unattempted ?? 0) + " skipped  ·  " + (Number.isFinite(p.completionMs) ? Math.ceil(p.completionMs / 1000) + "s" : "time n/a"), 390, y + 21, 600);
+    if(rows.length){
+      ctx.fillStyle="#fff";ctx.font="800 25px Arial";ctx.fillText("FINAL STANDINGS",82,590);
+      rows.forEach((p,i)=>{
+        const y=640+i*62,pct=Math.max(0,Math.min(100,Number(p.score)||0));
+        ctx.fillStyle=i===0?"#fef3c7":"#f8fafc";round(82,y-30,1036,48,13);ctx.fill();
+        ctx.fillStyle="#0f172a";ctx.font="800 19px Arial";ctx.fillText((i+1)+". "+String(p.name||"Player").slice(0,22),102,y+1,250);
+        ctx.fillStyle="#e2e8f0";round(390,y-12,500,14,7);ctx.fill();
+        ctx.fillStyle=i===0?"#7c3aed":"#0ea5e9";round(390,y-12,500*pct/100,14,7);ctx.fill();
+        ctx.textAlign="right";ctx.fillStyle="#0f172a";ctx.font="800 18px Arial";ctx.fillText(pct+"%",1090,y+1);ctx.textAlign="left";
       });
     } else {
-      ctx.fillStyle = ink; ctx.font = "800 24px Arial"; ctx.fillText("PERFORMANCE BREAKDOWN", 76, 490);
-      const counts = [["Correct", Number(data.correct) || 0, mint], ["Incorrect", Number(data.incorrect) || 0, "#fda4af"], ["Skipped", Number(data.skipped) || 0, yellow]];
-      const total = Math.max(1, counts.reduce((sum, x) => sum + x[1], 0));
-      counts.forEach((m, i) => {
-        const y = 540 + i * 70;
-        ctx.fillStyle = ink; ctx.font = "700 18px Arial"; ctx.fillText(m[0], 82, y);
-        ctx.fillStyle = "#e5e7eb"; round(250, y - 17, 760, 22, 10); ctx.fill();
-        ctx.fillStyle = m[2]; round(250, y - 17, 760 * m[1] / total, 22, 10); ctx.fill();
-        ctx.textAlign = "right"; ctx.fillStyle = ink; ctx.fillText(String(m[1]), 1085, y); ctx.textAlign = "left";
+      ctx.fillStyle="#fff";ctx.font="800 25px Arial";ctx.fillText("ANSWER BREAKDOWN",82,590);
+      const parts=[["Correct",correct,"#34d399"],["Incorrect",incorrect,"#fb7185"],["Skipped",skipped,"#fbbf24"]];
+      let x=82;
+      parts.forEach(([label,value,color])=>{
+        const width=1036*value/total;
+        if(width>0){ctx.fillStyle=color;round(x,620,width,24,8);ctx.fill();x+=width;}
       });
+      parts.forEach((part,i)=>{
+        const x=92+i*350;
+        ctx.fillStyle=part[2];round(x,690,22,22,7);ctx.fill();
+        ctx.fillStyle="#fff";ctx.font="700 18px Arial";ctx.fillText(part[0],x+34,708);
+        ctx.font="900 34px Arial";ctx.fillText(String(part[1]),x+34,755);
+      });
+      ctx.fillStyle="#cbd5e1";ctx.font="18px Arial";ctx.fillText("Keep reviewing mistakes and build consistency with every attempt.",84,850,1000);
     }
-    ctx.fillStyle = ink; ctx.font = "700 18px Arial"; ctx.fillText("Practice smarter. Improve every day.", 76, 860);
-    ctx.textAlign = "right"; ctx.fillStyle = violetInk; ctx.fillText("ranjan-builds.github.io/QuizForge", 1120, 860); ctx.textAlign = "left";
+    ctx.fillStyle="#a7f3d0";ctx.font="800 18px Arial";ctx.fillText("PRACTICE SMARTER. IMPROVE EVERY DAY.",82,930);
+    ctx.textAlign="right";ctx.fillStyle="#c4b5fd";ctx.font="17px Arial";ctx.fillText("ranjan-builds.github.io/QuizForge",1115,930);ctx.textAlign="left";
     return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("Could not export the result image.")),"image/png"));
   }
+
   async function shareResultCard(data, filename="quizforge-result.png", forceDownload=false) {
     const blob=await createResultCardBlob(data);
     const file=new File([blob],filename,{type:"image/png"});
