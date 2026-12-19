@@ -1330,6 +1330,7 @@ const Multiplayer = (() => {
   let hostPreloadedFolderFilter = "ALL";
   let preloadedCatalogSyncStarted = false;
   let rematchDialogOpen = false;
+  let rematchSelectedPath = "";
   let pendingHostRematch = null;
   let pendingGuestRematch = null;
   let roomLocked = false;
@@ -2001,6 +2002,7 @@ const Multiplayer = (() => {
   function openRematchDialog() {
     if (role !== "host" || status !== "ended") return;
     hostQuizMode = StorageService.getQuizzes().length ? "saved" : (TestSeriesAccess.isOwner() && PreloadedQuestions.getQuizSets().length ? "preloaded" : "saved");
+    rematchSelectedPath = "";
     rematchDialogOpen = true;
     App.renderCurrentView();
   }
@@ -2114,24 +2116,37 @@ const Multiplayer = (() => {
     }
   }
   function filterRematchTestSeries(query) {
-    const select = document.getElementById("multiplayer-rematch-preloaded");
-    if (!select) return;
     const term = String(query || "").trim().toLowerCase();
+    const options = [...document.querySelectorAll("#multiplayer-rematch-results .rematch-series-option")];
     let visible = 0;
-    [...select.options].forEach((option, index) => {
-      if (index === 0) return;
+    options.forEach((option) => {
       const match = !term || String(option.dataset.searchText || option.textContent).toLowerCase().includes(term);
       option.hidden = !match;
       if (match) visible++;
     });
     const empty = document.getElementById("multiplayer-rematch-search-empty");
     if (empty) empty.classList.toggle("hidden", visible > 0);
-    if (select.selectedOptions[0]?.hidden) select.value = "";
+  }
+
+  function selectRematchTestSeries(path) {
+    const entry = PreloadedQuestions.getQuizSets().find((item) => item.path === path);
+    if (!entry) return;
+    rematchSelectedPath = path;
+    document.querySelectorAll("#multiplayer-rematch-results .rematch-series-option").forEach((option) => {
+      const selected = option.dataset.rematchPath === path;
+      option.setAttribute("aria-pressed", String(selected));
+      option.classList.toggle("border-emerald-500", selected);
+      option.classList.toggle("bg-emerald-500/10", selected);
+      option.querySelector("[data-lucide]")?.setAttribute("data-lucide", selected ? "check-circle-2" : "circle");
+    });
+    const start = document.getElementById("multiplayer-rematch-start");
+    if (start) start.disabled = false;
+    if (window.lucide) lucide.createIcons();
   }
 
   async function startPreloadedRematch() {
-    const path = document.getElementById("multiplayer-rematch-preloaded")?.value;
-    if (!path) { Utils.toast("Choose a preloaded question set for the rematch.", "warning"); return; }
+    const path = rematchSelectedPath;
+    if (!path) { Utils.toast("Manually select a Test Series for the rematch.", "warning"); return; }
     try { const quiz = await PreloadedQuestions.loadQuiz(path); startRematch(quiz, { path }); }
     catch (error) { console.error("Could not load preloaded rematch:", error); Utils.toast(error.message || "Could not load this preloaded quiz.", "error"); }
   }
@@ -3681,10 +3696,19 @@ const Multiplayer = (() => {
           <button type="button" onclick="Multiplayer.closeRematchDialog()" aria-label="Close rematch dialog" class="p-2 rounded-lg border border-theme hover:bg-zinc-500/10"><i data-lucide="x" class="w-4 h-4"></i></button>
         </div>
         <div class="space-y-3">
-          <label class="block text-xs font-medium text-muted-theme">Search Test Series<input id="multiplayer-rematch-search" type="search" oninput="Multiplayer.filterRematchTestSeries(this.value)" placeholder="Search by quiz title or folder…" class="mt-1.5 w-full px-3.5 py-3 rounded-xl surface-subtle border border-theme text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30" /></label>
-          <label class="block text-xs font-medium text-muted-theme">Test Series question set<select id="multiplayer-rematch-preloaded" class="mt-1.5 w-full px-3 py-2.5 rounded-xl surface-subtle text-sm"><option value="">Choose a question set</option>${preloadedSets.map((entry) => `<option data-search-text="${Utils.escapeHTML((entry.name + " " + (entry.folder || "") + " " + entry.path).toLowerCase())}" value="${Utils.escapeHTML(entry.path)}">${Utils.escapeHTML(entry.name)} - ${entry.metadataLoaded ? entry.questionCount + " questions" : "Loading details..."}</option>`).join("")}</select></label>
-          <p id="multiplayer-rematch-search-empty" class="hidden text-xs text-muted-theme">No matching Test Series found.</p>
-          <button type="button" onclick="Multiplayer.startPreloadedRematch()" class="w-full px-4 py-3 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Start Test Series Rematch</button>
+          <label class="block text-xs font-medium text-muted-theme">Search Test Series<input id="multiplayer-rematch-search" type="search" oninput="Multiplayer.filterRematchTestSeries(this.value)" placeholder="Search English title, topic or folder…" class="mt-1.5 w-full px-3.5 py-3 rounded-xl surface-subtle border border-theme text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30" /></label>
+          <div id="multiplayer-rematch-results" class="max-h-64 overflow-y-auto space-y-2 pr-1" aria-label="Test Series results">
+            ${preloadedSets.map((entry) => {
+              const title = entry.title || entry.name || entry.path;
+              const searchText = [title, entry.name, entry.folder, entry.path, entry.subject, ...(entry.topics || [])].join(" ").toLowerCase();
+              const selected = rematchSelectedPath === entry.path;
+              return `<button type="button" data-rematch-path="${Utils.escapeHTML(entry.path)}" data-search-text="${Utils.escapeHTML(searchText)}" aria-pressed="${selected}" onclick="Multiplayer.selectRematchTestSeries(this.dataset.rematchPath)" class="rematch-series-option w-full text-left rounded-xl border ${selected ? "border-emerald-500 bg-emerald-500/10" : "border-theme surface-subtle"} px-3.5 py-3 hover:border-emerald-500/60 transition-colors">
+                <span class="flex items-center justify-between gap-3"><span class="min-w-0"><span class="block text-sm font-semibold truncate">${Utils.escapeHTML(title)}</span><span class="block text-[11px] text-muted-theme mt-1">${Utils.escapeHTML((entry.folder || "General").replace(/[-_]/g, " "))} · ${entry.metadataLoaded ? entry.questionCount + " questions" : "Loading details..."}</span></span><i data-lucide="${selected ? "check-circle-2" : "circle"}" class="w-4 h-4 shrink-0"></i></span>
+              </button>`;
+            }).join("")}
+          </div>
+          <p id="multiplayer-rematch-search-empty" class="${preloadedSets.length ? "hidden" : ""} text-xs text-muted-theme">${preloadedSets.length ? "No matching Test Series found." : "No Test Series available. Sync the library and try again."}</p>
+          <button id="multiplayer-rematch-start" type="button" onclick="Multiplayer.startPreloadedRematch()" ${rematchSelectedPath ? "" : "disabled"} class="w-full px-4 py-3 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-40 disabled:cursor-not-allowed">Start Test Series Rematch</button>
         </div>
       </div>
     </div>`;
@@ -3726,6 +3750,7 @@ const Multiplayer = (() => {
     startSavedRematch,
     startPreloadedRematch,
     filterRematchTestSeries,
+    selectRematchTestSeries,
     startSameQuizRematch,
     updateHostName,
     joinRoom,
