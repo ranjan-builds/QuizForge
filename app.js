@@ -228,7 +228,7 @@ const Utils = (() => {
     ctx.fillStyle="#1e1b4b"; round(34,34,1132,932,30); ctx.fill();
     ctx.strokeStyle="rgba(196,181,253,.55)"; ctx.lineWidth=3; round(34,34,1132,932,30); ctx.stroke();
     ctx.fillStyle="#a7f3d0"; round(78,72,300,46,14); ctx.fill();
-    ctx.fillStyle="#10251f"; ctx.font="800 20px Arial"; ctx.fillText("QUIZFORGE  /  RESULT REPORT",98,102);
+    ctx.fillStyle="#10251f"; ctx.font="800 20px Arial"; ctx.fillText("QUIZLY  /  RESULT REPORT",98,102);
     ctx.fillStyle="#ffffff"; ctx.font="800 48px Arial"; ctx.fillText(String(data.title||"Quiz completed").slice(0,42),78,190,1030);
     ctx.fillStyle="#cbd5e1"; ctx.font="22px Arial";
     ctx.fillText([data.subtitle,data.date].filter(Boolean).join("  •  ").slice(0,100),80,230,1030);
@@ -279,11 +279,11 @@ const Utils = (() => {
     return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("Could not export the result image.")),"image/png"));
   }
 
-  async function shareResultCard(data, filename="quizforge-result.png", forceDownload=false) {
+  async function shareResultCard(data, filename="quizly-result.png", forceDownload=false) {
     const blob=await createResultCardBlob(data);
     const file=new File([blob],filename,{type:"image/png"});
     if(!forceDownload && navigator.share && navigator.canShare?.({files:[file]})) {
-      await navigator.share({title:data.title||"QuizForge Result",text:"My QuizForge result",files:[file]});
+      await navigator.share({title:data.title||"quizly Result",text:"My quizly result",files:[file]});
       return "shared";
     }
     const url=URL.createObjectURL(blob);const link=document.createElement("a");
@@ -1965,8 +1965,8 @@ const Multiplayer = (() => {
 
   function shareResults() {
     if (status !== "ended" || !leaderboard.length) return;
-    const text = "QuizForge Multiplayer Results — " + (canonicalQuiz?.title || "Quiz") + "\n" + leaderboard.slice(0, 5).map((p) => p.rank + ". " + p.name + " — " + p.score + "%").join("\n");
-    if (navigator.share) navigator.share({ title: "QuizForge Results", text }).catch((e) => { if (e.name !== "AbortError") copyToClipboard(text, "Results copied.", "Could not share results."); });
+    const text = "quizly Multiplayer Results — " + (canonicalQuiz?.title || "Quiz") + "\n" + leaderboard.slice(0, 5).map((p) => p.rank + ". " + p.name + " — " + p.score + "%").join("\n");
+    if (navigator.share) navigator.share({ title: "quizly Results", text }).catch((e) => { if (e.name !== "AbortError") copyToClipboard(text, "Results copied.", "Could not share results."); });
     else copyToClipboard(text, "Results copied.", "Could not copy results.");
   }
 
@@ -1976,7 +1976,7 @@ const Multiplayer = (() => {
       const winner = leaderboard[0] || {};
       const roundSeconds = startAt ? Math.max(0, Math.ceil((Date.now() - startAt) / 1000)) : null;
       const mode = await Utils.shareResultCard({
-        title: canonicalQuiz?.title || "QuizForge Multiplayer",
+        title: canonicalQuiz?.title || "quizly Multiplayer",
         subtitle: [canonicalQuiz?.subject || "General", canonicalQuiz?.difficulty || "Mixed", roomCode ? "Room " + roomCode : ""].filter(Boolean).join(" · "),
         date: new Date().toLocaleString(),
         score: winner.score || 0,
@@ -3165,7 +3165,7 @@ const Multiplayer = (() => {
     }
     navigator
       .share({
-        title: "Join my QuizForge quiz",
+        title: "Join my quizly quiz",
         text: `Room code: ${roomCode}`,
         url: inviteUrl(),
       })
@@ -3993,7 +3993,7 @@ const CertificateManager = (() => {
     }
 
     nameInput.value = "";
-    recipient.textContent = "QuizForge Learner";
+    recipient.textContent = "quizly Learner";
     details.innerHTML = `
           <strong>${Utils.escapeHTML(attempt.quizTitle)}</strong>
           <span>${Utils.escapeHTML(attempt.subject)} · ${attempt.scorePercentage}% score</span>
@@ -4008,7 +4008,7 @@ const CertificateManager = (() => {
   function setRecipient(name) {
     const recipient = document.getElementById("certificate-recipient");
     if (recipient)
-      recipient.textContent = name.trim() || "QuizForge Learner";
+      recipient.textContent = name.trim() || "quizly Learner";
   }
 
   function close() {
@@ -4497,7 +4497,7 @@ const App = (() => {
             <!-- Welcome Hero -->
             <div class="surface-card rounded-xl p-6">
               <div>
-                <h2 class="text-xl sm:text-2xl font-semibold tracking-tight">Welcome back to QuizForge</h2>
+                <h2 class="text-xl sm:text-2xl font-semibold tracking-tight">Welcome back to quizly</h2>
                 <p class="text-sm text-muted-theme mt-1">Browse quizzes, practice, and track your progress in one place.</p>
               </div>
             </div>
@@ -5054,7 +5054,7 @@ const App = (() => {
         incorrect: attempt.incorrectCount,
         skipped: attempt.unattemptedCount,
         time: Utils.formatDuration(attempt.totalTimeTaken),
-      }, "quizforge-result.png");
+      }, "quizly-result.png");
       Utils.toast(mode === "shared" ? "Result image shared." : "Result image downloaded. You can now attach it to a message.", "success");
     } catch (error) {
       if (error?.name !== "AbortError") {
@@ -6515,10 +6515,10 @@ const PWA = (() => {
       await promptEvent.prompt();
       const { outcome } = await promptEvent.userChoice;
       if (outcome === "accepted")
-        Utils.toast("QuizForge was installed successfully.", "success");
+        Utils.toast("quizly was installed successfully.", "success");
     } catch (error) {
-      console.error("QuizForge installation prompt failed:", error);
-      Utils.toast("Could not start the QuizForge installation.", "error");
+      console.error("quizly installation prompt failed:", error);
+      Utils.toast("Could not start the quizly installation.", "error");
     } finally {
       installPromptEvent = null;
       installButton?.classList.add("hidden");
