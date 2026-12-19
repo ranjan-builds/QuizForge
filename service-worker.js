@@ -1,14 +1,16 @@
-const CACHE_NAME = "quizforge-pwa-v5";
+const CACHE_NAME = "quizforge-pwa-v6";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./app.js",
   "./preloaded-questions.js",
   "./manifest.webmanifest",
-  "./quizforge-icon.svg",
-  "./quizforge-icon-192.png",
-  "./quizforge-icon-180.png",
-  "./quizforge-icon-512.png",
+  "./favicons/favicon.svg",
+  "./favicons/favicon.ico",
+  "./favicons/favicon-32.png",
+  "./favicons/apple-touch-icon.png",
+  "./favicons/android-chrome-192.png",
+  "./favicons/android-chrome-512.png",
 ];
 
 self.addEventListener("install", (event) => {
