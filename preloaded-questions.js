@@ -190,6 +190,7 @@ const PreloadedQuestions = (() => {
       quizCache.delete(file.path);
       forgetPrefetchedQuiz(file.path);
       file.quizId = typeof quiz.id === "string" ? quiz.id : "";
+      file.title = String(quiz.title || quiz.name || file.name || "").trim();
       rememberPrefetchedQuiz(file.path, quiz);
       file.questionCount = quiz.questions.length;
       file.subject = String(quiz.subject || quiz.category || file.folder || "General");
@@ -250,6 +251,7 @@ const PreloadedQuestions = (() => {
           name: path.split("/").pop().replace(/\.json$/i, ""),
           ...(old ? {
             quizId: old.quizId,
+            title: old.title || old.name || "",
             questionCount: old.questionCount,
             subject: old.subject,
             topics: Array.isArray(old.topics) ? old.topics : [],
@@ -490,7 +492,7 @@ const PreloadedQuestions = (() => {
     renderView,
     bindEvents,
     sync,
-    getQuizSets: () => files.map(file => ({ id: file.quizId || "", path: file.path, name: file.name, folder: file.folder || "General", subject: file.subject || file.folder || "General", topics: file.topics || [], questionCount: file.questionCount, timerMinutes: file.timerMinutes, metadataLoaded: file.metadataLoaded, lastUpdated: file.lastUpdated })),
+    getQuizSets: () => files.map(file => ({ id: file.quizId || "", path: file.path, name: file.name, title: file.title || file.name, folder: file.folder || "General", subject: file.subject || file.folder || "General", topics: file.topics || [], questionCount: file.questionCount, timerMinutes: file.timerMinutes, metadataLoaded: file.metadataLoaded, lastUpdated: file.lastUpdated })),
     loadQuiz,
     loadQuizById,
   };
