@@ -5192,7 +5192,7 @@ const App = (() => {
                   }[item.status];
 
                   return `
-                    <div class="surface-card rounded-xl p-5 space-y-3">
+                    <div class="surface-card rounded-xl p-5 space-y-3 ${item.status === "incorrect" ? "border-2 border-rose-600 bg-rose-600/10 shadow-sm shadow-rose-900/10" : "border border-theme"}">
                       <div class="flex flex-wrap items-center justify-between gap-2">
                         <div class="flex items-center gap-2">
                           <span class="px-2.5 py-0.5 rounded-md border text-xs font-medium capitalize ${statusBadge}">${item.status}</span>
