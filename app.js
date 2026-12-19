@@ -1300,7 +1300,7 @@ const Multiplayer = (() => {
   let signalingReconnectAttempts = 0;
   let textAnswerTimer = null;
   let pendingTextAnswer = null;
-  let hostQuizMode = "saved";
+  let hostQuizMode = "preloaded";
   let multiplayerReviewFilter = "all";
   let hostSetupStep = 1;
   let hostNameDraft = "";
@@ -1910,7 +1910,7 @@ const Multiplayer = (() => {
   }
 
   function setHostSetupStep(step) {
-    const maxSteps = TestSeriesAccess.isOwner() ? 3 : 2;
+    const maxSteps = 2;
     const next = Math.max(1, Math.min(maxSteps, Number(step) || 1));
     if (next >= 2 && hostQuizMode === "preloaded" && !TestSeriesAccess.isOwner()) return;
     if (
@@ -2113,6 +2113,22 @@ const Multiplayer = (() => {
       commitPendingHostRematch();
     }
   }
+  function filterRematchTestSeries(query) {
+    const select = document.getElementById("multiplayer-rematch-preloaded");
+    if (!select) return;
+    const term = String(query || "").trim().toLowerCase();
+    let visible = 0;
+    [...select.options].forEach((option, index) => {
+      if (index === 0) return;
+      const match = !term || String(option.dataset.searchText || option.textContent).toLowerCase().includes(term);
+      option.hidden = !match;
+      if (match) visible++;
+    });
+    const empty = document.getElementById("multiplayer-rematch-search-empty");
+    if (empty) empty.classList.toggle("hidden", visible > 0);
+    if (select.selectedOptions[0]?.hidden) select.value = "";
+  }
+
   async function startPreloadedRematch() {
     const path = document.getElementById("multiplayer-rematch-preloaded")?.value;
     if (!path) { Utils.toast("Choose a preloaded question set for the rematch.", "warning"); return; }
@@ -3328,6 +3344,8 @@ const Multiplayer = (() => {
     if (!isOwner) {
       hostQuizMode = "saved";
       if (hostSetupStep > 2) hostSetupStep = 1;
+    } else {
+      hostQuizMode = "preloaded";
     }
     if (TestSeriesAccess.isOwner() && !preloadedCatalogSyncStarted && typeof PreloadedQuestions !== "undefined") {
       preloadedCatalogSyncStarted = true;
@@ -3337,9 +3355,9 @@ const Multiplayer = (() => {
     }
     if (!quizzes.length && isOwner) hostQuizMode = "preloaded";
     const showPreloadedQuiz = hostQuizMode === "preloaded" && TestSeriesAccess.isOwner();
-    const hostStepCount = isOwner ? 3 : 2;
-    const quizSelectionStep = isOwner ? 2 : 1;
-    const hostReviewStep = isOwner ? 3 : 2;
+    const hostStepCount = 2;
+    const quizSelectionStep = 1;
+    const hostReviewStep = 2;
     const queryCode = (new URLSearchParams(window.location.search).get("room") || "")
       .toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
     return `<div class="multiplayer-view multiplayer-entry-view max-w-6xl mx-auto space-y-6">
@@ -3374,20 +3392,12 @@ const Multiplayer = (() => {
           <div class="multiplayer-setup-progress-track grid gap-2" style="grid-template-columns: repeat(${hostStepCount}, minmax(0, 1fr))" role="progressbar" aria-label="Host setup progress" aria-valuemin="1" aria-valuemax="${hostStepCount}" aria-valuenow="${hostSetupStep}">
             ${Array.from({ length: hostStepCount }, (_, index) => '<div aria-hidden="true" class="multiplayer-setup-progress ' + (hostSetupStep >= index + 1 ? 'is-active' : '') + '"></div>').join("")}
           </div>
-          ${isOwner && hostSetupStep === 1 ? `
-            <div class="space-y-2"><p class="text-sm font-semibold">1. Choose your quiz source</p><p class="text-xs text-muted-theme">Where should the questions come from?</p>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <button type="button" onclick="Multiplayer.setHostQuizMode('preloaded')" class="text-left p-4 rounded-xl border ${showPreloadedQuiz ? "border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500/20" : "border-theme surface-subtle"}">
-                  <span class="flex items-center gap-2 text-sm font-semibold"><i data-lucide="library" class="w-4 h-4"></i>Test Series</span><span class="block text-[11px] text-muted-theme mt-2">${preloadedSets.length} question sets from your library</span>
-                </button>
-              </div>
-              ${showPreloadedQuiz ? '<p class="text-[11px] text-emerald-400">Private owner library selected. Friends will only see the quiz after you create the room.</p>' : ''}
+          ${hostSetupStep === quizSelectionStep ? `
+            <div class="space-y-3"><div><p class="text-sm font-semibold">1. Select a Test Series</p><p class="text-xs text-muted-theme mt-1">Search and choose the question set your friends will play.</p></div>
+              ${showPreloadedQuiz ? renderHostQuizPicker(preloadedSets, "preloaded") : quizzes.length ? renderHostQuizPicker(quizzes, "saved") : '<div class="multiplayer-host-empty"><i data-lucide="library" class="w-5 h-5"></i><p>No quizzes available.</p></div>'}
+              ${showPreloadedQuiz ? '<p class="text-[11px] text-emerald-400">Your private Test Series is shared only after you create the room.</p>' : ''}
             </div>
-          ` : hostSetupStep === quizSelectionStep ? `
-            <div class="space-y-3"><div><p class="text-sm font-semibold">${isOwner ? "2." : "1."} Select a quiz</p><p class="text-xs text-muted-theme mt-1">Choose the quiz your friends will play.</p></div>
-              ${showPreloadedQuiz ? renderHostQuizPicker(preloadedSets, "preloaded") : quizzes.length ? renderHostQuizPicker(quizzes, "saved") : '<div class="multiplayer-host-empty"><i data-lucide="library" class="w-5 h-5"></i><p>No saved quizzes yet.</p><span>Save or import a quiz before hosting a room.</span><button type="button" onclick="App.navigate(&quot;saved&quot;)">Open saved quizzes</button></div>'}
-            </div>
-          ` : `
+          ` : `          ` : `
             <div class="space-y-4"><div><p class="text-sm font-semibold">${hostReviewStep}. Review and create your room</p><p class="text-xs text-muted-theme mt-1">Confirm your quiz and enter the name players will see.</p></div>
               <div class="p-4 rounded-xl surface-subtle border border-emerald-500/20"><p class="text-[10px] uppercase tracking-wider text-muted-theme">Selected quiz</p><p class="text-sm font-semibold mt-1">${Utils.escapeHTML((showPreloadedQuiz ? preloadedSets.find(x => x.path === hostSelectedPreloadedPath)?.name : quizzes.find(x => x.id === hostSelectedSavedQuizId)?.title) || "No quiz selected")}</p><p class="text-[11px] text-muted-theme mt-1">${showPreloadedQuiz ? "Test Series" : "Saved Quiz"}</p></div>
               <label class="block text-xs font-medium text-muted-theme">Your display name<input id="multiplayer-host-name" type="text" maxlength="40" required value="${Utils.escapeHTML(hostNameDraft || getSavedPlayerName())}" oninput="Multiplayer.updateHostName(this.value)" placeholder="e.g. Ranjan" class="mt-1.5 w-full px-3.5 py-3 rounded-xl surface-subtle border border-theme text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40" /></label>
@@ -3667,20 +3677,15 @@ const Multiplayer = (() => {
     return `<div class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="rematch-dialog-title">
       <div class="surface-card rounded-2xl w-full max-w-xl max-h-[92vh] overflow-y-auto p-4 sm:p-6 space-y-5 shadow-2xl border border-emerald-500/25">
         <div class="flex items-start justify-between gap-4">
-          <div><p class="text-[11px] uppercase tracking-wider font-semibold text-emerald-400">Same room - Same players</p><h2 id="rematch-dialog-title" class="text-xl font-semibold mt-1">Host a Rematch</h2><p class="text-xs text-muted-theme mt-1">Replay this quiz or choose another saved quiz.</p></div>
+          <div><p class="text-[11px] uppercase tracking-wider font-semibold text-emerald-400">Same room - Same players</p><h2 id="rematch-dialog-title" class="text-xl font-semibold mt-1">Host a Rematch</h2><p class="text-xs text-muted-theme mt-1">Choose a Test Series question set for the next round.</p></div>
           <button type="button" onclick="Multiplayer.closeRematchDialog()" aria-label="Close rematch dialog" class="p-2 rounded-lg border border-theme hover:bg-zinc-500/10"><i data-lucide="x" class="w-4 h-4"></i></button>
         </div>
-        <div class="${TestSeriesAccess.isOwner() ? "grid grid-cols-2" : "grid grid-cols-1"} gap-2">
-          <button type="button" onclick="Multiplayer.setHostQuizMode(&quot;saved&quot;)" ${quizzes.length ? "" : "disabled"} class="px-2 py-2.5 rounded-xl text-[11px] sm:text-xs font-semibold border ${hostQuizMode === "saved" ? "border-emerald-500 bg-emerald-500/10 text-emerald-400" : "border-theme text-muted-theme"} disabled:opacity-40">Saved</button>
-          ${TestSeriesAccess.isOwner() ? `<button type="button" onclick="Multiplayer.setHostQuizMode(&quot;preloaded&quot;)" class="px-2 py-2.5 rounded-xl text-[11px] sm:text-xs font-semibold border ${showPreloaded ? "border-emerald-500 bg-emerald-500/10 text-emerald-400" : "border-theme text-muted-theme"}">Test Series</button>` : ""}
-        </div>
-        ${showPreloaded ? `
-          <label class="block text-xs font-medium text-muted-theme">Test Series question set<select id="multiplayer-rematch-preloaded" class="mt-1.5 w-full px-3 py-2.5 rounded-xl surface-subtle text-sm"><option value="">Choose a question set</option>${preloadedSets.map((entry) => `<option value="${Utils.escapeHTML(entry.path)}">${Utils.escapeHTML(entry.name)} - ${entry.metadataLoaded ? entry.questionCount + " questions" : "Loading details..."}</option>`).join("")}</select></label>
+        <div class="space-y-3">
+          <label class="block text-xs font-medium text-muted-theme">Search Test Series<input id="multiplayer-rematch-search" type="search" oninput="Multiplayer.filterRematchTestSeries(this.value)" placeholder="Search by quiz title or folder…" class="mt-1.5 w-full px-3.5 py-3 rounded-xl surface-subtle border border-theme text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30" /></label>
+          <label class="block text-xs font-medium text-muted-theme">Test Series question set<select id="multiplayer-rematch-preloaded" class="mt-1.5 w-full px-3 py-2.5 rounded-xl surface-subtle text-sm"><option value="">Choose a question set</option>${preloadedSets.map((entry) => `<option data-search-text="${Utils.escapeHTML((entry.name + " " + (entry.folder || "") + " " + entry.path).toLowerCase())}" value="${Utils.escapeHTML(entry.path)}">${Utils.escapeHTML(entry.name)} - ${entry.metadataLoaded ? entry.questionCount + " questions" : "Loading details..."}</option>`).join("")}</select></label>
+          <p id="multiplayer-rematch-search-empty" class="hidden text-xs text-muted-theme">No matching Test Series found.</p>
           <button type="button" onclick="Multiplayer.startPreloadedRematch()" class="w-full px-4 py-3 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Start Test Series Rematch</button>
-        ` : quizzes.length ? `
-          <label class="block text-xs font-medium text-muted-theme">Saved quiz<select id="multiplayer-rematch-quiz" class="mt-1.5 w-full px-3 py-2.5 rounded-xl surface-subtle text-sm">${quizzes.map((quiz) => `<option value="${Utils.escapeHTML(quiz.id)}">${Utils.escapeHTML(quiz.title)} - ${quiz.questions.length} questions</option>`).join("")}</select></label>
-          <button type="button" onclick="Multiplayer.startSavedRematch()" class="w-full px-4 py-3 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Start Saved Rematch</button>
-        ` : `<p class="text-sm text-muted-theme">No saved quizzes are available. Replay this quiz or import one from the Saved Quizzes page.</p>`}
+        </div>
       </div>
     </div>`;
   }
@@ -3720,6 +3725,7 @@ const Multiplayer = (() => {
     declineGuestRematch,
     startSavedRematch,
     startPreloadedRematch,
+    filterRematchTestSeries,
     startSameQuizRematch,
     updateHostName,
     joinRoom,
