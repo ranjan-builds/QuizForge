@@ -5109,7 +5109,7 @@ const App = (() => {
                     <i data-lucide="award" class="w-3.5 h-3.5"></i>
                     <span>Certificate</span>
                   </button>
-                  <button onclick="App.shareResultCard(&quot;${attempt.id}&quot;)" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white inline-flex items-center gap-1.5"><i data-lucide="image" class="w-3.5 h-3.5"></i><span>Share Result Image</span></button><button onclick="window.print()" class="px-3.5 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5">
+                  <button onclick="App.shareResultCard(&quot;${attempt.id}&quot;)" aria-label="Share result image" title="Share result image" class="w-9 h-9 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white inline-flex items-center justify-center"><i data-lucide="image" class="w-4 h-4"></i></button><button onclick="window.print()" class="px-3.5 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5">
                     <i data-lucide="printer" class="w-3.5 h-3.5"></i>
                     <span>Print</span>
                   </button>
@@ -5229,10 +5229,7 @@ const App = (() => {
                           <span class="px-2.5 py-0.5 rounded-md border text-xs font-medium capitalize ${statusBadge}">${item.status}</span>
                           <span class="text-xs text-muted-theme">${Utils.escapeHTML(q.difficulty)} • ${Utils.escapeHTML(q.topic)} • ${item.timeSpent}s</span>
                         </div>
-                        <button onclick="App.bookmarkFromResult('${attempt.id}', ${idx})" class="text-xs text-muted-theme hover:text-indigo-400 inline-flex items-center gap-1 no-print">
-                          <i data-lucide="bookmark" class="w-3.5 h-3.5"></i>
-                          <span>Save to Bank</span>
-                        </button>
+                        <button onclick="App.bookmarkFromResult('${attempt.id}', ${idx})" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold border border-indigo-500/25 bg-indigo-500/10 text-indigo-400 no-print whitespace-nowrap"><i data-lucide="bookmark-plus" class="w-3.5 h-3.5"></i><span>Save to Bank</span></button>
                       </div>
 
                       <p class="text-sm sm:text-base font-medium">
@@ -5573,13 +5570,10 @@ const App = (() => {
                 <select onchange="App.setMistakeFilter('subject', this.value)" aria-label="Filter mistakes by subject" class="px-3 py-2 rounded-lg surface-subtle text-xs sm:text-sm">
                   ${subjects.map((subject) => `<option value="${Utils.escapeHTML(subject)}" ${mistakesFilter.subject === subject ? "selected" : ""}>${subject === "ALL" ? "All Subjects" : Utils.escapeHTML(subject)}</option>`).join("")}
                 </select>
-                ${
-                  mistakes.length > 0
-                    ? `<button onclick="App.practiceMistakes()" class="px-4 py-2 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white">
-                        Retry All (${mistakes.length})
-                      </button>`
-                    : ""
-                }
+                ${mistakes.length ? `<div class="flex items-center gap-2">
+                  <input id="mistakes-practice-count" type="number" min="1" max="${mistakes.length}" value="${mistakes.length}" aria-label="Number of questions to practice" class="w-20 px-2.5 py-2 rounded-xl surface-subtle border border-theme text-xs" />
+                  <button onclick="App.practiceMistakes()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white whitespace-nowrap"><i data-lucide="play" class="w-3.5 h-3.5"></i>Practice</button>
+                </div>` : ""}
               </div>
             </div>
 
