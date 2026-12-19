@@ -1301,6 +1301,7 @@ const Multiplayer = (() => {
   let textAnswerTimer = null;
   let pendingTextAnswer = null;
   let hostQuizMode = "saved";
+  let multiplayerReviewFilter = "all";
   let hostSetupStep = 1;
   let hostNameDraft = "";
   const PLAYER_NAME_STORAGE_KEY = "quizforge_multiplayer_player_name_v1";
@@ -3376,9 +3377,6 @@ const Multiplayer = (() => {
           ${isOwner && hostSetupStep === 1 ? `
             <div class="space-y-2"><p class="text-sm font-semibold">1. Choose your quiz source</p><p class="text-xs text-muted-theme">Where should the questions come from?</p>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <button type="button" onclick="Multiplayer.setHostQuizMode('saved')" ${quizzes.length ? "" : "disabled"} class="text-left p-4 rounded-xl border ${hostQuizMode === "saved" ? "border-indigo-500 bg-indigo-500/10 ring-1 ring-indigo-500/20" : "border-theme surface-subtle"} disabled:opacity-40">
-                  <span class="flex items-center gap-2 text-sm font-semibold"><i data-lucide="bookmark" class="w-4 h-4"></i>Saved Quizzes</span><span class="block text-[11px] text-muted-theme mt-2">${quizzes.length} quizzes saved on this device</span>
-                </button>
                 <button type="button" onclick="Multiplayer.setHostQuizMode('preloaded')" class="text-left p-4 rounded-xl border ${showPreloadedQuiz ? "border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500/20" : "border-theme surface-subtle"}">
                   <span class="flex items-center gap-2 text-sm font-semibold"><i data-lucide="library" class="w-4 h-4"></i>Test Series</span><span class="block text-[11px] text-muted-theme mt-2">${preloadedSets.length} question sets from your library</span>
                 </button>
@@ -3512,7 +3510,7 @@ const Multiplayer = (() => {
         StorageService.saveAttempt(personalResult);
       }
     }
-    const personalReview = canonicalQuiz.questions
+    const personalReviewItems = canonicalQuiz.questions
       .map((question, index) => {
         const answer = answers[index];
         const attempted = hasResponse(question, answer);
@@ -3528,7 +3526,7 @@ const Multiplayer = (() => {
           : correct
             ? "text-emerald-400"
             : "text-rose-400";
-        return `<article class="p-4 sm:p-5 rounded-xl surface-subtle space-y-3">
+        return { status: !attempted ? "unattempted" : correct ? "correct" : "incorrect", html: `<article class="p-4 sm:p-5 rounded-xl space-y-3 border-2 ${!attempted ? "border-amber-500/50 bg-amber-500/5" : correct ? "border-emerald-500/50 bg-emerald-500/5" : "border-rose-600 bg-rose-600/10 shadow-sm shadow-rose-900/10"}">
           <div class="flex flex-wrap items-start gap-2">
             <span class="multiplayer-review-number">${index + 1}</span>
             <p class="flex-1 min-w-0 text-sm font-medium">${Utils.escapeHTML(question.question)}</p>
@@ -3545,9 +3543,10 @@ const Multiplayer = (() => {
             </div>
           </div>
           ${question.explanation ? `<details class="multiplayer-review-explanation pt-3 border-t border-theme text-xs text-muted-theme leading-relaxed"><summary class="multiplayer-explanation-toggle cursor-pointer font-semibold">Show explanation</summary><p class="mt-2">${Utils.escapeHTML(question.explanation)}</p></details>` : ""}
-        </article>`;
-      })
-      .join("");
+        </article>` };
+      });
+    const reviewCounts = { all: personalReviewItems.length, correct: personalReviewItems.filter(x=>x.status==="correct").length, incorrect: personalReviewItems.filter(x=>x.status==="incorrect").length, unattempted: personalReviewItems.filter(x=>x.status==="unattempted").length };
+    const personalReview = personalReviewItems.filter(x=>multiplayerReviewFilter==="all" || x.status===multiplayerReviewFilter).map(x=>x.html).join("");
     return `<div class="multiplayer-results max-w-4xl mx-auto space-y-5">
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2">
@@ -3593,10 +3592,18 @@ const Multiplayer = (() => {
           <div><h3 id="multiplayer-answer-review-title" class="font-semibold">Your answer review</h3><p class="text-xs text-muted-theme mt-1">Only your own responses are shown here.</p></div>
           <span class="multiplayer-accent-badge px-2.5 py-1 rounded-full text-[11px] font-semibold">${canonicalQuiz.questions.length} questions</span>
         </div>
-        <div class="space-y-3">${personalReview}</div>
+        <div class="flex flex-wrap gap-2" role="group" aria-label="Filter your answer review">
+          ${[["all","All"],["correct","Correct"],["incorrect","Incorrect"],["unattempted","Unanswered"]].map(([key,label])=>`<button type="button" data-filter="${key}" onclick="Multiplayer.setReviewFilter(this.dataset.filter)" aria-pressed="${multiplayerReviewFilter===key}" class="px-3 py-1.5 rounded-full border text-xs font-semibold ${multiplayerReviewFilter===key ? "bg-indigo-600 border-indigo-500 text-white" : "border-theme surface-subtle"}">${label} <span class="opacity-75">${reviewCounts[key]}</span></button>`).join("")}
+        </div>
+        <div class="space-y-3">${personalReview || '<p class="text-xs text-muted-theme py-3">No questions match this filter.</p>'}</div>
       </section>
 
     </div>`;
+  }
+
+  function setReviewFilter(filter) {
+    multiplayerReviewFilter = ["all", "correct", "incorrect", "unattempted"].includes(filter) ? filter : "all";
+    App.renderCurrentView();
   }
 
   function acceptGuestRematch() {
@@ -3706,6 +3713,7 @@ const Multiplayer = (() => {
     setHostQuizMode,
     setHostSetupStep,
     createSelectedRoom,
+    setReviewFilter,
     openRematchDialog,
     closeRematchDialog,
     acceptGuestRematch,
@@ -4260,6 +4268,7 @@ const App = (() => {
   let currentRoute = "dashboard";
   let currentResultId = null;
   let savedFilter = { search: "", subject: "ALL" };
+  let resultReviewFilter = "all";
   let bankFilter = { search: "", subject: "ALL", difficulty: "ALL" };
   let mistakesFilter = { search: "", subject: "ALL" };
 
@@ -5028,6 +5037,11 @@ const App = (() => {
     }
   }
 
+  function setResultReviewFilter(filter) {
+    resultReviewFilter = ["all", "correct", "incorrect", "unattempted"].includes(filter) ? filter : "all";
+    renderCurrentView();
+  }
+
   function renderResultsView(attemptId) {
     const attempts = StorageService.getAttempts();
     const attempt = attempts.find((a) => a.id === attemptId) || attempts[0];
@@ -5160,8 +5174,13 @@ const App = (() => {
                 <strong>${Utils.escapeHTML(attempt.quizTitle)}</strong>
                 <span>${Utils.escapeHTML(attempt.subject)} · ${Utils.formatDate(attempt.completedAt)} · Score ${attempt.scorePercentage}%</span>
               </div>
+              <div class="flex flex-wrap gap-2 no-print" role="group" aria-label="Filter answer review">
+                ${[["all","All",attempt.breakdown.length],["correct","Correct",attempt.correctCount],["incorrect","Incorrect",attempt.incorrectCount],["unattempted","Unanswered",attempt.unattemptedCount]].map(([key,label,count]) => `<button type="button" data-filter="${key}" onclick="App.setResultReviewFilter(this.dataset.filter)" aria-pressed="${resultReviewFilter===key}" class="px-3 py-1.5 rounded-full border text-xs font-semibold ${resultReviewFilter===key ? "bg-indigo-600 border-indigo-500 text-white" : "border-theme surface-subtle"}">${label} <span class="opacity-75">${count}</span></button>`).join("")}
+              </div>
               ${attempt.breakdown
-                .map((item, idx) => {
+                .map((item, idx) => ({item,idx}))
+                .filter(({item}) => resultReviewFilter === "all" || item.status === resultReviewFilter)
+                .map(({item,idx}) => {
                   const q = item.question;
                   const statusBadge = {
                     correct:
@@ -6421,6 +6440,7 @@ const App = (() => {
     importFullBackup,
     setSavedSearch,
     setSavedSubject,
+    setResultReviewFilter,
     setBankFilter,
     setMistakeFilter,
     updateMistakeNote,
