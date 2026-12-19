@@ -1638,7 +1638,35 @@
           }
         }
       }
-    </style>
+    
+        /* Mobile history and assessment review refinements */
+        .history-mobile-card { border: 1px solid var(--border-color); }
+        .history-score-pill { flex: 0 0 auto; padding: .4rem .65rem; border-radius: .7rem; background: var(--neo-violet-soft); color: var(--neo-violet-ink); font-size: .95rem; font-weight: 800; }
+        .history-stat { min-width: 0; padding: .6rem .55rem; border-radius: .7rem; background: var(--bg-subtle); }
+        .history-stat span { display:block; color:var(--text-muted); font-size:.65rem; }
+        .history-stat strong { display:block; margin-top:.15rem; font-size:.8rem; overflow-wrap:anywhere; }
+        .history-action-primary,.history-action-secondary { display:inline-flex; align-items:center; justify-content:center; gap:.4rem; padding:.65rem .75rem; border:1px solid var(--control-border); border-radius:.75rem; font-size:.72rem; font-weight:700; }
+        .history-action-primary { background:var(--button-selected-bg); color:var(--button-accent-text); }
+        .history-action-secondary { background:var(--bg-subtle); }
+        .review-question-card { border:2px solid var(--border-color); border-left-width:5px; }
+        .review-question-card.review-status-correct { border-color:var(--neo-mint-ink); background:var(--neo-mint-soft); }
+        .review-question-card.review-status-incorrect { border-color:var(--neo-coral-ink); background:var(--neo-coral-soft); }
+        .review-question-card.review-status-unattempted { border-color:var(--neo-yellow-ink); background:var(--neo-yellow-soft); }
+        .review-status-pill { display:inline-flex; align-items:center; gap:.35rem; padding:.35rem .6rem; border-radius:.65rem; border:1px solid currentColor; font-size:.68rem; font-weight:800; text-transform:uppercase; letter-spacing:.025em; }
+        .review-status-pill-correct,.review-option-correct { color:var(--neo-mint-ink)!important; border-color:var(--neo-mint-ink)!important; background:var(--neo-mint-soft)!important; }
+        .review-status-pill-incorrect,.review-option-incorrect { color:var(--neo-coral-ink)!important; border-color:var(--neo-coral-ink)!important; background:var(--neo-coral-soft)!important; }
+        .review-status-pill-unattempted { color:var(--neo-yellow-ink)!important; border-color:var(--neo-yellow-ink)!important; background:var(--neo-yellow-soft)!important; }
+        .review-option-correct,.review-option-incorrect { border-width:2px!important; font-weight:650; }
+        .mistake-action-chip { display:inline-flex; align-items:center; justify-content:center; gap:.35rem; padding:.45rem .7rem; border:1px solid var(--control-border)!important; border-radius:999px; font-size:.68rem; font-weight:750; white-space:nowrap; }
+        .mistake-retry-chip { color:var(--neo-violet-ink)!important; background:var(--neo-violet-soft)!important; border-color:var(--neo-violet-ink)!important; }
+        .mistake-remove-chip { color:var(--neo-coral-ink)!important; background:var(--neo-coral-soft)!important; border-color:var(--neo-coral-ink)!important; }
+        .mistake-save-chip { color:var(--neo-violet-ink)!important; background:var(--neo-violet-soft)!important; border-color:var(--neo-violet-ink)!important; }
+        @media (max-width:640px) {
+          .review-question-card { padding:1rem!important; }
+          .history-mobile-card { min-width:0; }
+          .history-stat { text-align:center; }
+        }
+</style>
   </head>
   <body
     class="antialiased selection:bg-indigo-500/20 selection:text-indigo-400"
