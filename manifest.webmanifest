@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "QuizForge - Quiz Practice and Assessment",
-  "short_name": "QuizForge",
-  "description": "Browse, import, practice, and review quizzes.",
+  "name": "quizly - Quiz Practice and Assessment",
+  "short_name": "quizly",
+  "description": "Browse, import, practice, and review quizzes with quizly.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
@@ -11,28 +11,10 @@
   "categories": ["education", "productivity"],
   "icons": [
     {
-      "src": "./quizforge-icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "./quizforge-icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "./quizforge-icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
-    },
-    {
-      "src": "./quizforge-icon.svg",
+      "src": "./quizly-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any"
+      "purpose": "any maskable"
     }
   ]
 }
