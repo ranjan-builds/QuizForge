@@ -1,12 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs>
-    <linearGradient id="page" x1="112" y1="150" x2="400" y2="365" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#6ee7b7"/>
-      <stop offset="1" stop-color="#059669"/>
-    </linearGradient>
-  </defs>
-  <rect width="512" height="512" fill="#09090b"/>
-  <path d="M256 190c-38-35-91-46-144-30v178c54-16 105-7 144 27 39-34 90-43 144-27V160c-53-16-106-5-144 30Z" fill="#10b981" fill-opacity=".08" stroke="url(#page)" stroke-linecap="round" stroke-linejoin="round" stroke-width="24"/>
-  <path d="M256 190v175M143 210c36-9 68-3 94 14m-94 30c36-9 68-3 94 14m132-58c-36-9-68-3-94 14m94 30c-36-9-68-3-94 14" fill="none" stroke="url(#page)" stroke-linecap="round" stroke-width="15"/>
-  <path d="M392 68c5 31 16 42 47 47-31 5-42 16-47 47-5-31-16-42-47-47 31-5 42-16 47-47Z" fill="#d1fae5"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="bg" x1="45" y1="30" x2="465" y2="480" gradientUnits="userSpaceOnUse"><stop stop-color="#172554"/><stop offset=".55" stop-color="#312e81"/><stop offset="1" stop-color="#064e3b"/></linearGradient><linearGradient id="mark" x1="110" y1="110" x2="400" y2="410" gradientUnits="userSpaceOnUse"><stop stop-color="#a7f3d0"/><stop offset=".5" stop-color="#34d399"/><stop offset="1" stop-color="#38bdf8"/></linearGradient></defs><rect x="12" y="12" width="488" height="488" rx="118" fill="url(#bg)"/><path d="M256 102 392 151v103c0 91-54 135-136 167-82-32-136-76-136-167V151l136-49Z" fill="#fff" fill-opacity=".07" stroke="#fff" stroke-opacity=".22" stroke-width="5"/><path d="M256 183c-37-28-78-35-119-22v139c45-12 85-3 119 24 34-27 74-36 119-24V161c-41-13-82-6-119 22Z" fill="none" stroke="url(#mark)" stroke-width="18" stroke-linejoin="round"/><path d="M256 183v141m-91-105 62 16m-62 22 62 16m56-54 62-16m-62 54 62-16" fill="none" stroke="url(#mark)" stroke-width="13" stroke-linecap="round"/><path d="m382 94 10 31 31 10-31 10-10 31-10-31-31-10 31-10 10-31Z" fill="#fef3c7"/><circle cx="132" cy="370" r="9" fill="#38bdf8"/><circle cx="380" cy="370" r="9" fill="#34d399"/></svg>
