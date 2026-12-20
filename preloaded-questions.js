@@ -177,6 +177,13 @@ const PreloadedQuestions = (() => {
     await Promise.allSettled(workers);
   }
 
+  function validateQuestionSet(quiz) {
+    if(!quiz||typeof quiz!=="object"||Array.isArray(quiz))return "JSON root must be an object.";
+    if(!Array.isArray(quiz.questions)||!quiz.questions.length)return "Questions array is missing or empty.";
+    for(let index=0;index<quiz.questions.length;index++){const item=quiz.questions[index];if(!item||typeof item!=="object"||typeof item.question!=="string"||!item.question.trim())return `Question ${index+1} has missing or invalid question text.`;if(item.options!==undefined&&(!Array.isArray(item.options)||item.options.length<2))return `Question ${index+1} has an invalid options array.`;if(Array.isArray(item.options)&&item.options.some(option=>typeof option!=="string"&&(!option||typeof option!=="object"||typeof(option.label??option.text??option.value)!=="string")))return `Question ${index+1} contains a malformed answer option.`;}
+    return "";
+  }
+
   function validDate(value) {
     if (!value) return null;
     const time = Date.parse(value);
@@ -186,7 +193,8 @@ const PreloadedQuestions = (() => {
   async function loadMetadata(file) {
     try {
       const quiz = await fetchQuestionJson(file.path);
-      if (!quiz || !Array.isArray(quiz.questions)) throw new Error("Invalid question JSON");
+      const corruption=validateQuestionSet(quiz);
+      if(corruption)throw new Error("Corrupted quiz file: "+corruption);
       quizCache.delete(file.path);
       forgetPrefetchedQuiz(file.path);
       file.quizId = typeof quiz.id === "string" ? quiz.id : "";
@@ -202,9 +210,8 @@ const PreloadedQuestions = (() => {
           ...(Array.isArray(question?.topics) ? question.topics : [])
         ])
       ];
-      file.topics = [...new Set(topicValues
-        .filter(value => typeof value === "string" && value.trim())
-        .map(value => value.trim()))];
+      file.topics = [...new Set(topicValues.filter(value=>typeof value==="string"&&value.trim()).map(value=>value.trim()))];
+      file.searchText=[file.title,file.subject,file.folder,file.path,file.difficulty,...file.topics,...quiz.questions.flatMap(question=>[question.question,question.explanation,question.topic,question.subtopic,...(Array.isArray(question.options)?question.options.map(option=>typeof option==="string"?option:option?.label||option?.text||option?.value||""):[])])].filter(Boolean).join(" ");
       file.difficulty = String(quiz.config?.difficulty || quiz.difficulty || "Mixed");
       const minutes = Number(quiz.config?.timerMinutes);
       file.timerMinutes = Number.isFinite(minutes) && minutes > 0 ? minutes : 0;
@@ -220,11 +227,14 @@ const PreloadedQuestions = (() => {
         file.dateSource = "none";
       }
       file.metadataLoaded = true;
+      file.corrupt = false;
+      file.corruptionReason = "";
       file.needsMetadataRefresh = false;
       file.metadataRefreshFailed = false;
     } catch (error) {
       console.warn(`Could not read metadata for ${file.path}:`, error);
       file.metadataRefreshFailed = true;
+      if(/Corrupted quiz file|Invalid question JSON|JSON root|Questions array/i.test(error.message||"")){file.corrupt=true;file.corruptionReason=error.message||"Invalid quiz structure.";file.metadataLoaded=false;}
     }
   }
   async function sync(force = false) {
@@ -320,7 +330,7 @@ const PreloadedQuestions = (() => {
     const filtered = files.filter(file =>
       (selectedFolder === "ALL" || file.folder === selectedFolder) &&
       (selectedDifficulty === "ALL" || file.difficulty === selectedDifficulty) &&
-      (file.name + " " + file.folder + " " + file.path + " " + (file.subject || "") + " " + (file.topics || []).join(" ") + " " + (file.difficulty || "")).toLowerCase().includes(searchTerm.trim().toLowerCase())
+      Utils.searchMatches(searchTerm,[file.name,file.folder,file.path,file.subject,file.searchText,file.difficulty,file.corruptionReason].filter(Boolean).join(" "))
     ).sort((a, b) => {
       const dateA = Date.parse(a.lastUpdated || "") || 0;
       const dateB = Date.parse(b.lastUpdated || "") || 0;
@@ -336,9 +346,11 @@ const PreloadedQuestions = (() => {
       }
     });
     const cards = filtered.map(file => {
-      const details = file.metadataLoaded
-        ? `<span class="inline-flex items-center gap-1"><i data-lucide="list-checks" class="w-3.5 h-3.5"></i>${file.questionCount} Questions</span><span class="inline-flex items-center gap-1"><i data-lucide="clock-3" class="w-3.5 h-3.5"></i>${esc(formatTime(file.timerMinutes))}</span>`
-        : `<span class="text-muted-theme">Loading quiz details…</span>`;
+      const details = file.corrupt
+        ? `<span class="inline-flex items-center gap-1 text-rose-500"><i data-lucide="file-warning" class="w-3.5 h-3.5"></i>Corrupted file · ${esc(file.corruptionReason||"Invalid quiz structure")}</span>`
+        : file.metadataLoaded
+          ? `<span class="inline-flex items-center gap-1"><i data-lucide="list-checks" class="w-3.5 h-3.5"></i>${file.questionCount} Questions</span><span class="inline-flex items-center gap-1"><i data-lucide="clock-3" class="w-3.5 h-3.5"></i>${esc(formatTime(file.timerMinutes))}</span>`
+          : `<span class="text-muted-theme">${file.metadataRefreshFailed?"Could not read quiz file":"Loading quiz details…"}</span>`;
       const updated = file.lastUpdated
         ? new Date(file.lastUpdated).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })
         : "Date not set";
@@ -347,7 +359,7 @@ const PreloadedQuestions = (() => {
       <article class="surface-card rounded-2xl p-4 sm:p-5 flex flex-col gap-3 border border-theme hover:border-emerald-500/40 hover:-translate-y-0.5 transition-all duration-200">
         <div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="text-[10px] uppercase tracking-wider font-semibold text-emerald-500 mb-1">${esc(file.folder.replace(/[-_]/g, " "))}</p><h3 class="font-semibold text-base break-words">${esc(file.name)}</h3></div><span class="shrink-0 rounded-full px-2 py-1 text-[10px] bg-emerald-500/10 text-emerald-500">${esc(file.difficulty || "Mixed")}</span></div>
         <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-theme">${details}</div><p class="text-[11px] text-muted-theme">${esc(dateLabel)} · ${esc(updated)}</p>
-        <button type="button" data-preloaded-start="${esc(file.path)}" class="w-full rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold py-3">Test <i data-lucide="arrow-up-right" class="inline w-4 h-4 ml-1"></i></button>
+        <button type="button" data-preloaded-start="${esc(file.path)}" ${file.corrupt?"disabled":""} class="w-full rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold py-3">${file.corrupt?"Unavailable":"Test"} <i data-lucide="${file.corrupt?"ban":"arrow-up-right"}" class="inline w-4 h-4 ml-1"></i></button>
       </article>`;
     }).join("");
     return `
