@@ -2158,7 +2158,7 @@ const Multiplayer = (() => {
     startRematch(quiz, sharedSet ? { path: sharedSet.path } : null);
   }
 
-  function joinRoom(code, name, spectator = false) {
+  function joinRoom(code, name) {
     name = requirePlayerName(name);
     if (!name) return;
     const normalizedCode = String(code || "")
@@ -2174,7 +2174,7 @@ const Multiplayer = (() => {
     roomCode = normalizedCode;
     playerId = makePlayerId(roomCode);
     playerName = name;
-    isSpectator = Boolean(spectator);
+    isSpectator = false;
     answers = loadSavedAnswers(roomCode);
     completionMs = loadSavedCompletion(roomCode);
     status = "connecting";
@@ -2336,8 +2336,8 @@ const Multiplayer = (() => {
           completionMs: null,
           connected: true,
           isHost: false,
-          isSpectator: Boolean(message.spectator),
-          isReady: !roomQuizReference || Boolean(message.spectator),
+          isSpectator: false,
+          isReady: !roomQuizReference,
           // Ready confirmation is no longer required.
           lastReactionAt: 0,
         };
