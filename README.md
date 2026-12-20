@@ -1,16 +1,16 @@
 [README.md](https://github.com/user-attachments/files/36134254/README.md)
-# quizly
+# QuizForge
 
 **A browser-based quiz and exam preparation platform** for students
 preparing for competitive examinations such as SSC, Railway, CG Police,
 CG Vyapam, Banking and other state-level exams.
 
-quizly helps learners browse or import quizzes, test their knowledge,
+QuizForge helps learners browse or import quizzes, test their knowledge,
 review mistakes and track their performance through a clean,
 browser-based interface.
 
-**Live website:** https://ranjan-builds.github.io/quizly/\
-**GitHub repository:** https://github.com/ranjan-builds/quizly
+**Live website:** https://ranjan-builds.github.io/QuizForge/\
+**GitHub repository:** https://github.com/ranjan-builds/QuizForge
 
 ------------------------------------------------------------------------
 
@@ -61,7 +61,7 @@ browser-based interface.
 
 ## Exams and Subjects
 
-quizly is intended for a range of competitive-exam preparation
+QuizForge is intended for a range of competitive-exam preparation
 needs, including:
 
 -   SSC
@@ -79,9 +79,9 @@ The availability of questions depends on the selected question source.
 
 ## Getting Started
 
-You can use quizly directly in your browser:
+You can use QuizForge directly in your browser:
 
-1.  Open [quizly](https://ranjan-builds.github.io/quizly/).
+1.  Open [QuizForge](https://ranjan-builds.github.io/QuizForge/).
 2.  Choose the quiz or practice feature you want to use.
 3.  Select a question set or import a quiz.
 4.  Attempt the questions and review your result.
@@ -97,10 +97,10 @@ To run the project on your computer:
 
 ``` bash
 # Clone the repository
-git clone https://github.com/ranjan-builds/quizly.git
+git clone https://github.com/ranjan-builds/QuizForge.git
 
 # Open the project folder
-cd quizly
+cd QuizForge
 ```
 
 You can open `index.html` in a browser. For a more reliable development
@@ -111,7 +111,7 @@ extension in Visual Studio Code.
 
 ## Technology
 
-quizly is built with web technologies and a lightweight frontend
+QuizForge is built with web technologies and a lightweight frontend
 approach.
 
 -   **HTML** --- application structure
@@ -146,7 +146,7 @@ tools in Settings to move personal data between browsers.
     requires a shared backend/database; local storage alone can only
     track questions on the current browser.
 -   Multiplayer availability depends on peer connectivity and the
-    configured PeerJS service. quizly does not bundle a TURN relay.
+    configured PeerJS service. QuizForge does not bundle a TURN relay.
     Some firewalls or carrier-grade NAT setups block direct WebRTC
     connections and need a network or server that provides TURN.
 -   Imported and shared quiz content may contain inaccuracies. Verify
@@ -186,7 +186,7 @@ proposal.
 
 ## Disclaimer
 
-quizly is an independent learning and practice project. It is not
+QuizForge is an independent learning and practice project. It is not
 affiliated with SSC, Railway Recruitment Boards, CG Vyapam, banking
 recruitment organisations or any government examination authority. Exam
 names are used only to describe preparation categories.
