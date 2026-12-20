@@ -317,11 +317,14 @@ const PreloadedQuestions = (() => {
     readCache();
     const folderOptions = folders().map(folder => `<button type="button" data-series-folder="${esc(folder)}" aria-pressed="${selectedFolder === folder}" class="test-series-chip ${selectedFolder === folder ? "is-active" : ""}">${esc(folder.replace(/[-_]/g, " "))}</button>`).join("");
     const difficultyOptions = difficulties().map(level => `<option value="${esc(level)}" ${selectedDifficulty === level ? "selected" : ""}>${esc(level)}</option>`).join("");
-    const filtered = files.filter(file =>
-      (selectedFolder === "ALL" || file.folder === selectedFolder) &&
-      (selectedDifficulty === "ALL" || file.difficulty === selectedDifficulty) &&
-      (file.name + " " + file.folder + " " + file.path + " " + (file.subject || "") + " " + (file.topics || []).join(" ") + " " + (file.difficulty || "")).toLowerCase().includes(searchTerm.trim().toLowerCase())
-    ).sort((a, b) => {
+    const normalizeSearch = value => String(value ?? "").normalize("NFKC").toLocaleLowerCase().replace(/[\\u200B-\\u200D\\uFEFF]/g, "").trim();
+    const normalizedSearch = normalizeSearch(searchTerm);
+    const filtered = files.filter(file => {
+      const searchableText = normalizeSearch([file.name, file.title, file.folder, file.path, file.subject, file.difficulty, ...(file.topics || [])].filter(Boolean).join(" "));
+      return (selectedFolder === "ALL" || file.folder === selectedFolder) &&
+        (selectedDifficulty === "ALL" || file.difficulty === selectedDifficulty) &&
+        (!normalizedSearch || searchableText.includes(normalizedSearch));
+    }).sort((a, b) => {
       const dateA = Date.parse(a.lastUpdated || "") || 0;
       const dateB = Date.parse(b.lastUpdated || "") || 0;
       const byName = () => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true });
@@ -377,7 +380,7 @@ const PreloadedQuestions = (() => {
           ${syncWarning ? `<div class="mt-3 rounded-xl border border-amber-500/25 bg-amber-500/5 px-3 py-2.5 text-xs text-amber-600 dark:text-amber-400" role="status"><i data-lucide="alert-triangle" class="inline w-3.5 h-3.5 mr-1"></i>${esc(syncWarning)}</div>` : ""}
         </div>
         <div class="surface-card ts-panel rounded-2xl p-3 sm:p-4 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-          <input id="preloaded-search" value="${esc(searchTerm)}" placeholder="Search test name, English topic, or subject…" class="sm:col-span-2 min-w-0 surface-subtle rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-emerald-500/30">
+          <input id="preloaded-search" type="search" lang="hi" inputmode="search" autocomplete="off" spellcheck="false" value="${esc(searchTerm)}" placeholder="Search in Hindi or English…" class="sm:col-span-2 min-w-0 surface-subtle rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-emerald-500/30">
           <div class="sm:col-span-2 ts-folder-strip" aria-label="Filter by subject folder">${`<button type="button" data-series-folder="ALL" aria-pressed="${selectedFolder === "ALL"}" class="test-series-chip ${selectedFolder === "ALL" ? "is-active" : ""}">All subjects</button>`}${folderOptions}</div>
           <select id="preloaded-difficulty" aria-label="Filter by difficulty" class="surface-subtle rounded-xl px-3 py-3 text-sm"><option value="ALL">All difficulties</option>${difficultyOptions}</select>
           <select id="preloaded-sort" aria-label="Sort test series" class="surface-subtle rounded-xl px-3 py-3 text-sm"><option value="newest" ${sortOrder === "newest" ? "selected" : ""}>Newest first</option><option value="oldest" ${sortOrder === "oldest" ? "selected" : ""}>Oldest first</option><option value="most-questions" ${sortOrder === "most-questions" ? "selected" : ""}>Most questions</option><option value="fewest-questions" ${sortOrder === "fewest-questions" ? "selected" : ""}>Fewest questions</option><option value="az" ${sortOrder === "az" ? "selected" : ""}>Name A–Z</option><option value="za" ${sortOrder === "za" ? "selected" : ""}>Name Z–A</option></select>
@@ -459,7 +462,10 @@ const PreloadedQuestions = (() => {
     const difficulty = document.getElementById("preloaded-difficulty");
     const refresh = document.getElementById("preloaded-refresh");
     const sort = document.getElementById("preloaded-sort");
-    search?.addEventListener("input", event => { searchTerm = event.target.value; rerender(); });
+    let composingSearch = false;
+    search?.addEventListener("compositionstart", () => { composingSearch = true; });
+    search?.addEventListener("compositionend", event => { composingSearch = false; searchTerm = event.target.value; rerender(); });
+    search?.addEventListener("input", event => { searchTerm = event.target.value; if (composingSearch || event.isComposing) return; rerender(); });
     folderChips.forEach(button => button.addEventListener("click", () => { selectedFolder = button.dataset.seriesFolder; rerender(); }));
     difficulty?.addEventListener("change", event => { selectedDifficulty = event.target.value; rerender(); });
     sort?.addEventListener("change", event => { sortOrder = event.target.value; rerender(); });
