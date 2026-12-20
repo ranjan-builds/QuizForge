@@ -5428,7 +5428,7 @@ const App = (() => {
 
   function renderSavedQuizzesView() {
     const allQuizzes = StorageService.getQuizzes();
-    refreshStorageUsage();
+    requestAnimationFrame(refreshStorageUsage);
     const subjects = ["ALL", ...new Set(allQuizzes.map((q) => q.subject))];
 
     const filtered = allQuizzes.filter((q) => {
