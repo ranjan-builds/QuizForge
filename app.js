@@ -892,7 +892,7 @@ const QuizEngine = (() => {
         options.negativeMarking !== undefined
           ? options.negativeMarking
           : (quiz.config?.negativeMarking ?? settings.negativeMarking),
-      negativeMarkValue: settings.negativeMarkValue || 0.25,
+      negativeMarkValue: Number(quiz.config?.negativeMarkValue ?? settings.negativeMarkValue ?? 0.25),
       instantFeedback:
         options.instantFeedback !== undefined
           ? options.instantFeedback
@@ -2347,7 +2347,7 @@ const Multiplayer = (() => {
           .trim()
           .slice(0, 40);
         player.connected = true;
-        player.isSpectator = Boolean(message.spectator);
+        // Spectator status is host-controlled and survives guest reconnects.
         if (roomQuizReference && !player.isSpectator) player.isReady = false;
       }
       player.answers = {
@@ -2508,6 +2508,12 @@ const Multiplayer = (() => {
     }
     if (message.type === "heartbeat_pong") {
       heartbeatLastPongAt = Date.now();
+      return;
+    }
+    if (message.type === "spectator_status") {
+      isSpectator = Boolean(message.isSpectator);
+      if (isSpectator) { answers = {}; completionMs = null; saveAnswers(); }
+      if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
       return;
     }
     if (message.type === "rematch_offer") {
@@ -2887,6 +2893,17 @@ const Multiplayer = (() => {
 
   function removePlayer(id) { if (role !== "host" || (status !== "lobby" && status !== "playing") || !id || id === playerId || !players.has(id)) return; hostConnections.forEach((peerId, conn) => { if (peerId === id) { if (conn.open) conn.send({ type: "removed", reason: "The host removed you from this room." }); conn.close(); } }); players.delete(id); publishProgress(); App.renderCurrentView(); }
 
+  function setPlayerSpectator(id, value) {
+    if (role !== "host" || !["lobby", "playing"].includes(status) || !id || id === playerId) return;
+    const player = players.get(id); if (!player) return;
+    player.isSpectator = Boolean(value);
+    if (player.isSpectator) { player.answers = {}; player.completionMs = null; }
+    else if (roomQuizReference) player.isReady = false;
+    hostConnections.forEach((peerId, conn) => { if (peerId === id && conn.open) conn.send({ type: "spectator_status", isSpectator: player.isSpectator }); });
+    publishProgress(); App.renderCurrentView();
+    Utils.toast(player.name + (player.isSpectator ? " is now watching as a spectator." : " can answer again."), "success");
+  }
+
   function pauseQuiz() {
     if (role !== "host" || status !== "playing" || isPaused) return;
     pausedRemainingMs = Math.max(0, deadlineAt - Date.now()); isPaused = true; clearInterval(timerInterval);
@@ -2905,7 +2922,7 @@ const Multiplayer = (() => {
   function finishQuiz() {
     if (role !== "host" || status !== "playing") return;
     clearInterval(timerInterval);
-    const results = [...players.values()].map((player) => {
+    const results = [...players.values()].filter(player => !player.isSpectator).map((player) => {
       const result = ResultsEngine.evaluateAttempt(
         {
           quiz: canonicalQuiz,
@@ -3248,8 +3265,8 @@ const Multiplayer = (() => {
           !final && player.isComplete ? '<span class="leaderboard-tag leaderboard-tag-ready">Complete</span>' : "",
           !final && !player.connected ? '<span class="leaderboard-tag leaderboard-tag-waiting">Offline</span>' : "",
         ].filter(Boolean).join("");
-        const removeButton = !final && role === "host" && (status === "lobby" || status === "playing") && !player.isHost
-          ? `<button onclick="Multiplayer.removePlayer('${player.id}')" class="leaderboard-remove">Remove</button>`
+        const hostControls = !final && role === "host" && (status === "lobby" || status === "playing") && !player.isHost
+          ? `<button onclick="Multiplayer.setPlayerSpectator('${player.id}', ${!player.isSpectator})" class="leaderboard-remove">${player.isSpectator ? "Allow to answer" : "Make spectator"}</button><button onclick="Multiplayer.removePlayer('${player.id}')" class="leaderboard-remove">Remove</button>`
           : "";
         const metric = final
           ? `<strong class="leaderboard-score">${player.score}% <span>score</span> <span class="leaderboard-metric-divider">·</span> ${player.accuracy}% <span>accuracy</span></strong><span class="leaderboard-detail">${player.correct} correct · ${player.incorrect} incorrect · ${player.unattempted} skipped · ${Number.isFinite(player.completionMs) ? Utils.formatDuration(Math.ceil(player.completionMs / 1000)) : "No completion time"}</span>`
@@ -3262,7 +3279,7 @@ const Multiplayer = (() => {
               <span class="leaderboard-rank ${final && index === 0 ? "leaderboard-rank-first" : ""}">${final ? player.rank : index + 1}</span>
               <div class="leaderboard-player-identity">
                 <span class="leaderboard-player-name">${Utils.escapeHTML(displayName)}</span>
-                <div class="leaderboard-player-tags">${statusLabels}${removeButton}</div>
+                <div class="leaderboard-player-tags">${statusLabels}${hostControls}</div>
               </div>
             </div>
             <div class="leaderboard-player-stats">${metric}</div>
@@ -3383,14 +3400,13 @@ const Multiplayer = (() => {
             <span class="w-11 h-11 rounded-xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center shrink-0"><i data-lucide="door-open" class="w-5 h-5"></i></span>
             <div class="min-w-0"><p class="multiplayer-entry-kicker">Join a game</p><h3 id="multiplayer-join-title" class="text-lg font-semibold">Enter room code</h3><p class="text-xs text-muted-theme mt-1">Use the 6-character code your host shared.</p></div>
           </div>
-          <form onsubmit="event.preventDefault(); Multiplayer.joinRoom(document.getElementById('multiplayer-room-code').value, document.getElementById('multiplayer-join-name').value, document.getElementById('multiplayer-join-spectator').checked)" class="space-y-4">
+          <form onsubmit="event.preventDefault(); Multiplayer.joinRoom(document.getElementById('multiplayer-room-code').value, document.getElementById('multiplayer-join-name').value)" class="space-y-4">
             <div>
               <div class="flex items-center justify-between mb-2"><label for="multiplayer-room-code" class="text-xs font-semibold text-muted-theme">Room code</label><span class="text-[10px] text-muted-theme">6 letters or numbers</span></div>
               <input id="multiplayer-room-code" name="roomCode" type="text" maxlength="24" required pattern="[A-Za-z0-9]{6}" title="Enter a 6-character room code." aria-invalid="false" value="${Utils.escapeHTML(queryCode)}" placeholder="ABC123" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6); document.getElementById('room-code-count').textContent=this.value.length+'/6'; this.setAttribute('aria-invalid','false')" aria-describedby="multiplayer-room-code-help" class="multiplayer-room-code-input w-full px-4 py-4 rounded-xl surface-subtle border-2 border-indigo-500/35 focus:border-indigo-500 focus:outline-none font-mono text-2xl sm:text-3xl text-center font-bold tracking-[0.32em] uppercase placeholder:text-zinc-600" />
               <div class="flex justify-between mt-2"><p id="multiplayer-room-code-help" class="text-[11px] text-muted-theme">Ask your host for the room code.</p><span id="room-code-count" class="text-[10px] tabular-nums text-muted-theme">${queryCode.length}/6</span></div>
             </div>
             <label for="multiplayer-join-name" class="block text-xs font-medium text-muted-theme">Display name<input id="multiplayer-join-name" name="playerName" type="text" maxlength="40" required value="${Utils.escapeHTML(getSavedPlayerName())}" placeholder="How should others see you?" autocomplete="name" class="mt-1.5 w-full px-3.5 py-3 rounded-xl surface-subtle border border-theme focus:border-indigo-500 focus:outline-none text-sm" /></label>
-            <label class="multiplayer-spectator-option flex items-center gap-2.5 p-3 rounded-xl border border-theme surface-subtle text-xs text-muted-theme"><input id="multiplayer-join-spectator" type="checkbox" class="w-4 h-4 accent-indigo-500" /><span><strong class="block text-current">Join as spectator</strong><span class="text-[11px]">Watch the quiz without answering.</span></span></label>
             <button type="submit" class="multiplayer-join-submit w-full px-4 py-3.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 active:scale-[.99] text-white inline-flex items-center justify-center gap-2 transition-all shadow-lg shadow-indigo-600/15"><i data-lucide="log-in" class="w-4 h-4"></i>Join room</button>
           </form>
           <div class="multiplayer-entry-footnote flex items-center gap-2 text-[10px] text-muted-theme"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-500"></i>Your answers stay private until the quiz ends.</div>
@@ -3759,6 +3775,7 @@ const Multiplayer = (() => {
     downloadResultsCard,
     toggleRoomLock,
     removePlayer,
+    setPlayerSpectator,
     toggleShuffleQuestions,
     selectHostQuiz,
     filterHostQuizOptions,
@@ -4320,6 +4337,7 @@ const App = (() => {
       title: "Saved Quizzes",
       subtitle: "Manage, practice, export, or import quizzes",
     },
+    builder: { title: "Manual Quiz Builder", subtitle: "Create your own questions and save a quiz locally" },
     bank: {
       title: "Question Bank",
       subtitle:
@@ -4440,6 +4458,9 @@ const App = (() => {
         break;
       case "saved":
         main.innerHTML = renderSavedQuizzesView();
+        break;
+      case "builder":
+        main.innerHTML = renderManualBuilderView();
         break;
       case "bank":
         main.innerHTML = renderQuestionBankView();
@@ -5338,8 +5359,7 @@ const App = (() => {
         savedFilter.subject === "ALL" || q.subject === savedFilter.subject;
       const matchesSearch =
         !savedFilter.search ||
-        q.title.toLowerCase().includes(savedFilter.search.toLowerCase()) ||
-        q.subject.toLowerCase().includes(savedFilter.search.toLowerCase());
+        [q.title, q.subject, q.topic, q.language].filter(Boolean).join(" ").normalize("NFKC").toLocaleLowerCase().includes(savedFilter.search.normalize("NFKC").toLocaleLowerCase());
       return matchesSubject && matchesSearch;
     });
 
@@ -5349,7 +5369,12 @@ const App = (() => {
             <div class="surface-card rounded-xl p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
               <div class="flex flex-1 flex-col sm:flex-row gap-2.5">
                 <input
-                  type="text"
+                  id="saved-search"
+                  type="search"
+                  lang="hi"
+                  inputmode="search"
+                  autocomplete="off"
+                  spellcheck="false"
                   value="${Utils.escapeHTML(savedFilter.search)}"
                   oninput="App.setSavedSearch(this.value)"
                   placeholder="Search saved quizzes..."
@@ -5361,6 +5386,7 @@ const App = (() => {
               </div>
 
               <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="App.navigate('builder')" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 transition-colors"><i data-lucide="plus" class="w-3.5 h-3.5"></i><span>Create manually</span></button>
                 <button type="button" onclick="App.openPasteQuizJSON()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold bg-indigo-500/10 text-indigo-400 hover:bg-indigo-500/20 transition-colors">
                   <i data-lucide="clipboard-paste" class="w-3.5 h-3.5"></i><span>Paste JSON</span>
                 </button>
@@ -5419,6 +5445,69 @@ const App = (() => {
             }
           </div>
         `;
+  }
+
+
+  // ------------------------------------------------------------------------
+  // MANUAL QUIZ BUILDER
+  // ------------------------------------------------------------------------
+  function manualQuestionCard(index) {
+    return `<section class="manual-question-card surface-card rounded-xl p-4 sm:p-5 space-y-3" data-question-index="${index}">
+      <div class="flex items-center justify-between gap-3"><h3 class="text-sm font-semibold">Question ${index+1}</h3><button type="button" onclick="App.removeManualBuilderQuestion(this)" class="text-xs text-rose-400" aria-label="Remove question"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div>
+      <label class="block text-xs font-medium">Question text<textarea data-field="question" required rows="2" lang="hi" placeholder="Type your question in Hindi or English…" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle border border-theme text-sm"></textarea></label>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${[0,1,2,3].map(i => `<label class="block text-xs font-medium">Option ${String.fromCharCode(65+i)}<input data-field="option${i}" required type="text" lang="hi" class="mt-1.5 w-full px-3 py-2 rounded-lg surface-subtle border border-theme text-sm" /></label>`).join("")}</div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><label class="block text-xs font-medium">Correct answer<select data-field="correctAnswer" class="mt-1.5 w-full px-3 py-2 rounded-lg surface-subtle border border-theme text-sm"><option value="0">Option A</option><option value="1">Option B</option><option value="2">Option C</option><option value="3">Option D</option></select></label><label class="block text-xs font-medium">Explanation (optional)<input data-field="explanation" type="text" lang="hi" class="mt-1.5 w-full px-3 py-2 rounded-lg surface-subtle border border-theme text-sm" /></label></div>
+    </section>`;
+  }
+  function renderManualBuilderView() {
+    return `<div class="max-w-4xl mx-auto space-y-5">
+      <section class="surface-card rounded-2xl p-4 sm:p-6 space-y-4"><div><h2 class="text-lg font-semibold">Quiz details</h2><p class="text-xs text-muted-theme mt-1">Set up your test before adding questions.</p></div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label class="block text-xs font-medium sm:col-span-2">Quiz name<input id="manual-quiz-title" required maxlength="120" type="text" lang="hi" placeholder="e.g. भारत का भूगोल – अभ्यास टेस्ट" class="mt-1.5 w-full px-3 py-3 rounded-lg surface-subtle border border-theme text-sm" /></label>
+          <label class="block text-xs font-medium">Subject<input id="manual-quiz-subject" required maxlength="80" type="text" lang="hi" placeholder="e.g. सामान्य ज्ञान" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle border border-theme text-sm" /></label>
+          <label class="block text-xs font-medium">Difficulty<select id="manual-quiz-difficulty" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle border border-theme text-sm"><option>Mixed</option><option>Easy</option><option>Medium</option><option>Hard</option></select></label>
+          <label class="block text-xs font-medium">Language<select id="manual-quiz-language" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle border border-theme text-sm"><option>Hindi</option><option>English</option><option>Hinglish</option></select></label>
+          <label class="block text-xs font-medium">Timer (minutes)<input id="manual-quiz-timer" type="number" min="0" max="180" value="10" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle border border-theme text-sm" /><span class="text-[10px] text-muted-theme">0 = no timer.</span></label>
+          <label class="flex items-center gap-2 text-xs font-medium sm:col-span-2"><input id="manual-quiz-negative" type="checkbox" class="w-4 h-4 accent-emerald-500" checked /> Enable negative marking</label>
+          <label class="block text-xs font-medium">Marks deducted per wrong answer<input id="manual-quiz-negative-value" type="number" min="0" max="5" step="0.05" value="0.25" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle border border-theme text-sm" /></label>
+        </div>
+      </section>
+      <div class="flex items-center justify-between gap-3"><div><h2 class="text-lg font-semibold">Questions</h2><p class="text-xs text-muted-theme mt-1">Four options and one correct answer per question.</p></div><button type="button" onclick="App.addManualBuilderQuestion()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-indigo-500/10 text-indigo-400 text-xs font-semibold"><i data-lucide="plus" class="w-4 h-4"></i>Add question</button></div>
+      <div id="manual-question-list" class="space-y-3">${manualQuestionCard(0)}</div>
+      <div class="flex flex-col-reverse sm:flex-row justify-between gap-2"><button type="button" onclick="App.navigate('saved')" class="px-4 py-3 rounded-xl border border-theme text-sm font-medium">Cancel</button><button type="button" onclick="App.saveManualQuiz()" class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold inline-flex items-center justify-center gap-2"><i data-lucide="save" class="w-4 h-4"></i>Save to Saved Quizzes</button></div>
+    </div>`;
+  }
+  function addManualBuilderQuestion() {
+    const list = document.getElementById("manual-question-list"); if (!list) return;
+    const cards = list.querySelectorAll(".manual-question-card");
+    if (cards.length >= 200) { Utils.toast("A quiz can contain up to 200 questions.", "warning"); return; }
+    list.insertAdjacentHTML("beforeend", manualQuestionCard(cards.length));
+    if (window.lucide) lucide.createIcons();
+    list.lastElementChild?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+  function removeManualBuilderQuestion(button) {
+    const list = document.getElementById("manual-question-list"), card = button?.closest(".manual-question-card");
+    if (!list || !card) return;
+    if (list.querySelectorAll(".manual-question-card").length <= 1) { Utils.toast("A quiz needs at least one question.", "warning"); return; }
+    card.remove();
+    [...list.querySelectorAll(".manual-question-card")].forEach((item,index) => { item.dataset.questionIndex=index; const h=item.querySelector("h3"); if(h) h.textContent="Question "+(index+1); });
+  }
+  function saveManualQuiz() {
+    const title=document.getElementById("manual-quiz-title")?.value.trim(), subject=document.getElementById("manual-quiz-subject")?.value.trim();
+    const timerMinutes=Number(document.getElementById("manual-quiz-timer")?.value), negativeMarking=Boolean(document.getElementById("manual-quiz-negative")?.checked), negativeMarkValue=Number(document.getElementById("manual-quiz-negative-value")?.value);
+    const cards=[...document.querySelectorAll("#manual-question-list .manual-question-card")];
+    if(!title||!subject){Utils.toast("Enter a quiz name and subject.","warning");return;}
+    if(!Number.isFinite(timerMinutes)||timerMinutes<0||timerMinutes>180){Utils.toast("Timer must be between 0 and 180 minutes.","warning");return;}
+    if(!Number.isFinite(negativeMarkValue)||negativeMarkValue<0||negativeMarkValue>5){Utils.toast("Negative marks must be between 0 and 5.","warning");return;}
+    if(!cards.length){Utils.toast("Add at least one question.","warning");return;}
+    const questions=[];
+    for(let index=0;index<cards.length;index++){
+      const card=cards[index], value=field=>card.querySelector(`[data-field="${field}"]`)?.value.trim()||"", question=value("question"), options=[0,1,2,3].map(i=>value("option"+i));
+      if(!question||options.some(option=>!option)){Utils.toast("Complete the question and all four options in Question "+(index+1)+".","warning");card.scrollIntoView({behavior:"smooth",block:"center"});return;}
+      questions.push({id:index+1,type:"single_select",question,options,correctAnswer:Number(value("correctAnswer")||0),explanation:value("explanation")});
+    }
+    StorageService.saveQuiz({id:Utils.generateId("manual_quiz"),title,subject,difficulty:document.getElementById("manual-quiz-difficulty").value,language:document.getElementById("manual-quiz-language").value,createdAt:new Date().toISOString(),config:{timerMinutes,negativeMarking,negativeMarkValue},questions});
+    Utils.toast("Quiz saved to Saved Quizzes.","success"); navigate("saved");
   }
 
   // ------------------------------------------------------------------------
@@ -6240,8 +6329,16 @@ const App = (() => {
   }
 
   function setSavedSearch(val) {
-    savedFilter.search = val;
-    renderCurrentView();
+    savedFilter.search = String(val ?? "");
+    const main = document.getElementById("app-main");
+    const active = document.getElementById("saved-search");
+    if (!active) { renderCurrentView(); return; }
+    const cursor = active.selectionStart;
+    main.innerHTML = renderSavedQuizzesView();
+    const next = document.getElementById("saved-search");
+    next?.focus();
+    if (next && cursor !== null) next.setSelectionRange(cursor, cursor);
+    if (window.lucide) lucide.createIcons();
   }
 
   function setSavedSubject(val) {
@@ -6445,6 +6542,9 @@ const App = (() => {
     viewResult,
     shareResultCard,
     saveGeneralPreferences,
+    addManualBuilderQuestion,
+    removeManualBuilderQuestion,
+    saveManualQuiz,
     launchSavedQuiz,
     renameSavedQuiz,
     confirmDeleteQuiz,
