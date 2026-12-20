@@ -65,11 +65,19 @@ const Utils = (() => {
     for(let i=0;i<chars.length;i++){const ch=chars[i];if(consonants[ch]){out+=consonants[ch];const next=chars[i+1];if(matras[next]){out+=matras[next];i++;}else if(next==="्"){i++;}else out+="a";}else if(vowels[ch])out+=vowels[ch];else if(matras[ch])out+=matras[ch];else if(ch==="ं"||ch==="ँ")out+="n";else if(ch==="ः")out+="h";else if(ch!=="़"&&ch!=="्")out+=ch;}
     return normalizeSearchText(out.replace(/a\b/g,""));
   }
-  function searchMatches(query, fields) {
+  function buildSearchIndex(fields) {
+    const source=String(fields ?? "");
+    return normalizeSearchText(source)+" "+transliterateHindi(source);
+  }
+  function searchIndexMatches(query, index) {
     const normalized=normalizeSearchText(query);if(!normalized)return true;
     const latinized=transliterateHindi(query);
-    const haystack=normalizeSearchText(fields)+" "+transliterateHindi(fields);
-    return [...new Set((normalized+" "+latinized).split(/\s+/).filter(Boolean))].every(term=>haystack.includes(term));
+    const terms=[...new Set((normalized+" "+latinized).split(/\s+/).filter(Boolean))];
+    const haystack=String(index ?? "");
+    return terms.every(term=>haystack.includes(term));
+  }
+  function searchMatches(query, fields) {
+    return searchIndexMatches(query,buildSearchIndex(fields));
   }
 
   // Non-blocking toast notifications
@@ -323,6 +331,8 @@ const Utils = (() => {
     normalizeSearchText,
     transliterateHindi,
     searchMatches,
+    buildSearchIndex,
+    searchIndexMatches,
     toast,
     openModal,
     closeModal,
