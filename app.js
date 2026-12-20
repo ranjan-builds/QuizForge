@@ -892,7 +892,7 @@ const QuizEngine = (() => {
         options.negativeMarking !== undefined
           ? options.negativeMarking
           : (quiz.config?.negativeMarking ?? settings.negativeMarking),
-      negativeMarkValue: settings.negativeMarkValue || 0.25,
+      negativeMarkValue: Number.isFinite(Number(quiz.config?.negativeMarkValue)) ? Number(quiz.config.negativeMarkValue) : (settings.negativeMarkValue || 0.25),
       instantFeedback:
         options.instantFeedback !== undefined
           ? options.instantFeedback
@@ -4298,6 +4298,9 @@ const App = (() => {
   let resultReviewFilter = "all";
   let bankFilter = { search: "", subject: "ALL", difficulty: "ALL" };
   let mistakesFilter = { search: "", subject: "ALL" };
+  let manualBuilder = null;
+  function createManualBuilderQuestion() { return { question: "", options: ["", "", "", ""], correctAnswer: 0, explanation: "" }; }
+  function resetManualBuilder() { manualBuilder = { title: "", subject: "", difficulty: "Medium", language: "Hindi", timerMinutes: 10, negativeMarking: false, negativeMarkValue: 0.25, questions: [createManualBuilderQuestion()] }; }
 
   const ROUTE_META = {
     dashboard: {
@@ -4320,6 +4323,7 @@ const App = (() => {
       title: "Saved Quizzes",
       subtitle: "Manage, practice, export, or import quizzes",
     },
+    builder: { title: "Manual Quiz Builder", subtitle: "Create a custom quiz and save it to Saved Quizzes" },
     bank: {
       title: "Question Bank",
       subtitle:
@@ -4440,6 +4444,9 @@ const App = (() => {
         break;
       case "saved":
         main.innerHTML = renderSavedQuizzesView();
+        break;
+      case "builder":
+        main.innerHTML = renderManualQuizBuilderView();
         break;
       case "bank":
         main.innerHTML = renderQuestionBankView();
@@ -5329,6 +5336,39 @@ const App = (() => {
   // ------------------------------------------------------------------------
   // VIEW 5: SAVED QUIZZES LIBRARY
   // ------------------------------------------------------------------------
+
+  function renderManualQuizBuilderView() {
+    if (!manualBuilder) resetManualBuilder();
+    const b = manualBuilder;
+    return `
+      <div class="max-w-4xl mx-auto space-y-5 pb-8">
+        <div class="surface-card rounded-2xl p-4 sm:p-6 space-y-4">
+          <div><h2 class="text-base font-bold">Quiz details</h2><p class="text-xs text-muted-theme mt-1">Set up your test before adding questions.</p></div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="block text-xs font-semibold space-y-1.5"><span>Quiz name *</span><input id="builder-title" lang="hi" inputmode="text" autocomplete="off" spellcheck="false" value="${Utils.escapeHTML(b.title)}" oninput="App.updateManualQuizField('title', this.value)" placeholder="e.g. Indian Geography Test" class="w-full px-3 py-2.5 rounded-xl surface-subtle border border-theme text-sm" /></label>
+            <label class="block text-xs font-semibold space-y-1.5"><span>Subject *</span><input lang="hi" inputmode="text" autocomplete="off" spellcheck="false" value="${Utils.escapeHTML(b.subject)}" oninput="App.updateManualQuizField('subject', this.value)" placeholder="e.g. General Knowledge" class="w-full px-3 py-2.5 rounded-xl surface-subtle border border-theme text-sm" /></label>
+            <label class="block text-xs font-semibold space-y-1.5"><span>Difficulty</span><select onchange="App.updateManualQuizField('difficulty', this.value)" class="w-full px-3 py-2.5 rounded-xl surface-subtle border border-theme text-sm">${["Easy","Medium","Hard"].map(x=>`<option value="${x}" ${b.difficulty===x?"selected":""}>${x}</option>`).join("")}</select></label>
+            <label class="block text-xs font-semibold space-y-1.5"><span>Language</span><select onchange="App.updateManualQuizField('language', this.value)" class="w-full px-3 py-2.5 rounded-xl surface-subtle border border-theme text-sm">${["Hindi","English","Hinglish"].map(x=>`<option value="${x}" ${b.language===x?"selected":""}>${x}</option>`).join("")}</select></label>
+            <label class="block text-xs font-semibold space-y-1.5"><span>Timer (minutes; 0 = no timer)</span><input type="number" min="0" max="600" step="1" value="${b.timerMinutes}" onchange="App.updateManualQuizField('timerMinutes', this.value)" class="w-full px-3 py-2.5 rounded-xl surface-subtle border border-theme text-sm" /></label>
+            <div class="rounded-xl surface-subtle border border-theme p-3 space-y-2"><label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" ${b.negativeMarking?"checked":""} onchange="App.updateManualQuizField('negativeMarking', this.checked)" class="accent-indigo-500" />Enable negative marking</label><label class="block text-xs space-y-1"><span class="text-muted-theme">Deduction per incorrect answer</span><input type="number" min="0" max="10" step="0.05" value="${b.negativeMarkValue}" ${b.negativeMarking?"":"disabled"} onchange="App.updateManualQuizField('negativeMarkValue', this.value)" class="w-full px-3 py-2 rounded-lg surface-card border border-theme text-sm disabled:opacity-40" /></label></div>
+          </div>
+        </div>
+        <div class="space-y-4">
+          <div class="flex items-center justify-between"><div><h2 class="text-base font-bold">Questions</h2><p class="text-xs text-muted-theme mt-1">Four options and one correct answer per question.</p></div><span class="text-[11px] text-muted-theme">${b.questions.length} / 200</span></div>
+          ${b.questions.map((q,index)=>`
+            <section class="surface-card rounded-2xl p-4 sm:p-5 space-y-4">
+              <div class="flex items-center justify-between"><h3 class="text-sm font-bold">Question ${index+1}</h3><button type="button" onclick="App.removeManualBuilderQuestion(${index})" ${b.questions.length===1?"disabled":""} class="px-3 py-1.5 rounded-full text-xs font-semibold text-rose-400 bg-rose-500/10 disabled:opacity-30">Remove</button></div>
+              <label class="block text-xs font-semibold space-y-1.5"><span>Question text *</span><textarea rows="2" lang="hi" inputmode="text" autocomplete="off" spellcheck="false" oninput="App.updateManualQuestion(${index}, 'question', this.value)" placeholder="Type in Hindi or English..." class="w-full px-3 py-2.5 rounded-xl surface-subtle border border-theme text-sm resize-y">${Utils.escapeHTML(q.question)}</textarea></label>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${q.options.map((opt,j)=>`<label class="block text-xs font-semibold space-y-1.5"><span>Option ${String.fromCharCode(65+j)} *</span><input lang="hi" inputmode="text" autocomplete="off" spellcheck="false" value="${Utils.escapeHTML(opt)}" oninput="App.updateManualOption(${index}, ${j}, this.value)" placeholder="Enter option ${String.fromCharCode(65+j)}" class="w-full px-3 py-2.5 rounded-xl surface-subtle border border-theme text-sm" /></label>`).join("")}</div>
+              <label class="block text-xs font-semibold space-y-1.5"><span>Correct answer</span><select onchange="App.updateManualQuestion(${index}, 'correctAnswer', this.value)" class="w-full sm:max-w-xs px-3 py-2.5 rounded-xl surface-subtle border border-theme text-sm">${q.options.map((_,j)=>`<option value="${j}" ${Number(q.correctAnswer)===j?"selected":""}>Option ${String.fromCharCode(65+j)}</option>`).join("")}</select></label>
+              <label class="block text-xs font-semibold space-y-1.5"><span>Explanation <span class="font-normal text-muted-theme">(optional)</span></span><textarea rows="2" lang="hi" inputmode="text" autocomplete="off" spellcheck="false" oninput="App.updateManualQuestion(${index}, 'explanation', this.value)" placeholder="Explain why this answer is correct..." class="w-full px-3 py-2.5 rounded-xl surface-subtle border border-theme text-sm resize-y">${Utils.escapeHTML(q.explanation)}</textarea></label>
+            </section>`).join("")}
+          <button type="button" onclick="App.addManualBuilderQuestion()" ${b.questions.length>=200?"disabled":""} class="w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-2xl border-2 border-dashed border-indigo-500/40 bg-indigo-500/5 hover:bg-indigo-500/10 text-indigo-400 font-bold text-sm disabled:opacity-40"><i data-lucide="plus-circle" class="w-4 h-4"></i>Add more questions</button>
+          <div class="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-2"><button type="button" onclick="App.navigate('saved')" class="px-5 py-3 rounded-xl border border-theme text-sm font-semibold">Cancel</button><button type="button" onclick="App.saveManualQuiz()" class="px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold"><i data-lucide="save" class="w-4 h-4 inline-block mr-1"></i>Save to Saved Quizzes</button></div>
+        </div>
+      </div>`;
+  }
+
   function renderSavedQuizzesView() {
     const allQuizzes = StorageService.getQuizzes();
     const subjects = ["ALL", ...new Set(allQuizzes.map((q) => q.subject))];
@@ -5361,6 +5401,7 @@ const App = (() => {
               </div>
 
               <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="App.openManualQuizBuilder()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-500"><i data-lucide="square-pen" class="w-3.5 h-3.5"></i><span>Create manually</span></button>
                 <button type="button" onclick="App.openPasteQuizJSON()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold bg-indigo-500/10 text-indigo-400 hover:bg-indigo-500/20 transition-colors">
                   <i data-lucide="clipboard-paste" class="w-3.5 h-3.5"></i><span>Paste JSON</span>
                 </button>
@@ -6239,6 +6280,52 @@ const App = (() => {
     reader.readAsText(file);
   }
 
+
+  function openManualQuizBuilder() { resetManualBuilder(); navigate("builder"); }
+  function updateManualQuizField(field, value) {
+    if (!manualBuilder) resetManualBuilder();
+    if (field === "timerMinutes") manualBuilder.timerMinutes = Math.max(0, Math.min(600, Number(value) || 0));
+    else if (field === "negativeMarkValue") manualBuilder.negativeMarkValue = Math.max(0, Math.min(10, Number(value) || 0));
+    else manualBuilder[field] = value;
+  }
+  function updateManualQuestion(index, field, value) {
+    if (manualBuilder?.questions[index]) manualBuilder.questions[index][field] = field === "correctAnswer" ? Number(value) : value;
+  }
+  function updateManualOption(index, optionIndex, value) {
+    if (manualBuilder?.questions[index] && optionIndex >= 0 && optionIndex < 4) manualBuilder.questions[index].options[optionIndex] = value;
+  }
+  function addManualBuilderQuestion() {
+    if (!manualBuilder) resetManualBuilder();
+    if (manualBuilder.questions.length >= 200) return;
+    manualBuilder.questions.push(createManualBuilderQuestion());
+    renderCurrentView();
+    const cards = document.querySelectorAll("#app-main section.surface-card");
+    cards[cards.length - 1]?.scrollIntoView({behavior:"smooth",block:"start"});
+  }
+  function removeManualBuilderQuestion(index) {
+    if (!manualBuilder || manualBuilder.questions.length <= 1) return;
+    manualBuilder.questions.splice(index,1); renderCurrentView();
+  }
+  function saveManualQuiz() {
+    if (!manualBuilder) return;
+    const b=manualBuilder, title=String(b.title||"").trim(), subject=String(b.subject||"").trim();
+    if (!title) { Utils.toast("Enter a quiz name.","warning"); document.getElementById("builder-title")?.focus(); return; }
+    if (!subject) { Utils.toast("Enter a subject.","warning"); return; }
+    for (let i=0;i<b.questions.length;i++) {
+      const q=b.questions[i];
+      if (!String(q.question||"").trim()) { Utils.toast("Enter text for Question "+(i+1)+".","warning"); return; }
+      const empty=q.options.findIndex(x=>!String(x||"").trim());
+      if (empty>=0) { Utils.toast("Complete Option "+String.fromCharCode(65+empty)+" in Question "+(i+1)+".","warning"); return; }
+    }
+    const quiz={
+      id:Utils.generateId("manual_quiz"), title, subject, difficulty:b.difficulty, language:b.language,
+      questions:b.questions.map((q,i)=>({id:i+1,type:"single_select",question:String(q.question).trim(),options:q.options.map(x=>String(x).trim()),correctAnswer:Number(q.correctAnswer),explanation:String(q.explanation||"").trim(),topic:subject,difficulty:b.difficulty})),
+      config:{timerMinutes:Math.max(0,Number(b.timerMinutes)||0),negativeMarking:Boolean(b.negativeMarking),negativeMarkValue:Math.max(0,Number(b.negativeMarkValue)||0)},
+      createdAt:new Date().toISOString(), source:"manual"
+    };
+    StorageService.saveQuiz(quiz); manualBuilder=null; savedFilter.search=""; savedFilter.subject="ALL"; navigate("saved"); Utils.toast("Quiz saved to Saved Quizzes.","success");
+  }
+
   function setSavedSearch(val) {
     savedFilter.search = val;
     renderCurrentView();
@@ -6451,6 +6538,13 @@ const App = (() => {
     exportSingleQuizJSON,
     importQuizJSON,
     openPasteQuizJSON,
+    openManualQuizBuilder,
+    updateManualQuizField,
+    updateManualQuestion,
+    updateManualOption,
+    addManualBuilderQuestion,
+    removeManualBuilderQuestion,
+    saveManualQuiz,
     commitSavedQuizToGitHub,
     saveGitHubToken,
     removeGitHubToken,
