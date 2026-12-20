@@ -94,7 +94,8 @@ const PreloadedQuestions = (() => {
            /rate limit/i.test(response.headers.get("x-ratelimit-resource") || ""));
         throw error;
       }
-      return await response.json();
+      try { return await response.json(); }
+      catch (parseError) { throw new Error("Corrupted quiz file: invalid JSON syntax. " + (parseError.message || "Unable to parse JSON.")); }
     } catch (error) {
       if (error.name === "AbortError") throw new Error("The request timed out. Check your connection and try again.");
       throw error;
@@ -162,6 +163,8 @@ const PreloadedQuestions = (() => {
     try {
       return await fetchJson(RAW + encodedPath(path), { cache: "no-cache", timeoutMs: 45000 });
     } catch (error) {
+      const syntaxError = [cdnError,error].find(item => /Corrupted quiz file: invalid JSON syntax/i.test(item?.message || ""));
+      if (syntaxError) throw new Error(`Corrupted quiz file "${path}": ${syntaxError.message}`);
       throw new Error(`Could not load "${path}" from the CDN or GitHub raw host. ${error.message || cdnError?.message || "Check your connection."}`);
     }
   }
@@ -252,7 +255,7 @@ const PreloadedQuestions = (() => {
         const folder = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "General";
         // A manual Sync now must re-read JSON metadata instead of reusing stale
         // cached counts, difficulty and timer values.
-        const unchanged = !force && old && old.metadataLoaded && !old.metadataRefreshFailed && old.quizId && old.questionCount !== undefined && Array.isArray(old.topics);
+        const unchanged = !force && old && old.metadataLoaded && !old.metadataRefreshFailed && old.quizId && old.questionCount !== undefined && Array.isArray(old.topics) && typeof old.searchText === "string";
         return {
           path,
           sha: old?.sha || null,
@@ -265,6 +268,7 @@ const PreloadedQuestions = (() => {
             questionCount: old.questionCount,
             subject: old.subject,
             topics: Array.isArray(old.topics) ? old.topics : [],
+            searchText: old.searchText || "",
             difficulty: old.difficulty,
             timerMinutes: old.timerMinutes,
             lastUpdated: old.lastUpdated || null,
@@ -389,7 +393,7 @@ const PreloadedQuestions = (() => {
           ${syncWarning ? `<div class="mt-3 rounded-xl border border-amber-500/25 bg-amber-500/5 px-3 py-2.5 text-xs text-amber-600 dark:text-amber-400" role="status"><i data-lucide="alert-triangle" class="inline w-3.5 h-3.5 mr-1"></i>${esc(syncWarning)}</div>` : ""}
         </div>
         <div class="surface-card ts-panel rounded-2xl p-3 sm:p-4 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-          <input id="preloaded-search" value="${esc(searchTerm)}" placeholder="Search test name, English topic, or subject…" class="sm:col-span-2 min-w-0 surface-subtle rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-emerald-500/30">
+          <input id="preloaded-search" value="${esc(searchTerm)}" placeholder="Search Hindi, English or Hinglish across folders…" class="sm:col-span-2 min-w-0 surface-subtle rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-emerald-500/30">
           <div class="sm:col-span-2 ts-folder-strip" aria-label="Filter by subject folder">${`<button type="button" data-series-folder="ALL" aria-pressed="${selectedFolder === "ALL"}" class="test-series-chip ${selectedFolder === "ALL" ? "is-active" : ""}">All subjects</button>`}${folderOptions}</div>
           <select id="preloaded-difficulty" aria-label="Filter by difficulty" class="surface-subtle rounded-xl px-3 py-3 text-sm"><option value="ALL">All difficulties</option>${difficultyOptions}</select>
           <select id="preloaded-sort" aria-label="Sort test series" class="surface-subtle rounded-xl px-3 py-3 text-sm"><option value="newest" ${sortOrder === "newest" ? "selected" : ""}>Newest first</option><option value="oldest" ${sortOrder === "oldest" ? "selected" : ""}>Oldest first</option><option value="most-questions" ${sortOrder === "most-questions" ? "selected" : ""}>Most questions</option><option value="fewest-questions" ${sortOrder === "fewest-questions" ? "selected" : ""}>Fewest questions</option><option value="az" ${sortOrder === "az" ? "selected" : ""}>Name A–Z</option><option value="za" ${sortOrder === "za" ? "selected" : ""}>Name Z–A</option></select>
@@ -405,8 +409,8 @@ const PreloadedQuestions = (() => {
     if (!file) throw new Error("Choose a question set from the preloaded library.");
     const prefetchedQuiz = getPrefetchedQuiz(path);
     if (prefetchedQuiz) {
-      if (!Array.isArray(prefetchedQuiz.questions) || !prefetchedQuiz.questions.length)
-        throw new Error("Invalid question JSON: questions array is missing or empty.");
+      const corruption=validateQuestionSet(prefetchedQuiz);
+      if(corruption)throw new Error("Corrupted quiz file: "+corruption);
       return prefetchedQuiz;
     }
     if (quizCache.has(path)) {
@@ -416,8 +420,8 @@ const PreloadedQuestions = (() => {
       return JSON.parse(JSON.stringify(cachedQuiz));
     }
     const quiz = await fetchQuestionJson(path);
-    if (!quiz || !Array.isArray(quiz.questions) || !quiz.questions.length)
-      throw new Error("Invalid question JSON: questions array is missing or empty.");
+    const corruption=validateQuestionSet(quiz);
+    if(corruption)throw new Error("Corrupted quiz file: "+corruption);
     quizCache.set(path, quiz);
     rememberPrefetchedQuiz(path, quiz);
     // Keep a small LRU cache so offline reuse does not grow memory without bound.
