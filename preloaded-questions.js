@@ -62,6 +62,9 @@ const PreloadedQuestions = (() => {
       const saved = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
       if (saved && Array.isArray(saved.files)) {
         files = saved.files;
+        files.forEach(file => {
+          if (!file.searchIndex && file.searchText) file.searchIndex=Utils.buildSearchIndex([file.name,file.folder,file.path,file.subject,file.searchText,file.difficulty,file.corruptionReason].filter(Boolean).join(" "));
+        });
         lastSync = saved.lastSync || null;
       }
     } catch (error) { console.warn("Question bank cache unavailable", error); }
@@ -215,6 +218,7 @@ const PreloadedQuestions = (() => {
       ];
       file.topics = [...new Set(topicValues.filter(value=>typeof value==="string"&&value.trim()).map(value=>value.trim()))];
       file.searchText=[file.title,file.subject,file.folder,file.path,file.difficulty,...file.topics,...quiz.questions.flatMap(question=>[question.question,question.explanation,question.topic,question.subtopic,...(Array.isArray(question.options)?question.options.map(option=>typeof option==="string"?option:option?.label||option?.text||option?.value||""):[])])].filter(Boolean).join(" ");
+      file.searchIndex=Utils.buildSearchIndex(file.searchText);
       file.difficulty = String(quiz.config?.difficulty || quiz.difficulty || "Mixed");
       const minutes = Number(quiz.config?.timerMinutes);
       file.timerMinutes = Number.isFinite(minutes) && minutes > 0 ? minutes : 0;
@@ -269,6 +273,7 @@ const PreloadedQuestions = (() => {
             subject: old.subject,
             topics: Array.isArray(old.topics) ? old.topics : [],
             searchText: old.searchText || "",
+            searchIndex: old.searchIndex || "",
             difficulty: old.difficulty,
             timerMinutes: old.timerMinutes,
             lastUpdated: old.lastUpdated || null,
@@ -334,7 +339,7 @@ const PreloadedQuestions = (() => {
     const filtered = files.filter(file =>
       (selectedFolder === "ALL" || file.folder === selectedFolder) &&
       (selectedDifficulty === "ALL" || file.difficulty === selectedDifficulty) &&
-      Utils.searchMatches(searchTerm,[file.name,file.folder,file.path,file.subject,file.searchText,file.difficulty,file.corruptionReason].filter(Boolean).join(" "))
+      Utils.searchIndexMatches(searchTerm,file.searchIndex || Utils.buildSearchIndex([file.name,file.folder,file.path,file.subject,file.searchText,file.difficulty,file.corruptionReason].filter(Boolean).join(" ")))
     ).sort((a, b) => {
       const dateA = Date.parse(a.lastUpdated || "") || 0;
       const dateB = Date.parse(b.lastUpdated || "") || 0;
@@ -475,7 +480,12 @@ const PreloadedQuestions = (() => {
     const difficulty = document.getElementById("preloaded-difficulty");
     const refresh = document.getElementById("preloaded-refresh");
     const sort = document.getElementById("preloaded-sort");
-    search?.addEventListener("input", event => { searchTerm = event.target.value; rerender(); });
+    let searchDebounce;
+    search?.addEventListener("input", event => {
+      searchTerm = event.target.value;
+      clearTimeout(searchDebounce);
+      searchDebounce = setTimeout(() => rerender(), 140);
+    });
     folderChips.forEach(button => button.addEventListener("click", () => { selectedFolder = button.dataset.seriesFolder; rerender(); }));
     difficulty?.addEventListener("change", event => { selectedDifficulty = event.target.value; rerender(); });
     sort?.addEventListener("change", event => { sortOrder = event.target.value; rerender(); });
