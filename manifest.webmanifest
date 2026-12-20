@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "quizly - Quiz Practice and Assessment",
-  "short_name": "quizly",
-  "description": "Browse, import, practice, and review quizzes with quizly.",
+  "name": "QuizForge - Quiz Practice and Assessment",
+  "short_name": "QuizForge",
+  "description": "Browse, import, practice, and review quizzes with QuizForge.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
