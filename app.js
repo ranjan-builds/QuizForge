@@ -51,6 +51,27 @@ const Utils = (() => {
     return copy;
   }
 
+  function normalizeSearchText(value) {
+    return String(value ?? "").normalize("NFKC").toLocaleLowerCase("hi")
+      .replace(/[़ًٌٍَُِّْٰ]/g, "").replace(/[ँं]/g, "n")
+      .replace(/[।॥]/g, " ").replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
+  }
+  function transliterateHindi(value) {
+    const chars=[...String(value ?? "").normalize("NFKC")];
+    const consonants={"क":"k","ख":"kh","ग":"g","घ":"gh","ङ":"ng","च":"ch","छ":"chh","ज":"j","झ":"jh","ञ":"ny","ट":"t","ठ":"th","ड":"d","ढ":"dh","ण":"n","त":"t","थ":"th","द":"d","ध":"dh","न":"n","प":"p","फ":"ph","ब":"b","भ":"bh","म":"m","य":"y","र":"r","ल":"l","व":"v","श":"sh","ष":"sh","स":"s","ह":"h","ड़":"r","ढ़":"rh","क़":"q","ख़":"kh","ग़":"gh","ज़":"z","फ़":"f"};
+    const vowels={"अ":"a","आ":"aa","इ":"i","ई":"ee","उ":"u","ऊ":"oo","ऋ":"ri","ए":"e","ऐ":"ai","ओ":"o","औ":"au"};
+    const matras={"ा":"a","ि":"i","ी":"ee","ु":"u","ू":"oo","ृ":"ri","े":"e","ै":"ai","ो":"o","ौ":"au","ॅ":"e","ॉ":"o"};
+    let out="";
+    for(let i=0;i<chars.length;i++){const ch=chars[i];if(consonants[ch]){out+=consonants[ch];const next=chars[i+1];if(matras[next]){out+=matras[next];i++;}else if(next==="्"){i++;}else out+="a";}else if(vowels[ch])out+=vowels[ch];else if(matras[ch])out+=matras[ch];else if(ch==="ं"||ch==="ँ")out+="n";else if(ch==="ः")out+="h";else if(ch!=="़"&&ch!=="्")out+=ch;}
+    return normalizeSearchText(out.replace(/a\b/g,""));
+  }
+  function searchMatches(query, fields) {
+    const normalized=normalizeSearchText(query);if(!normalized)return true;
+    const latinized=transliterateHindi(query);
+    const haystack=normalizeSearchText(fields)+" "+transliterateHindi(fields);
+    return [...new Set((normalized+" "+latinized).split(/\s+/).filter(Boolean))].every(term=>haystack.includes(term));
+  }
+
   // Non-blocking toast notifications
   function toast(message, type = "info") {
     const container = document.getElementById("toast-container");
@@ -299,6 +320,9 @@ const Utils = (() => {
     formatDuration,
     formatDate,
     shuffleArray,
+    normalizeSearchText,
+    transliterateHindi,
+    searchMatches,
     toast,
     openModal,
     closeModal,
@@ -330,6 +354,7 @@ const StorageService = (() => {
     MISTAKE_HISTORY_MIGRATED: "quizforge_mistake_history_migrated_v1",
     ACTIVE_SESSION: "quizforge_active_session_v1",
     ACTIVE_SESSION_QUIZ: "quizforge_active_session_quiz_v1",
+    CORRUPTED_QUIZZES: "quizforge_corrupted_quizzes_v1",
   };
 
   const DEFAULT_SETTINGS = {
@@ -547,8 +572,26 @@ const StorageService = (() => {
   }
 
   // Saved Quizzes
+  function inspectQuizRecord(quiz) {
+    if (!quiz || typeof quiz !== "object" || Array.isArray(quiz)) return "Quiz record is not an object.";
+    if (typeof quiz.title !== "string" || !quiz.title.trim()) return "Quiz title is missing.";
+    if (!Array.isArray(quiz.questions) || !quiz.questions.length) return "Questions array is missing or empty.";
+    for (let index=0; index<quiz.questions.length; index++) {
+      const question=quiz.questions[index];
+      if (!question || typeof question !== "object" || typeof question.question !== "string" || !question.question.trim()) return `Question ${index+1} is missing valid question text.`;
+      if (question.options !== undefined && (!Array.isArray(question.options) || question.options.length<2)) return `Question ${index+1} has an invalid options array.`;
+      if (Array.isArray(question.options) && question.options.some(option => typeof option !== "string" && (!option || typeof option !== "object" || typeof (option.label ?? option.text ?? option.value) !== "string"))) return `Question ${index+1} contains a malformed answer option.`;
+    }
+    return "";
+  }
+  function getCorruptedQuizzes(){return read(KEYS.CORRUPTED_QUIZZES,[]);}
   function getQuizzes() {
-    return read(KEYS.QUIZZES, []);
+    const raw=read(KEYS.QUIZZES,[]);
+    if(!Array.isArray(raw)){const existing=getCorruptedQuizzes();if(!existing.some(item=>item.id==="collection"))write(KEYS.CORRUPTED_QUIZZES,[...existing,{id:"collection",title:"Saved quiz collection",reason:"Saved quiz collection is not an array.",detectedAt:new Date().toISOString(),raw}]);return [];}
+    const valid=[],bad=[];
+    raw.forEach((quiz,index)=>{const reason=inspectQuizRecord(quiz);if(!reason)valid.push(quiz);else bad.push({id:quiz?.id||`corrupt-${index}`,title:quiz?.title||`Quiz record ${index+1}`,reason,detectedAt:new Date().toISOString(),raw:quiz});});
+    if(bad.length){const old=getCorruptedQuizzes(),known=new Set(old.map(item=>item.id));write(KEYS.CORRUPTED_QUIZZES,[...old,...bad.filter(item=>!known.has(item.id))]);write(KEYS.QUIZZES,valid);console.warn("[QuizForge] Corrupted saved quiz records quarantined.",bad);}
+    return valid;
   }
 
   function saveQuiz(quiz) {
@@ -789,6 +832,7 @@ const StorageService = (() => {
     getSettings,
     saveSettings,
     getQuizzes,
+    getCorruptedQuizzes,
     saveQuiz,
     deleteQuiz,
     getAttempts,
@@ -5369,22 +5413,41 @@ const App = (() => {
       </div>`;
   }
 
+  async function refreshStorageUsage() {
+    const label=document.getElementById("storage-usage-label"),detail=document.getElementById("storage-usage-detail"),bar=document.getElementById("storage-usage-bar");
+    if(!label||!detail||!bar)return;
+    try {
+      if(!navigator.storage?.estimate)throw new Error("unsupported");
+      const estimate=await navigator.storage.estimate(),usage=Number(estimate.usage||0),quota=Number(estimate.quota||0),pct=quota?Math.min(100,usage/quota*100):0;
+      const bytes=value=>value<1048576?(value/1024).toFixed(1)+" KB":(value/1048576).toFixed(2)+" MB";
+      label.textContent=quota?`${bytes(usage)} used · ${pct.toFixed(1)}%`:bytes(usage)+" used";
+      detail.textContent=quota?`Estimated site storage: ${bytes(usage)} of ${bytes(quota)}. This may include cached assets.`:"Browser-reported storage usage for this site.";
+      bar.style.width=pct+"%";bar.setAttribute("aria-valuenow",String(Math.round(pct)));
+    } catch(error){label.textContent="Unavailable";detail.textContent="This browser does not expose a storage quota estimate.";}
+  }
+
   function renderSavedQuizzesView() {
     const allQuizzes = StorageService.getQuizzes();
+    refreshStorageUsage();
     const subjects = ["ALL", ...new Set(allQuizzes.map((q) => q.subject))];
 
     const filtered = allQuizzes.filter((q) => {
       const matchesSubject =
         savedFilter.subject === "ALL" || q.subject === savedFilter.subject;
-      const matchesSearch =
-        !savedFilter.search ||
-        q.title.toLowerCase().includes(savedFilter.search.toLowerCase()) ||
-        q.subject.toLowerCase().includes(savedFilter.search.toLowerCase());
+      const searchable = [q.title,q.subject,q.topic,q.folder,q.language,...(Array.isArray(q.topics)?q.topics:[]),...(Array.isArray(q.questions)?q.questions.flatMap(item=>[item.question,item.explanation,...(Array.isArray(item.options)?item.options.map(option=>typeof option==="string"?option:option?.label||option?.text||option?.value||""):[])]):[])].filter(Boolean).join(" ");
+      const matchesSearch = Utils.searchMatches(savedFilter.search, searchable);
       return matchesSubject && matchesSearch;
     });
 
     return `
           <div class="space-y-5">
+            <div class="surface-card rounded-xl p-4 space-y-2">
+              <div class="flex items-center justify-between gap-3"><div class="flex items-center gap-2 text-xs font-semibold"><i data-lucide="hard-drive" class="w-4 h-4 text-indigo-400"></i>Browser storage</div><span id="storage-usage-label" class="text-[11px] text-muted-theme">Checking usage…</span></div>
+              <div class="h-2 rounded-full bg-zinc-500/15 overflow-hidden"><div id="storage-usage-bar" class="h-full rounded-full bg-indigo-500 transition-all" style="width:0%"></div></div>
+              <p id="storage-usage-detail" class="text-[10px] text-muted-theme">Usage estimate includes this website's browser data where supported.</p>
+              ${StorageService.getCorruptedQuizzes().length ? `<div class="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs"><strong>${StorageService.getCorruptedQuizzes().length} corrupted quiz record(s) detected.</strong><ul class="mt-1 text-muted-theme list-disc pl-4">${StorageService.getCorruptedQuizzes().slice(0,3).map(item=>`<li>${Utils.escapeHTML(item.title+": "+item.reason)}</li>`).join("")}</ul></div>` : ""}
+            </div>
+
             <!-- Toolbar -->
             <div class="surface-card rounded-xl p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
               <div class="flex flex-1 flex-col sm:flex-row gap-2.5">
@@ -5392,7 +5455,7 @@ const App = (() => {
                   type="text"
                   value="${Utils.escapeHTML(savedFilter.search)}"
                   oninput="App.setSavedSearch(this.value)"
-                  placeholder="Search saved quizzes..."
+                  placeholder="Search Hindi, English or Hinglish..."
                   class="px-3 py-2 rounded-lg surface-subtle text-xs sm:text-sm flex-1 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
                 <select onchange="App.setSavedSubject(this.value)" class="px-3 py-2 rounded-lg surface-subtle text-xs sm:text-sm">
@@ -6006,7 +6069,10 @@ const App = (() => {
     const reader = new FileReader();
     reader.onload = (e) => {
       try {
-        const parsed = validateImportedQuiz(JSON.parse(e.target.result));
+        let source;
+      try { source=JSON.parse(e.target.result); }
+      catch(parseError){throw new Error(`This quiz file is corrupted or contains invalid JSON: ${parseError.message}`);}
+      const parsed = validateImportedQuiz(source);
         if (StorageService.getQuizzes().some((item) => item.id === parsed.id)) parsed.id = Utils.generateId("quiz");
         StorageService.saveQuiz(parsed);
         renderCurrentView();
@@ -6033,9 +6099,11 @@ const App = (() => {
         !Array.isArray(parsed.questions) || parsed.questions.length === 0) {
       throw new Error("Invalid quiz JSON: expected an object with a non-empty questions array.");
     }
-    if (parsed.questions.some((q) => !q || typeof q !== "object" || typeof q.question !== "string" || !q.question.trim())) {
-      throw new Error("Each question must be an object with a non-empty question field.");
-    }
+    if (parsed.questions.some((q) => !q || typeof q !== "object" || typeof q.question !== "string" || !q.question.trim())) throw new Error("Corrupted quiz file: each question must contain non-empty question text.");
+    parsed.questions.forEach((question,index)=>{
+      if(question.options!==undefined&&(!Array.isArray(question.options)||question.options.length<2))throw new Error(`Corrupted quiz file: question ${index+1} has an invalid options array.`);
+      if(Array.isArray(question.options)&&question.options.some(option=>typeof option!=="string"&&(!option||typeof option!=="object"||typeof(option.label??option.text??option.value)!=="string")))throw new Error(`Corrupted quiz file: question ${index+1} contains a malformed option.`);
+    });
     const quiz = { ...parsed };
     quiz.title = getQuizGitHubTitle(quiz);
     quiz.subject = String(quiz.subject || "General").trim();
@@ -6050,7 +6118,10 @@ const App = (() => {
     try {
       const raw = document.getElementById("paste-quiz-json")?.value || "";
       if (!raw.trim()) throw new Error("Paste the quiz JSON first.");
-      const quiz = validateImportedQuiz(JSON.parse(raw));
+      let source;
+      try { source=JSON.parse(raw); }
+      catch(parseError){throw new Error(`Invalid or corrupted JSON: ${parseError.message}`);}
+      const quiz = validateImportedQuiz(source);
       if (StorageService.getQuizzes().some((item) => item.id === quiz.id)) {
         quiz.id = Utils.generateId("quiz");
       }
