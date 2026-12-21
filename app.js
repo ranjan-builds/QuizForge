@@ -13,15 +13,20 @@ const Utils = (() => {
   // Safely escape text to prevent XSS when building templates
   function escapeHTML(str) {
     if (str === null || str === undefined) return "";
-    // Quiz JSON may contain JSON-escaped MathJax delimiters (\\\\( ... \\\\)).
-    // Collapse only doubled delimiter slashes so MathJax receives valid TeX markers.
-    const normalized = String(str).replace(/\\\\(?=[()[\\]])/g, "\\");
-    return normalized
+    // Normalize JSON strings that contain double-escaped MathJax delimiters.
+    const normalized = String(str)
+      .replace(/\\\\\(/g, "\\(")
+      .replace(/\\\\\)/g, "\\)")
+      .replace(/\\\\\[/g, "\\[")
+      .replace(/\\\\\]/g, "\\]");
+    const escaped = normalized
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
+    // Support simple bold emphasis in question and option text.
+    return escaped.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
   }
 
   function formatDuration(seconds) {
