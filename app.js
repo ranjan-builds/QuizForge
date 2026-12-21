@@ -13,19 +13,27 @@ const Utils = (() => {
   // Safely escape text to prevent XSS when building templates
   function escapeHTML(str) {
     if (str === null || str === undefined) return "";
-    // Normalize JSON strings that contain double-escaped MathJax delimiters.
-    const normalized = String(str)
+    // JSON.parse treats an unescaped "\f" in "\frac" as a form-feed.
+    // Recover that common malformed JSON form, then normalize doubled delimiters.
+    let normalized = String(str)
+      .replace(/\u000crac(?=\s*\{)/g, "\\frac")
       .replace(/\\\\\(/g, "\\(")
       .replace(/\\\\\)/g, "\\)")
       .replace(/\\\\\[/g, "\\[")
       .replace(/\\\\\]/g, "\\]");
+
+    // Repair common shorthand entered in question banks: frac34 -> \frac{3}{4}.
+    normalized = normalized
+      .replace(/\bfrac(\d)(\d)\b/g, "\\frac{$1}{$2}")
+      .replace(/\bfrac\s*(\d+)\s*\/\s*(\d+)\b/g, "\\frac{$1}{$2}")
+      .replace(/\bfrac(?=\s*\{)/g, "\\frac");
+
     const escaped = normalized
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
-    // Support simple bold emphasis in question and option text.
     return escaped.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
   }
 
