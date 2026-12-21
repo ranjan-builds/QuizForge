@@ -9,17 +9,17 @@ All indexes are zero-based. A quiz contains a top-level `questions` array.
 - `fill_blank`: `correctText: string`, optional `acceptableAnswers: string[]`.
 - `true_false`: `options: ["True","False"]`, `correctAnswer: 0|1`.
 
-## Math and fractions
+## Standard math formatting (MathJax)
 
-MathJax is supported in question text, options, Assertion, Reason, hints and explanations.
+Quizly now uses standard MathJax TeX delimiters without custom fraction rewriting. Write valid LaTeX exactly as shown below.
 
-**JSON escaping rule: use exactly two backslashes (`\\`) in the JSON source wherever you need one LaTeX backslash.** JSON parsing turns the pair into one backslash for MathJax.
+**JSON rule:** JSON strings require every LaTeX backslash to be escaped. Therefore, use **two backslash characters** in the JSON file to represent one backslash after JSON parsing.
 
-- Inline math: `\\(\\frac{1}{2} + \\frac{1}{4}\\)`
-- Display math: `\\[\\frac{3}{4} = 0.75\\]`
-- Powers: `\\(x^{2}\\)`
-
-Standalone numeric fractions such as `1/2` are also automatically rendered as stacked fractions. To avoid ambiguity in dates, write dates with hyphens (for example, `21-12-2026`).
+- Inline math: `\\( ... \\)`
+- Display math: `\\[ ... \\]`
+- Fraction: `\\frac{1}{2}`
+- Power: `x^{2}`
+- Square root: `\\sqrt{9}`
 
 ### Complete fraction question example
 
@@ -27,16 +27,18 @@ Standalone numeric fractions such as `1/2` are also automatically rendered as st
 {
   "id": 94,
   "type": "single_select",
-  "question": "What is \\(\\frac{1}{2} + \\frac{1}{4}\\)?",
+  "question": "यदि \\(\\frac{1}{2} + \\frac{1}{4}\\) का मान निकालें, तो परिणाम क्या होगा?",
   "options": [
     "\\(\\frac{3}{4}\\)",
     "\\(\\frac{1}{4}\\)",
     "\\(\\frac{1}{2}\\)",
-    "1/4"
+    "\\(1\\)"
   ],
   "correctAnswer": 0,
-  "explanation": "Make the denominators equal: \\(\\frac{2}{4} + \\frac{1}{4} = \\frac{3}{4}\\)."
+  "explanation": "समान हर करने पर \\(\\frac{2}{4} + \\frac{1}{4} = \\frac{3}{4}\\)।"
 }
 ```
+
+**Do not** write `frac12`, `frac{1}{2}` without the leading backslash, or a single unescaped backslash in JSON. Do not rely on automatic conversion of plain `1/2`; use `\\(\\frac{1}{2}\\)` when you want a mathematical fraction.
 
 See `examples/mixed-question-types.json` for a complete quiz.
