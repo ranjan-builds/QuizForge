@@ -1,0 +1,103 @@
+{
+  "schemaVersion": "1.1",
+  "title": "Mixed question types – Mathematics",
+  "subject": "Mathematics",
+  "difficulty": "Medium",
+  "language": "English",
+  "config": {
+    "timerMinutes": 15,
+    "negativeMarking": false,
+    "negativeMarkValue": 0.25
+  },
+  "questions": [
+    {
+      "id": 1,
+      "type": "multi_select",
+      "question": "Which are prime numbers?",
+      "options": [
+        "2",
+        "9",
+        "11",
+        "15"
+      ],
+      "correctAnswers": [
+        0,
+        2
+      ],
+      "explanation": "2 and 11 have exactly two positive divisors.",
+      "topic": "Number System"
+    },
+    {
+      "id": 2,
+      "type": "matching",
+      "question": "Match each expression with its value.",
+      "pairs": [
+        {
+          "left": "2²",
+          "right": "4"
+        },
+        {
+          "left": "3²",
+          "right": "9"
+        },
+        {
+          "left": "5²",
+          "right": "25"
+        }
+      ],
+      "correctMapping": [
+        0,
+        1,
+        2
+      ],
+      "explanation": "Square each base.",
+      "topic": "Algebra"
+    },
+    {
+      "id": 3,
+      "type": "assertion_reason",
+      "question": "Read Assertion (A) and Reason (R).",
+      "assertion": "The sum of the interior angles of a triangle is 180°.",
+      "reason": "A triangle is a three-sided polygon in Euclidean geometry.",
+      "options": [
+        "Both A and R are true, and R explains A",
+        "Both A and R are true, but R does not explain A",
+        "A is true, but R is false",
+        "A is false, but R is true"
+      ],
+      "correctAnswer": 1,
+      "explanation": "Both statements are true, but the reason does not explain the angle-sum property.",
+      "topic": "Geometry"
+    },
+    {
+      "id": 4,
+      "type": "single_select",
+      "question": "Solve: \\\\(2x+5=17\\\\). What is \\\\(x\\\\)?",
+      "options": [
+        "5",
+        "6",
+        "7",
+        "8"
+      ],
+      "correctAnswer": 1,
+      "explanation": "\\\\(2x=12\\\\), so \\\\(x=6\\\\).",
+      "topic": "Algebra"
+    },
+    {
+      "id": 5,
+      "type": "single_select",
+      "question": "Evaluate \\\\(\\\\frac{3}{4}+\\\\frac{1}{2}\\\\).",
+      "options": [
+        "\\\\(1\\\\)",
+        "\\\\(\\\\frac{5}{4}\\\\)",
+        "\\\\(\\\\frac{3}{2}\\\\)",
+        "\\\\(\\\\frac{7}{4}\\\\)"
+      ],
+      "correctAnswer": 1,
+      "explanation": "\\\\(3/4+2/4=5/4\\\\).",
+      "topic": "Arithmetic"
+    }
+  ],
+  "createdAt": "2026-12-21T00:00:00.000Z",
+  "source": "manual"
+}
