@@ -589,6 +589,9 @@ const StorageService = (() => {
     for (let index=0; index<quiz.questions.length; index++) {
       const question=quiz.questions[index];
       if (!question || typeof question !== "object" || typeof question.question !== "string" || !question.question.trim()) return `Question ${index+1} is missing valid question text.`;
+      if(question.type==="assertion_reason"&&(!String(question.assertion||"").trim()||!String(question.reason||"").trim()||!Array.isArray(question.options)||question.options.length!==4||!Number.isInteger(Number(question.correctAnswer))||Number(question.correctAnswer)<0||Number(question.correctAnswer)>3))return `Question ${index+1} has invalid Assertion & Reason data.`;
+      if(question.type==="multi_select"&&(!Array.isArray(question.options)||question.options.length<2||!Array.isArray(question.correctAnswers)||!question.correctAnswers.length||question.correctAnswers.some(x=>!Number.isInteger(x)||x<0||x>=question.options.length)))return `Question ${index+1} has invalid Multi Select data.`;
+      if(question.type==="matching"&&(!Array.isArray(question.pairs)||question.pairs.length<2||!Array.isArray(question.correctMapping)||question.correctMapping.length!==question.pairs.length||question.correctMapping.some(x=>!Number.isInteger(x)||x<0||x>=question.pairs.length)))return `Question ${index+1} has invalid Match Following data.`;
       if (question.options !== undefined && (!Array.isArray(question.options) || question.options.length<2)) return `Question ${index+1} has an invalid options array.`;
       if (Array.isArray(question.options) && question.options.some(option => typeof option !== "string" && (!option || typeof option !== "object" || typeof (option.label ?? option.text ?? option.value) !== "string"))) return `Question ${index+1} contains a malformed answer option.`;
     }
@@ -879,7 +882,7 @@ const QuizUtils = (() => {
     }
     if (config.shuffleOptions) {
       prepared = prepared.map((q) => {
-        if (q.type === "single_select" || q.type === "true_false") {
+        if (q.type === "single_select" || q.type === "true_false" || q.type === "assertion_reason") {
           const correctVal = q.options[q.correctAnswer];
           const newOpts = Utils.shuffleArray(q.options);
           return { ...q, options: newOpts, correctAnswer: newOpts.indexOf(correctVal) };
@@ -3241,7 +3244,7 @@ const Multiplayer = (() => {
   }
 
   function answerLabel(question) {
-    if (question.type === "single_select" || question.type === "true_false")
+    if (question.type === "single_select" || question.type === "true_false" || question.type === "assertion_reason")
       return question.options[question.correctAnswer];
     if (question.type === "multi_select")
       return question.correctAnswers.map((idx) => question.options[idx]).join(", ");
@@ -3263,7 +3266,7 @@ const Multiplayer = (() => {
 
   function responseLabel(question, answer) {
     if (!hasResponse(question, answer)) return "Not answered";
-    if (question.type === "single_select" || question.type === "true_false")
+    if (question.type === "single_select" || question.type === "true_false" || question.type === "assertion_reason")
       return question.options[Number(answer)] || "Invalid response";
     if (question.type === "multi_select")
       return answer.map((index) => question.options[index]).filter(Boolean).join(", ");
@@ -3532,7 +3535,7 @@ const Multiplayer = (() => {
   }
 
   function renderGameControls(question, answer) {
-    if (question.type === "single_select" || question.type === "true_false") {
+    if (question.type === "single_select" || question.type === "true_false" || question.type === "assertion_reason") {
       return question.options.map((option, index) => {
         const selected = Number(answer) === index;
         return `<button onclick="Multiplayer.setSingleAnswer(${index})" class="multiplayer-answer-option w-full text-left p-3.5 rounded-xl border flex items-center gap-3 ${selected ? "is-selected" : "surface-subtle"}"><span class="multiplayer-answer-marker w-7 h-7 rounded-lg flex items-center justify-center text-xs font-mono ${selected ? "is-selected" : "border border-theme text-muted-theme"}">${String.fromCharCode(65 + index)}</span><span class="text-sm">${Utils.escapeHTML(option)}</span></button>`;
@@ -3855,7 +3858,7 @@ const ResultsEngine = (() => {
   function isQuestionCorrect(q, userAnswer) {
     if (userAnswer === undefined || userAnswer === null) return false;
 
-    if (q.type === "single_select" || q.type === "true_false") {
+    if (q.type === "single_select" || q.type === "true_false" || q.type === "assertion_reason") {
       return Number(userAnswer) === Number(q.correctAnswer);
     }
 
@@ -4353,7 +4356,7 @@ const App = (() => {
   let bankFilter = { search: "", subject: "ALL", difficulty: "ALL" };
   let mistakesFilter = { search: "", subject: "ALL" };
   let manualBuilder = null;
-  function createManualBuilderQuestion() { return { question: "", options: ["", "", "", ""], correctAnswer: 0, explanation: "" }; }
+  function createManualBuilderQuestion() { return { type:"single_select",question:"",assertion:"",reason:"",options:["","","",""],correctAnswer:0,correctAnswers:[0],pairs:[{left:"",right:""},{left:"",right:""},{left:"",right:""},{left:"",right:""}],correctMapping:[0,1,2,3],explanation:"" }; }
   function resetManualBuilder() { manualBuilder = { title: "", subject: "", difficulty: "Medium", language: "Hindi", timerMinutes: 10, negativeMarking: false, negativeMarkValue: 0.25, questions: [createManualBuilderQuestion()] }; }
 
   const ROUTE_META = {
@@ -4524,6 +4527,7 @@ const App = (() => {
     }
 
     if (window.lucide) lucide.createIcons();
+    if(window.MathJax?.typesetPromise)window.MathJax.typesetPromise([main]).catch(error=>console.warn("MathJax typesetting failed:",error));
   }
 
   // ------------------------------------------------------------------------
@@ -4950,7 +4954,7 @@ const App = (() => {
   }
 
   function renderQuestionControls(q, userAns, showInstant = false) {
-    if (q.type === "single_select" || q.type === "true_false") {
+    if (q.type === "single_select" || q.type === "true_false" || q.type === "assertion_reason") {
       return q.options
         .map((opt, idx) => {
           const selected = Number(userAns) === idx;
@@ -5314,7 +5318,7 @@ const App = (() => {
   }
 
   function renderReviewAnswerComparison(q, userAnswer) {
-    if (q.type === "single_select" || q.type === "true_false") {
+    if (q.type === "single_select" || q.type === "true_false" || q.type === "assertion_reason") {
       return `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
             ${q.options
               .map((opt, idx) => {
@@ -5392,35 +5396,36 @@ const App = (() => {
   // ------------------------------------------------------------------------
 
   function renderManualQuizBuilderView() {
-    if (!manualBuilder) resetManualBuilder();
-    const b = manualBuilder;
-    return `
-      <div class="max-w-4xl mx-auto space-y-5 pb-8">
-        <div class="surface-card rounded-2xl p-4 sm:p-6 space-y-4">
-          <div><h2 class="text-base font-bold">Quiz details</h2><p class="text-xs text-muted-theme mt-1">Set up your test before adding questions.</p></div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label class="block text-xs font-semibold space-y-1.5"><span>Quiz name *</span><input id="builder-title" lang="hi" inputmode="text" autocomplete="off" spellcheck="false" value="${Utils.escapeHTML(b.title)}" oninput="App.updateManualQuizField('title', this.value)" placeholder="e.g. Indian Geography Test" class="w-full px-3 py-2.5 rounded-xl surface-subtle border border-theme text-sm" /></label>
-            <label class="block text-xs font-semibold space-y-1.5"><span>Subject *</span><input lang="hi" inputmode="text" autocomplete="off" spellcheck="false" value="${Utils.escapeHTML(b.subject)}" oninput="App.updateManualQuizField('subject', this.value)" placeholder="e.g. General Knowledge" class="w-full px-3 py-2.5 rounded-xl surface-subtle border border-theme text-sm" /></label>
-            <label class="block text-xs font-semibold space-y-1.5"><span>Difficulty</span><select onchange="App.updateManualQuizField('difficulty', this.value)" class="w-full px-3 py-2.5 rounded-xl surface-subtle border border-theme text-sm">${["Easy","Medium","Hard"].map(x=>`<option value="${x}" ${b.difficulty===x?"selected":""}>${x}</option>`).join("")}</select></label>
-            <label class="block text-xs font-semibold space-y-1.5"><span>Language</span><select onchange="App.updateManualQuizField('language', this.value)" class="w-full px-3 py-2.5 rounded-xl surface-subtle border border-theme text-sm">${["Hindi","English","Hinglish"].map(x=>`<option value="${x}" ${b.language===x?"selected":""}>${x}</option>`).join("")}</select></label>
-            <label class="block text-xs font-semibold space-y-1.5"><span>Timer (minutes; 0 = no timer)</span><input type="number" min="0" max="600" step="1" value="${b.timerMinutes}" onchange="App.updateManualQuizField('timerMinutes', this.value)" class="w-full px-3 py-2.5 rounded-xl surface-subtle border border-theme text-sm" /></label>
-            <div class="rounded-xl surface-subtle border border-theme p-3 space-y-2"><label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" ${b.negativeMarking?"checked":""} onchange="App.updateManualQuizField('negativeMarking', this.checked)" class="accent-indigo-500" />Enable negative marking</label><label class="block text-xs space-y-1"><span class="text-muted-theme">Deduction per incorrect answer</span><input type="number" min="0" max="10" step="0.05" value="${b.negativeMarkValue}" ${b.negativeMarking?"":"disabled"} onchange="App.updateManualQuizField('negativeMarkValue', this.value)" class="w-full px-3 py-2 rounded-lg surface-card border border-theme text-sm disabled:opacity-40" /></label></div>
-          </div>
-        </div>
-        <div class="space-y-4">
-          <div class="flex items-center justify-between"><div><h2 class="text-base font-bold">Questions</h2><p class="text-xs text-muted-theme mt-1">Four options and one correct answer per question.</p></div><span class="text-[11px] text-muted-theme">${b.questions.length} / 200</span></div>
-          ${b.questions.map((q,index)=>`
-            <section class="surface-card rounded-2xl p-4 sm:p-5 space-y-4">
-              <div class="flex items-center justify-between"><h3 class="text-sm font-bold">Question ${index+1}</h3><button type="button" onclick="App.removeManualBuilderQuestion(${index})" ${b.questions.length===1?"disabled":""} class="px-3 py-1.5 rounded-full text-xs font-semibold text-rose-400 bg-rose-500/10 disabled:opacity-30">Remove</button></div>
-              <label class="block text-xs font-semibold space-y-1.5"><span>Question text *</span><textarea rows="2" lang="hi" inputmode="text" autocomplete="off" spellcheck="false" oninput="App.updateManualQuestion(${index}, 'question', this.value)" placeholder="Type in Hindi or English..." class="w-full px-3 py-2.5 rounded-xl surface-subtle border border-theme text-sm resize-y">${Utils.escapeHTML(q.question)}</textarea></label>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${q.options.map((opt,j)=>`<label class="block text-xs font-semibold space-y-1.5"><span>Option ${String.fromCharCode(65+j)} *</span><input lang="hi" inputmode="text" autocomplete="off" spellcheck="false" value="${Utils.escapeHTML(opt)}" oninput="App.updateManualOption(${index}, ${j}, this.value)" placeholder="Enter option ${String.fromCharCode(65+j)}" class="w-full px-3 py-2.5 rounded-xl surface-subtle border border-theme text-sm" /></label>`).join("")}</div>
-              <label class="block text-xs font-semibold space-y-1.5"><span>Correct answer</span><select onchange="App.updateManualQuestion(${index}, 'correctAnswer', this.value)" class="w-full sm:max-w-xs px-3 py-2.5 rounded-xl surface-subtle border border-theme text-sm">${q.options.map((_,j)=>`<option value="${j}" ${Number(q.correctAnswer)===j?"selected":""}>Option ${String.fromCharCode(65+j)}</option>`).join("")}</select></label>
-              <label class="block text-xs font-semibold space-y-1.5"><span>Explanation <span class="font-normal text-muted-theme">(optional)</span></span><textarea rows="2" lang="hi" inputmode="text" autocomplete="off" spellcheck="false" oninput="App.updateManualQuestion(${index}, 'explanation', this.value)" placeholder="Explain why this answer is correct..." class="w-full px-3 py-2.5 rounded-xl surface-subtle border border-theme text-sm resize-y">${Utils.escapeHTML(q.explanation)}</textarea></label>
-            </section>`).join("")}
-          <button type="button" onclick="App.addManualBuilderQuestion()" ${b.questions.length>=200?"disabled":""} class="w-full flex items-center justify-center gap-2 px-4 py-3.5 rounded-2xl border-2 border-dashed border-indigo-500/40 bg-indigo-500/5 hover:bg-indigo-500/10 text-indigo-400 font-bold text-sm disabled:opacity-40"><i data-lucide="plus-circle" class="w-4 h-4"></i>Add more questions</button>
-          <div class="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-2"><button type="button" onclick="App.navigate('saved')" class="px-5 py-3 rounded-xl border border-theme text-sm font-semibold">Cancel</button><button type="button" onclick="App.saveManualQuiz()" class="px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold"><i data-lucide="save" class="w-4 h-4 inline-block mr-1"></i>Save to Saved Quizzes</button></div>
-        </div>
-      </div>`;
+    if(!manualBuilder)resetManualBuilder();const state=manualBuilder;
+    const kinds={single_select:"Single Choice",multi_select:"Multi Select",matching:"Match Following",assertion_reason:"Assertion & Reason"};
+    return \`<div class="max-w-4xl mx-auto space-y-5 pb-8">
+      <div class="surface-card rounded-2xl p-4 space-y-3"><h2 class="font-bold">Quiz details</h2>
+      <div class="grid sm:grid-cols-2 gap-3">
+      <label class="text-xs">Quiz name *<input id="builder-title" value="${Utils.escapeHTML(state.title)}" oninput="App.updateManualQuizField('title',this.value)" class="w-full mt-1 p-2.5 rounded-xl surface-subtle border border-theme"/></label>
+      <label class="text-xs">Subject *<input value="${Utils.escapeHTML(state.subject)}" oninput="App.updateManualQuizField('subject',this.value)" class="w-full mt-1 p-2.5 rounded-xl surface-subtle border border-theme"/></label>
+      <label class="text-xs">Difficulty<select onchange="App.updateManualQuizField('difficulty',this.value)" class="w-full mt-1 p-2.5 rounded-xl surface-subtle border border-theme">${["Easy","Medium","Hard"].map(v=>\`<option ${state.difficulty===v?"selected":""}>${v}</option>\`).join("")}</select></label>
+      <label class="text-xs">Language<select onchange="App.updateManualQuizField('language',this.value)" class="w-full mt-1 p-2.5 rounded-xl surface-subtle border border-theme">${["Hindi","English","Hinglish"].map(v=>\`<option ${state.language===v?"selected":""}>${v}</option>\`).join("")}</select></label></div></div>
+      <div class="flex justify-between"><h2 class="font-bold">Questions</h2><span class="text-xs text-muted-theme">${state.questions.length}/200</span></div>
+      ${state.questions.map((q,i)=>\`<section class="surface-card rounded-2xl p-4 space-y-3">
+        <div class="flex justify-between"><b class="text-sm">Question ${i+1}</b><button onclick="App.removeManualBuilderQuestion(${i})" class="text-xs text-rose-400">Remove</button></div>
+        <label class="block text-xs">Question type<select onchange="App.updateManualQuestion(${i},'type',this.value);App.renderCurrentView()" class="w-full mt-1 p-2 rounded-xl surface-subtle border border-theme">${Object.entries(kinds).map(([v,n])=>\`<option value="${v}" ${(q.type||"single_select")===v?"selected":""}>${n}</option>\`).join("")}</select></label>
+        <label class="block text-xs">Question text<textarea rows="2" oninput="App.updateManualQuestion(${i},'question',this.value)" class="w-full mt-1 p-2 rounded-xl surface-subtle border border-theme">${Utils.escapeHTML(q.question)}</textarea></label>
+        ${q.type==="assertion_reason"?\`
+          <label class="block text-xs">Assertion (A)<textarea oninput="App.updateManualQuestion(${i},'assertion',this.value)" class="w-full mt-1 p-2 rounded-xl surface-subtle border border-theme">${Utils.escapeHTML(q.assertion||"")}</textarea></label>
+          <label class="block text-xs">Reason (R)<textarea oninput="App.updateManualQuestion(${i},'reason',this.value)" class="w-full mt-1 p-2 rounded-xl surface-subtle border border-theme">${Utils.escapeHTML(q.reason||"")}</textarea></label>
+          <label class="block text-xs">Correct choice<select onchange="App.updateManualQuestion(${i},'correctAnswer',this.value)" class="w-full mt-1 p-2 rounded-xl surface-subtle border border-theme">${["Both A and R are true, and R explains A","Both A and R are true, but R does not explain A","A is true, but R is false","A is false, but R is true"].map((v,j)=>\`<option value="${j}" ${Number(q.correctAnswer)===j?"selected":""}>${String.fromCharCode(65+j)}. ${v}</option>\`).join("")}</select></label>
+        \`:q.type==="matching"?\`
+          ${q.pairs.map((p,j)=>\`<div class="grid sm:grid-cols-3 gap-2"><input value="${Utils.escapeHTML(p.left)}" placeholder="Left ${j+1}" oninput="App.updateManualPair(${i},${j},'left',this.value)" class="min-w-0 p-2 rounded-lg surface-subtle border border-theme text-xs"/><input value="${Utils.escapeHTML(p.right)}" placeholder="Right ${j+1}" oninput="App.updateManualPair(${i},${j},'right',this.value)" class="min-w-0 p-2 rounded-lg surface-subtle border border-theme text-xs"/><select onchange="App.updateManualMapping(${i},${j},this.value)" class="p-2 rounded-lg surface-subtle border border-theme text-xs">${q.pairs.map((_,k)=>\`<option value="${k}" ${Number(q.correctMapping?.[j])===k?"selected":""}>Match ${k+1}</option>\`).join("")}</select></div>\`).join("")}
+        \`:\`
+          <div class="grid sm:grid-cols-2 gap-2">${q.options.map((v,j)=>\`<label class="text-xs">Option ${String.fromCharCode(65+j)}<input value="${Utils.escapeHTML(v)}" oninput="App.updateManualOption(${i},${j},this.value)" class="w-full mt-1 p-2 rounded-lg surface-subtle border border-theme"/></label>\`).join("")}</div>
+          ${q.type==="multi_select"?\`<div class="text-xs font-semibold">Correct options: ${q.options.map((_,j)=>\`<label class="inline-flex gap-1 mr-3 mt-2"><input type="checkbox" ${(q.correctAnswers||[]).includes(j)?"checked":""} onchange="App.updateManualCorrectMulti(${i},${j},this.checked)"/>${String.fromCharCode(65+j)}</label>\`).join("")}</div>\`:\`<label class="text-xs">Correct answer<select onchange="App.updateManualQuestion(${i},'correctAnswer',this.value)" class="w-full mt-1 p-2 rounded-lg surface-subtle border border-theme">${q.options.map((_,j)=>\`<option value="${j}" ${Number(q.correctAnswer)===j?"selected":""}>Option ${j+1}</option>\`).join("")}</select></label>\`}
+        \`}
+        <label class="block text-xs">Explanation<textarea rows="2" oninput="App.updateManualQuestion(${i},'explanation',this.value)" class="w-full mt-1 p-2 rounded-xl surface-subtle border border-theme">${Utils.escapeHTML(q.explanation||"")}</textarea></label>
+      </section>\`).join("")}
+      <p class="text-xs text-muted-theme">Maths: inline \\\\(x^2\\\\), display \\\\[...\\\\].</p>
+      <button onclick="App.addManualBuilderQuestion()" class="w-full p-3 rounded-xl border border-dashed border-indigo-500/40 text-indigo-400 font-bold">＋ Add question</button>
+      <div class="flex justify-end gap-2"><button onclick="App.navigate('saved')" class="px-4 py-3 rounded-xl border border-theme">Cancel</button><button onclick="App.saveManualQuiz()" class="px-4 py-3 rounded-xl bg-indigo-600 text-white font-bold">Save Quiz</button></div>
+    </div>\`;
   }
 
   async function refreshStorageUsage() {
@@ -6369,9 +6374,10 @@ const App = (() => {
     else if (field === "negativeMarkValue") manualBuilder.negativeMarkValue = Math.max(0, Math.min(10, Number(value) || 0));
     else manualBuilder[field] = value;
   }
-  function updateManualQuestion(index, field, value) {
-    if (manualBuilder?.questions[index]) manualBuilder.questions[index][field] = field === "correctAnswer" ? Number(value) : value;
-  }
+  function updateManualQuestion(index,field,value){if(manualBuilder?.questions[index])manualBuilder.questions[index][field]=field==="correctAnswer"?Number(value):value;}
+  function updateManualPair(i,j,field,value){const q=manualBuilder?.questions[i];if(q?.pairs?.[j])q.pairs[j][field]=value;}
+  function updateManualMapping(i,j,value){const q=manualBuilder?.questions[i];if(q?.correctMapping)q.correctMapping[j]=Number(value);}
+  function updateManualCorrectMulti(i,j,checked){const q=manualBuilder?.questions[i];if(!q)return;const s=new Set(q.correctAnswers||[]);if(checked)s.add(j);else s.delete(j);q.correctAnswers=[...s].sort((x,y)=>x-y);}
   function updateManualOption(index, optionIndex, value) {
     if (manualBuilder?.questions[index] && optionIndex >= 0 && optionIndex < 4) manualBuilder.questions[index].options[optionIndex] = value;
   }
@@ -6392,15 +6398,10 @@ const App = (() => {
     const b=manualBuilder, title=String(b.title||"").trim(), subject=String(b.subject||"").trim();
     if (!title) { Utils.toast("Enter a quiz name.","warning"); document.getElementById("builder-title")?.focus(); return; }
     if (!subject) { Utils.toast("Enter a subject.","warning"); return; }
-    for (let i=0;i<b.questions.length;i++) {
-      const q=b.questions[i];
-      if (!String(q.question||"").trim()) { Utils.toast("Enter text for Question "+(i+1)+".","warning"); return; }
-      const empty=q.options.findIndex(x=>!String(x||"").trim());
-      if (empty>=0) { Utils.toast("Complete Option "+String.fromCharCode(65+empty)+" in Question "+(i+1)+".","warning"); return; }
-    }
+    for(let i=0;i<b.questions.length;i++){const q=b.questions[i],t=q.type||"single_select";if(!String(q.question||"").trim()){Utils.toast("Enter question text for Question "+(i+1),"warning");return;}if(t==="assertion_reason"&&(!String(q.assertion||"").trim()||!String(q.reason||"").trim())){Utils.toast("Complete Assertion and Reason for Question "+(i+1),"warning");return;}if(t==="matching"&&q.pairs.some(p=>!String(p.left||"").trim()||!String(p.right||"").trim())){Utils.toast("Complete both matching columns for Question "+(i+1),"warning");return;}if(t==="multi_select"&&!(q.correctAnswers||[]).length){Utils.toast("Select at least one correct option for Question "+(i+1),"warning");return;}if(t!=="matching"&&t!=="assertion_reason"&&q.options.some(x=>!String(x||"").trim())){Utils.toast("Complete all options for Question "+(i+1),"warning");return;}}
     const quiz={
-      id:Utils.generateId("manual_quiz"), title, subject, difficulty:b.difficulty, language:b.language,
-      questions:b.questions.map((q,i)=>({id:i+1,type:"single_select",question:String(q.question).trim(),options:q.options.map(x=>String(x).trim()),correctAnswer:Number(q.correctAnswer),explanation:String(q.explanation||"").trim(),topic:subject,difficulty:b.difficulty})),
+      id:Utils.generateId("manual_quiz"),title,subject,difficulty:b.difficulty,language:b.language,
+      questions:b.questions.map((q,i)=>({id:i+1,type:q.type||"single_select",question:String(q.question).trim(),...(q.type==="assertion_reason"?{assertion:String(q.assertion).trim(),reason:String(q.reason).trim(),options:["Both A and R are true, and R explains A","Both A and R are true, but R does not explain A","A is true, but R is false","A is false, but R is true"],correctAnswer:Number(q.correctAnswer)}:q.type==="matching"?{pairs:q.pairs.map(p=>({left:String(p.left).trim(),right:String(p.right).trim()})),correctMapping:q.correctMapping.map(Number)}:{options:q.options.map(x=>String(x).trim()),...(q.type==="multi_select"?{correctAnswers:q.correctAnswers.map(Number)}:{correctAnswer:Number(q.correctAnswer)})}),explanation:String(q.explanation||"").trim(),topic:subject,difficulty:b.difficulty})),
       config:{timerMinutes:Math.max(0,Number(b.timerMinutes)||0),negativeMarking:Boolean(b.negativeMarking),negativeMarkValue:Math.max(0,Number(b.negativeMarkValue)||0)},
       createdAt:new Date().toISOString(), source:"manual"
     };
