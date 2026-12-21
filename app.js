@@ -893,9 +893,15 @@ const QuizUtils = (() => {
           const newAns = correctVals.map((value) => newOpts.indexOf(value)).sort((a, b) => a - b);
           return { ...q, options: newOpts, correctAnswers: newAns };
         }
-        if (q.type === "matching" && Array.isArray(q.shuffledRight)) {
-          const newRight = Utils.shuffleArray(q.shuffledRight);
-          const newMapping = (q.correctMapping || []).map((oldIndex) => newRight.indexOf(q.shuffledRight[oldIndex]));
+        if (q.type === "matching") {
+          const baseRight = Array.isArray(q.shuffledRight) && q.shuffledRight.length
+            ? [...q.shuffledRight]
+            : (q.pairs || []).map(pair => pair.right);
+          const originalMapping = Array.isArray(q.correctMapping)
+            ? q.correctMapping
+            : baseRight.map((_, index) => index);
+          const newRight = config.shuffleOptions ? Utils.shuffleArray(baseRight) : baseRight;
+          const newMapping = originalMapping.map(oldIndex => newRight.indexOf(baseRight[oldIndex]));
           return { ...q, shuffledRight: newRight, correctMapping: newMapping };
         }
         return q;
