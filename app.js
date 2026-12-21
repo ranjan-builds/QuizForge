@@ -13,7 +13,10 @@ const Utils = (() => {
   // Safely escape text to prevent XSS when building templates
   function escapeHTML(str) {
     if (str === null || str === undefined) return "";
-    return String(str)
+    // Quiz JSON may contain JSON-escaped MathJax delimiters (\\\\( ... \\\\)).
+    // Collapse only doubled delimiter slashes so MathJax receives valid TeX markers.
+    const normalized = String(str).replace(/\\\\(?=[()[\\]])/g, "\\");
+    return normalized
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
@@ -4491,6 +4494,9 @@ const App = (() => {
   function renderCurrentView() {
     const main = document.getElementById("app-main");
     if (!main) return;
+
+    // Clear MathJax's cached nodes before replacing dynamic quiz content.
+    if (window.MathJax?.typesetClear) window.MathJax.typesetClear([main]);
 
     switch (currentRoute) {
       case "dashboard":
