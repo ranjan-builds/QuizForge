@@ -894,15 +894,14 @@ const QuizUtils = (() => {
           return { ...q, options: newOpts, correctAnswers: newAns };
         }
         if (q.type === "matching") {
-          const baseRight = Array.isArray(q.shuffledRight) && q.shuffledRight.length
-            ? [...q.shuffledRight]
-            : (q.pairs || []).map(pair => pair.right);
-          const originalMapping = Array.isArray(q.correctMapping)
-            ? q.correctMapping
-            : baseRight.map((_, index) => index);
-          const newRight = config.shuffleOptions ? Utils.shuffleArray(baseRight) : baseRight;
+          const pairs = Array.isArray(q.pairs) ? q.pairs : [];
+          const baseRight = pairs.map(pair => String(pair?.right ?? ""));
+          const originalMapping = Array.isArray(q.correctMapping) && q.correctMapping.length === pairs.length
+            ? q.correctMapping.map(Number)
+            : pairs.map((_, index) => index);
+          const newRight = config.shuffleOptions ? Utils.shuffleArray(baseRight) : [...baseRight];
           const newMapping = originalMapping.map(oldIndex => newRight.indexOf(baseRight[oldIndex]));
-          return { ...q, shuffledRight: newRight, correctMapping: newMapping };
+          return { ...q, pairs, shuffledRight: newRight, correctMapping: newMapping };
         }
         return q;
       });
@@ -1110,9 +1109,11 @@ const QuizEngine = (() => {
   function setMatchingAnswer(leftIdx, rightIdxValue) {
     if (!state || state.isPaused) return;
     const q = state.quiz.questions[state.currentIndex];
+    const pairCount = Array.isArray(q?.pairs) ? q.pairs.length : 0;
+    if (!pairCount) { Utils.toast("This matching question has incomplete pair data.", "warning"); return; }
     const curr = Array.isArray(state.answers[state.currentIndex])
       ? [...state.answers[state.currentIndex]]
-      : new Array(q.pairs.length).fill(null);
+      : new Array(pairCount).fill(null);
     curr[leftIdx] = rightIdxValue === "" ? null : Number(rightIdxValue);
     state.answers[state.currentIndex] = curr;
     if (
@@ -5065,22 +5066,26 @@ const App = (() => {
     }
 
     if (q.type === "matching") {
+      const pairs = Array.isArray(q.pairs) ? q.pairs : [];
+      const rightOptions = Array.isArray(q.shuffledRight) ? q.shuffledRight : pairs.map(pair => pair.right);
+      const correctMapping = Array.isArray(q.correctMapping) ? q.correctMapping : pairs.map((_, index) => index);
+      if (!pairs.length || !rightOptions.length) return '<p class="text-xs text-rose-400">This matching question has incomplete pair data. Please edit or re-import the quiz.</p>';
       const currentMatches = Array.isArray(userAns) ? userAns : [];
       return `
             <div class="space-y-2.5">
               <p class="text-xs text-muted-theme">Match each item on the left with its corresponding option on the right:</p>
-              ${q.pairs
+              ${pairs
                 .map(
                   (pair, leftIdx) => {
                     const selectedRight = Number(currentMatches[leftIdx]);
                     const isCorrectMatch =
                       showInstant &&
                       currentMatches[leftIdx] !== null &&
-                      selectedRight === Number(q.correctMapping[leftIdx]);
+                      selectedRight === Number(correctMapping[leftIdx]);
                     const isIncorrectMatch =
                       showInstant &&
                       currentMatches[leftIdx] !== null &&
-                      selectedRight !== Number(q.correctMapping[leftIdx]);
+                      selectedRight !== Number(correctMapping[leftIdx]);
                     const matchStateClass = isCorrectMatch
                       ? "border-emerald-500 bg-emerald-500/10"
                       : isIncorrectMatch
@@ -5091,7 +5096,7 @@ const App = (() => {
                   <div class="text-sm font-medium">${leftIdx + 1}. ${Utils.escapeHTML(pair.left)}</div>
                   <select onchange="QuizEngine.setMatchingAnswer(${leftIdx}, this.value)" class="w-full px-3 py-2 rounded-lg surface-card border border-theme text-xs sm:text-sm">
                     <option value="">-- Select Match --</option>
-                    ${q.shuffledRight
+                    ${rightOptions
                       .map(
                         (rText, rIdx) =>
                           `<option value="${rIdx}" ${Number(currentMatches[leftIdx]) === rIdx && currentMatches[leftIdx] !== null ? "selected" : ""}>${Utils.escapeHTML(rText)}</option>`,
