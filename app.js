@@ -3500,6 +3500,7 @@ const Multiplayer = (() => {
         <section class="multiplayer-game-main surface-card rounded-xl p-5 sm:p-7 space-y-6">
           <div class="flex flex-wrap items-center justify-between gap-2"><span class="px-2 py-1 rounded surface-subtle text-[11px] uppercase font-mono">${Utils.escapeHTML(question.type.replace("_", " "))}</span><span class="text-xs text-muted-theme">${Utils.escapeHTML(question.topic || "")}</span></div>
           <h3 class="multiplayer-question-text text-base sm:text-lg font-medium leading-relaxed"><span class="multiplayer-accent-text font-mono mr-2">Q${gameIndex + 1}.</span>${Utils.escapeHTML(question.question)}</h3>
+          ${question.type==="assertion_reason"?`<div class="rounded-xl border border-theme surface-subtle p-3 text-sm space-y-2"><p><b class="text-indigo-400">Assertion (A):</b> ${Utils.escapeHTML(question.assertion||"")}</p><p><b class="text-indigo-400">Reason (R):</b> ${Utils.escapeHTML(question.reason||"")}</p></div>`:""}
           <div class="space-y-2.5">${isSpectator ? '<p class="p-4 rounded-xl surface-subtle text-center text-sm text-muted-theme">Spectator mode — answers are hidden.</p>' : isPaused ? '<p class="p-4 rounded-xl surface-subtle text-center text-sm text-muted-theme" role="status">Answering is paused until the quiz resumes.</p>' : renderGameControls(question, answer)}</div>
           <div class="multiplayer-action-row pt-4 border-t border-theme" role="group" aria-label="Question navigation"><button type="button" aria-label="Previous question" onclick="Multiplayer.goToQuestion(${gameIndex - 1})" ${gameIndex === 0 ? "disabled" : ""} class="px-3.5 py-2 rounded-lg text-xs border border-theme disabled:opacity-40">Previous</button>${gameIndex === quiz.questions.length - 1 ? (role === "host" ? `<button type="button" onclick="Multiplayer.finishQuiz()" class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">End Quiz</button>` : `<span class="px-3.5 py-2 rounded-lg text-xs text-muted-theme">Waiting for host to end quiz</span>`) : `<button type="button" aria-label="Next question" onclick="Multiplayer.goToQuestion(${gameIndex + 1})" class="multiplayer-accent-button px-3.5 py-2 rounded-lg text-xs">Next</button>`}</div>
         </section>
@@ -4837,6 +4838,7 @@ const App = (() => {
                           <span class="text-indigo-400 font-mono mr-1.5">Q${currentIndex + 1}.</span>
                           ${Utils.escapeHTML(q.question)}
                         </div>
+                        ${q.type==="assertion_reason"?`<div class="rounded-xl border border-theme surface-subtle p-3 text-sm space-y-2"><p><b class="text-indigo-400">Assertion (A):</b> ${Utils.escapeHTML(q.assertion||"")}</p><p><b class="text-indigo-400">Reason (R):</b> ${Utils.escapeHTML(q.reason||"")}</p></div>`:""}
 
                         ${
                           hintVisible[currentIndex] && q.hint
@@ -5398,34 +5400,34 @@ const App = (() => {
   function renderManualQuizBuilderView() {
     if(!manualBuilder)resetManualBuilder();const state=manualBuilder;
     const kinds={single_select:"Single Choice",multi_select:"Multi Select",matching:"Match Following",assertion_reason:"Assertion & Reason"};
-    return \`<div class="max-w-4xl mx-auto space-y-5 pb-8">
+    return `<div class="max-w-4xl mx-auto space-y-5 pb-8">
       <div class="surface-card rounded-2xl p-4 space-y-3"><h2 class="font-bold">Quiz details</h2>
       <div class="grid sm:grid-cols-2 gap-3">
       <label class="text-xs">Quiz name *<input id="builder-title" value="${Utils.escapeHTML(state.title)}" oninput="App.updateManualQuizField('title',this.value)" class="w-full mt-1 p-2.5 rounded-xl surface-subtle border border-theme"/></label>
       <label class="text-xs">Subject *<input value="${Utils.escapeHTML(state.subject)}" oninput="App.updateManualQuizField('subject',this.value)" class="w-full mt-1 p-2.5 rounded-xl surface-subtle border border-theme"/></label>
-      <label class="text-xs">Difficulty<select onchange="App.updateManualQuizField('difficulty',this.value)" class="w-full mt-1 p-2.5 rounded-xl surface-subtle border border-theme">${["Easy","Medium","Hard"].map(v=>\`<option ${state.difficulty===v?"selected":""}>${v}</option>\`).join("")}</select></label>
-      <label class="text-xs">Language<select onchange="App.updateManualQuizField('language',this.value)" class="w-full mt-1 p-2.5 rounded-xl surface-subtle border border-theme">${["Hindi","English","Hinglish"].map(v=>\`<option ${state.language===v?"selected":""}>${v}</option>\`).join("")}</select></label></div></div>
+      <label class="text-xs">Difficulty<select onchange="App.updateManualQuizField('difficulty',this.value)" class="w-full mt-1 p-2.5 rounded-xl surface-subtle border border-theme">${["Easy","Medium","Hard"].map(v=>`<option ${state.difficulty===v?"selected":""}>${v}</option>`).join("")}</select></label>
+      <label class="text-xs">Language<select onchange="App.updateManualQuizField('language',this.value)" class="w-full mt-1 p-2.5 rounded-xl surface-subtle border border-theme">${["Hindi","English","Hinglish"].map(v=>`<option ${state.language===v?"selected":""}>${v}</option>`).join("")}</select></label></div></div>
       <div class="flex justify-between"><h2 class="font-bold">Questions</h2><span class="text-xs text-muted-theme">${state.questions.length}/200</span></div>
-      ${state.questions.map((q,i)=>\`<section class="surface-card rounded-2xl p-4 space-y-3">
+      ${state.questions.map((q,i)=>`<section class="surface-card rounded-2xl p-4 space-y-3">
         <div class="flex justify-between"><b class="text-sm">Question ${i+1}</b><button onclick="App.removeManualBuilderQuestion(${i})" class="text-xs text-rose-400">Remove</button></div>
-        <label class="block text-xs">Question type<select onchange="App.updateManualQuestion(${i},'type',this.value);App.renderCurrentView()" class="w-full mt-1 p-2 rounded-xl surface-subtle border border-theme">${Object.entries(kinds).map(([v,n])=>\`<option value="${v}" ${(q.type||"single_select")===v?"selected":""}>${n}</option>\`).join("")}</select></label>
+        <label class="block text-xs">Question type<select onchange="App.updateManualQuestion(${i},'type',this.value);App.renderCurrentView()" class="w-full mt-1 p-2 rounded-xl surface-subtle border border-theme">${Object.entries(kinds).map(([v,n])=>`<option value="${v}" ${(q.type||"single_select")===v?"selected":""}>${n}</option>`).join("")}</select></label>
         <label class="block text-xs">Question text<textarea rows="2" oninput="App.updateManualQuestion(${i},'question',this.value)" class="w-full mt-1 p-2 rounded-xl surface-subtle border border-theme">${Utils.escapeHTML(q.question)}</textarea></label>
-        ${q.type==="assertion_reason"?\`
+        ${q.type==="assertion_reason"?`
           <label class="block text-xs">Assertion (A)<textarea oninput="App.updateManualQuestion(${i},'assertion',this.value)" class="w-full mt-1 p-2 rounded-xl surface-subtle border border-theme">${Utils.escapeHTML(q.assertion||"")}</textarea></label>
           <label class="block text-xs">Reason (R)<textarea oninput="App.updateManualQuestion(${i},'reason',this.value)" class="w-full mt-1 p-2 rounded-xl surface-subtle border border-theme">${Utils.escapeHTML(q.reason||"")}</textarea></label>
-          <label class="block text-xs">Correct choice<select onchange="App.updateManualQuestion(${i},'correctAnswer',this.value)" class="w-full mt-1 p-2 rounded-xl surface-subtle border border-theme">${["Both A and R are true, and R explains A","Both A and R are true, but R does not explain A","A is true, but R is false","A is false, but R is true"].map((v,j)=>\`<option value="${j}" ${Number(q.correctAnswer)===j?"selected":""}>${String.fromCharCode(65+j)}. ${v}</option>\`).join("")}</select></label>
-        \`:q.type==="matching"?\`
-          ${q.pairs.map((p,j)=>\`<div class="grid sm:grid-cols-3 gap-2"><input value="${Utils.escapeHTML(p.left)}" placeholder="Left ${j+1}" oninput="App.updateManualPair(${i},${j},'left',this.value)" class="min-w-0 p-2 rounded-lg surface-subtle border border-theme text-xs"/><input value="${Utils.escapeHTML(p.right)}" placeholder="Right ${j+1}" oninput="App.updateManualPair(${i},${j},'right',this.value)" class="min-w-0 p-2 rounded-lg surface-subtle border border-theme text-xs"/><select onchange="App.updateManualMapping(${i},${j},this.value)" class="p-2 rounded-lg surface-subtle border border-theme text-xs">${q.pairs.map((_,k)=>\`<option value="${k}" ${Number(q.correctMapping?.[j])===k?"selected":""}>Match ${k+1}</option>\`).join("")}</select></div>\`).join("")}
-        \`:\`
-          <div class="grid sm:grid-cols-2 gap-2">${q.options.map((v,j)=>\`<label class="text-xs">Option ${String.fromCharCode(65+j)}<input value="${Utils.escapeHTML(v)}" oninput="App.updateManualOption(${i},${j},this.value)" class="w-full mt-1 p-2 rounded-lg surface-subtle border border-theme"/></label>\`).join("")}</div>
-          ${q.type==="multi_select"?\`<div class="text-xs font-semibold">Correct options: ${q.options.map((_,j)=>\`<label class="inline-flex gap-1 mr-3 mt-2"><input type="checkbox" ${(q.correctAnswers||[]).includes(j)?"checked":""} onchange="App.updateManualCorrectMulti(${i},${j},this.checked)"/>${String.fromCharCode(65+j)}</label>\`).join("")}</div>\`:\`<label class="text-xs">Correct answer<select onchange="App.updateManualQuestion(${i},'correctAnswer',this.value)" class="w-full mt-1 p-2 rounded-lg surface-subtle border border-theme">${q.options.map((_,j)=>\`<option value="${j}" ${Number(q.correctAnswer)===j?"selected":""}>Option ${j+1}</option>\`).join("")}</select></label>\`}
-        \`}
+          <label class="block text-xs">Correct choice<select onchange="App.updateManualQuestion(${i},'correctAnswer',this.value)" class="w-full mt-1 p-2 rounded-xl surface-subtle border border-theme">${["Both A and R are true, and R explains A","Both A and R are true, but R does not explain A","A is true, but R is false","A is false, but R is true"].map((v,j)=>`<option value="${j}" ${Number(q.correctAnswer)===j?"selected":""}>${String.fromCharCode(65+j)}. ${v}</option>`).join("")}</select></label>
+        `:q.type==="matching"?`
+          ${q.pairs.map((p,j)=>`<div class="grid sm:grid-cols-3 gap-2"><input value="${Utils.escapeHTML(p.left)}" placeholder="Left ${j+1}" oninput="App.updateManualPair(${i},${j},'left',this.value)" class="min-w-0 p-2 rounded-lg surface-subtle border border-theme text-xs"/><input value="${Utils.escapeHTML(p.right)}" placeholder="Right ${j+1}" oninput="App.updateManualPair(${i},${j},'right',this.value)" class="min-w-0 p-2 rounded-lg surface-subtle border border-theme text-xs"/><select onchange="App.updateManualMapping(${i},${j},this.value)" class="p-2 rounded-lg surface-subtle border border-theme text-xs">${q.pairs.map((_,k)=>`<option value="${k}" ${Number(q.correctMapping?.[j])===k?"selected":""}>Match ${k+1}</option>`).join("")}</select></div>`).join("")}
+        `:`
+          <div class="grid sm:grid-cols-2 gap-2">${q.options.map((v,j)=>`<label class="text-xs">Option ${String.fromCharCode(65+j)}<input value="${Utils.escapeHTML(v)}" oninput="App.updateManualOption(${i},${j},this.value)" class="w-full mt-1 p-2 rounded-lg surface-subtle border border-theme"/></label>`).join("")}</div>
+          ${q.type==="multi_select"?`<div class="text-xs font-semibold">Correct options: ${q.options.map((_,j)=>`<label class="inline-flex gap-1 mr-3 mt-2"><input type="checkbox" ${(q.correctAnswers||[]).includes(j)?"checked":""} onchange="App.updateManualCorrectMulti(${i},${j},this.checked)"/>${String.fromCharCode(65+j)}</label>`).join("")}</div>`:`<label class="text-xs">Correct answer<select onchange="App.updateManualQuestion(${i},'correctAnswer',this.value)" class="w-full mt-1 p-2 rounded-lg surface-subtle border border-theme">${q.options.map((_,j)=>`<option value="${j}" ${Number(q.correctAnswer)===j?"selected":""}>Option ${j+1}</option>`).join("")}</select></label>`}
+        `}
         <label class="block text-xs">Explanation<textarea rows="2" oninput="App.updateManualQuestion(${i},'explanation',this.value)" class="w-full mt-1 p-2 rounded-xl surface-subtle border border-theme">${Utils.escapeHTML(q.explanation||"")}</textarea></label>
-      </section>\`).join("")}
+      </section>`).join("")}
       <p class="text-xs text-muted-theme">Maths: inline \\\\(x^2\\\\), display \\\\[...\\\\].</p>
       <button onclick="App.addManualBuilderQuestion()" class="w-full p-3 rounded-xl border border-dashed border-indigo-500/40 text-indigo-400 font-bold">＋ Add question</button>
       <div class="flex justify-end gap-2"><button onclick="App.navigate('saved')" class="px-4 py-3 rounded-xl border border-theme">Cancel</button><button onclick="App.saveManualQuiz()" class="px-4 py-3 rounded-xl bg-indigo-600 text-white font-bold">Save Quiz</button></div>
-    </div>\`;
+    </div>`;
   }
 
   async function refreshStorageUsage() {
@@ -6624,6 +6626,9 @@ const App = (() => {
     updateManualQuizField,
     updateManualQuestion,
     updateManualOption,
+    updateManualPair,
+    updateManualMapping,
+    updateManualCorrectMulti,
     addManualBuilderQuestion,
     removeManualBuilderQuestion,
     saveManualQuiz,
