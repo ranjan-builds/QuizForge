@@ -13,8 +13,7 @@ const Utils = (() => {
   // Safely escape text to prevent XSS when building templates
   function escapeHTML(str) {
     if (str === null || str === undefined) return "";
-    // JSON.parse treats an unescaped "\f" in "\frac" as a form-feed.
-    // Recover that common malformed JSON form, then normalize doubled delimiters.
+    // Recover common malformed fraction input and normalize doubled math delimiters.
     let normalized = String(str)
       .replace(/\u000crac(?=\s*\{)/g, "\\frac")
       .replace(/\\\\\(/g, "\\(")
@@ -22,11 +21,18 @@ const Utils = (() => {
       .replace(/\\\\\[/g, "\\[")
       .replace(/\\\\\]/g, "\\]");
 
-    // Repair common shorthand entered in question banks: frac34 -> \frac{3}{4}.
+    // Repair shorthand such as "frac34" and "frac{3}{4}".
     normalized = normalized
       .replace(/\bfrac(\d)(\d)\b/g, "\\frac{$1}{$2}")
-      .replace(/\bfrac\s*(\d+)\s*\/\s*(\d+)\b/g, "\\frac{$1}{$2}")
       .replace(/\bfrac(?=\s*\{)/g, "\\frac");
+
+    // Convert a/b to a stacked fraction inside explicit math, and also support
+    // standalone numeric fractions such as 1/2 in ordinary question text.
+    const fractionToTex = (value) => value.replace(/(?<![\w}])(\d+)\s*\/\s*(\d+)(?![\w/])/g, "\\frac{$1}{$2}");
+    normalized = normalized
+      .replace(/\\\(([\s\S]*?)\\\)/g, (_, math) => "\\(" + fractionToTex(math) + "\\)")
+      .replace(/\\\[([\s\S]*?)\\\]/g, (_, math) => "\\[" + fractionToTex(math) + "\\]")
+      .replace(/(?<![\w\\])(\d+)\s*\/\s*(\d+)(?![\w/])/g, (_, numerator, denominator) => "\\(\\frac{" + numerator + "}{" + denominator + "}\\)");
 
     const escaped = normalized
       .replace(/&/g, "&amp;")
