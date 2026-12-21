@@ -5305,6 +5305,7 @@ const App = (() => {
                         <span class="font-mono text-indigo-400 mr-1">Q${idx + 1}.</span>
                         ${Utils.escapeHTML(q.question)}
                       </p>
+                      ${q.type==="assertion_reason"?`<div class="rounded-xl border border-theme surface-subtle p-3 text-xs space-y-2"><p><strong class="text-indigo-400">Assertion (A):</strong> ${Utils.escapeHTML(q.assertion||"")}</p><p><strong class="text-indigo-400">Reason (R):</strong> ${Utils.escapeHTML(q.reason||"")}</p></div>`:""}
 
                       ${renderReviewAnswerComparison(q, item.userAnswer)}
 
