@@ -7,7 +7,7 @@ const PreloadedQuestions = (() => {
   const CDN_INDEX = `https://data.jsdelivr.com/v1/package/gh/${OWNER}/${REPO}@${BRANCH}`;
   const CDN_RAW = `https://cdn.jsdelivr.net/gh/${OWNER}/${REPO}@${BRANCH}/`;
   const RAW = `https://raw.githubusercontent.com/${OWNER}/${REPO}/${BRANCH}/`;
-  const CACHE_KEY = "quizforge_preloaded_bank_v7";
+  const CACHE_KEY = "quizforge_preloaded_bank_v6";
   let files = [];
   let selectedFolder = "ALL";
   let selectedDifficulty = "ALL";
@@ -159,14 +159,12 @@ const PreloadedQuestions = (() => {
   async function fetchQuestionJson(path) {
     let cdnError = null;
     try {
-      // Keep each source attempt short so one unavailable CDN file cannot stall
-      // the entire Test Series metadata refresh.
-      return await fetchJson(rawUrl(path), { cache: "no-cache", timeoutMs: 9000 });
+      return await fetchJson(rawUrl(path), { cache: "no-cache", timeoutMs: 45000 });
     } catch (error) {
       cdnError = error;
     }
     try {
-      return await fetchJson(RAW + encodedPath(path), { cache: "no-cache", timeoutMs: 9000 });
+      return await fetchJson(RAW + encodedPath(path), { cache: "no-cache", timeoutMs: 45000 });
     } catch (error) {
       const syntaxError = [cdnError,error].find(item => /Corrupted quiz file: invalid JSON syntax/i.test(item?.message || ""));
       if (syntaxError) throw new Error(`Corrupted quiz file "${path}": ${syntaxError.message}`);
@@ -208,7 +206,7 @@ const PreloadedQuestions = (() => {
       file.quizId = typeof quiz.id === "string" ? quiz.id : "";
       file.title = String(quiz.title || quiz.name || file.name || "").trim();
       file.aiGeneratedDisclaimer = quiz.aiGeneratedDisclaimer ?? null;
-      file.aiGenerated = quiz.aiGeneratedDisclaimer === true;
+      file.aiGenerated = Object.prototype.hasOwnProperty.call(quiz, "aiGeneratedDisclaimer");
       rememberPrefetchedQuiz(file.path, quiz);
       file.questionCount = quiz.questions.length;
       file.subject = String(quiz.subject || quiz.category || file.folder || "General");
@@ -294,13 +292,7 @@ const PreloadedQuestions = (() => {
 
       saveCache();
       if (status) status.textContent = `Found ${files.length} tests · Loading details…`;
-      await runWithConcurrency(files.filter(file => file.needsMetadataRefresh), 6, async file => {
-        await loadMetadata(file);
-        saveCache();
-        // Paint each completed card immediately instead of waiting for the
-        // slowest request in the whole metadata batch.
-        rerender();
-      });
+      await runWithConcurrency(files.filter(file => file.needsMetadataRefresh), 6, loadMetadata);
       lastSync = new Date().toISOString();
       syncWarning = files.some(file => !file.metadataLoaded || file.metadataRefreshFailed)
         ? "Some test details could not be loaded. You can still retry Sync now."
@@ -370,17 +362,15 @@ const PreloadedQuestions = (() => {
       const details = file.corrupt
         ? `<span class="inline-flex items-center gap-1 text-rose-500"><i data-lucide="file-warning" class="w-3.5 h-3.5"></i>Corrupted file · ${esc(file.corruptionReason||"Invalid quiz structure")}</span>`
         : file.metadataLoaded
-          ? `<span class="inline-flex items-center gap-1"><i data-lucide="list-checks" class="w-3.5 h-3.5"></i>${file.questionCount} Questions</span><span class="inline-flex items-center gap-1"><i data-lucide="clock-3" class="w-3.5 h-3.5"></i>${esc(formatTime(file.timerMinutes))}</span>${file.metadataRefreshFailed ? '<button type="button" data-preloaded-retry="' + esc(file.path) + '" class="text-amber-600 hover:underline">Retry details</button>' : ""}`
-          : file.metadataRefreshFailed
-            ? `<button type="button" data-preloaded-retry="${esc(file.path)}" class="text-amber-600 hover:underline">Details unavailable · Retry</button>`
-            : `<span class="text-muted-theme">Loading quiz details…</span>`;
+          ? `<span class="inline-flex items-center gap-1"><i data-lucide="list-checks" class="w-3.5 h-3.5"></i>${file.questionCount} Questions</span><span class="inline-flex items-center gap-1"><i data-lucide="clock-3" class="w-3.5 h-3.5"></i>${esc(formatTime(file.timerMinutes))}</span>`
+          : `<span class="text-muted-theme">${file.metadataRefreshFailed?"Could not read quiz file":"Loading quiz details…"}</span>`;
       const updated = file.lastUpdated
         ? new Date(file.lastUpdated).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })
         : "Date not set";
       const dateLabel = file.dateLabel || (file.lastUpdated ? "Last updated" : "Date");
       return `
       <article class="surface-card rounded-2xl p-4 sm:p-5 flex flex-col gap-3 border border-theme hover:border-emerald-500/40 hover:-translate-y-0.5 transition-all duration-200">
-        <div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="text-[10px] uppercase tracking-wider font-semibold text-emerald-500 mb-1">${esc(file.folder.replace(/[-_]/g, " "))}</p><h3 class="font-semibold text-base break-words">${esc(file.name)}</h3>${file.metadataLoaded ? `<span class="inline-flex mt-2 rounded-full px-2 py-1 text-[10px] font-semibold ${file.aiGenerated ? "bg-sky-500/10 text-sky-600" : "bg-amber-500/10 text-amber-600"}">${file.aiGenerated ? "AI Generated" : "Premium"}</span>` : ""}</div></div>
+        <div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="text-[10px] uppercase tracking-wider font-semibold text-emerald-500 mb-1">${esc(file.folder.replace(/[-_]/g, " "))}</p><h3 class="font-semibold text-base break-words">${esc(file.name)}</h3>${file.metadataLoaded ? `<span class="inline-flex mt-2 rounded-full px-2 py-1 text-[10px] font-semibold ${file.aiGenerated ? "bg-sky-500/10 text-sky-600" : "bg-amber-500/10 text-amber-600"}">${file.aiGenerated ? "AI Generated" : "Premium"}</span>` : ""}</div><span class="shrink-0 rounded-full px-2 py-1 text-[10px] bg-emerald-500/10 text-emerald-500">${esc(file.difficulty || "Mixed")}</span></div>
         <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-theme">${details}</div><p class="text-[11px] text-muted-theme">${esc(dateLabel)} · ${esc(updated)}</p>
         <button type="button" data-preloaded-start="${esc(file.path)}" ${file.corrupt?"disabled":""} class="w-full rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold py-3">${file.corrupt?"Unavailable":"Test"} <i data-lucide="${file.corrupt?"ban":"arrow-up-right"}" class="inline w-4 h-4 ml-1"></i></button>
       </article>`;
@@ -505,15 +495,6 @@ const PreloadedQuestions = (() => {
     sort?.addEventListener("change", event => { sortOrder = event.target.value; rerender(); });
     refresh?.addEventListener("click", async () => { await sync(true); rerender(); });
     document.querySelectorAll("[data-preloaded-start]").forEach(button => button.addEventListener("click", () => start(button.dataset.preloadedStart)));
-    document.querySelectorAll("[data-preloaded-retry]").forEach(button => button.addEventListener("click", async () => {
-      const file = files.find(item => item.path === button.dataset.preloadedRetry);
-      if (!file || file.corrupt) return;
-      button.disabled = true;
-      button.textContent = "Retrying…";
-      await loadMetadata(file);
-      saveCache();
-      rerender();
-    }));
     if (!syncStarted) {
       syncStarted = true;
       sync().then(rerender).catch(() => {});
