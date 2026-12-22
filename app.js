@@ -5542,7 +5542,7 @@ const App = (() => {
                             <span class="text-[11px] text-muted-theme">${Utils.formatDate(q.createdAt)}</span>
                           </div>
                           <h3 class="text-sm font-semibold line-clamp-2">${Utils.escapeHTML(q.title)}</h3>
-                          <p class="text-xs text-muted-theme mt-1.5">${q.questions.length} Questions • ${Utils.escapeHTML(q.language)}</p>
+                          <p class="text-xs text-muted-theme mt-1.5">${q.questions.length} Questions • ${Utils.escapeHTML(q.difficulty)} • ${Utils.escapeHTML(q.language)}</p>
                         </div>
 
                         <div class="pt-3 border-t border-theme flex items-center justify-between gap-2">
