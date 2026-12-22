@@ -501,15 +501,18 @@ const PreloadedQuestions = (() => {
       <div class="flex items-center justify-between gap-3"><button type="button" id="revision-exit" class="inline-flex items-center gap-2 rounded-xl border border-theme px-3 py-2 text-sm hover:bg-zinc-500/10"><i data-lucide="arrow-left" class="w-4 h-4"></i>Back to Test Series</button><span class="text-xs text-muted-theme">Question ${index+1} of ${quiz.questions.length}</span></div>
       <div class="flex items-center justify-between gap-3"><div><p class="text-xs font-semibold uppercase tracking-wider text-emerald-500">Flash card revision</p><h2 class="text-xl font-bold mt-1">${esc(quiz.title || quiz.name || "Test Series")}</h2></div><span class="rounded-full px-3 py-1.5 surface-subtle text-xs">${Math.round((index+1)/quiz.questions.length*100)}%</span></div>
       <div class="h-1.5 rounded-full bg-zinc-500/15 overflow-hidden"><div class="h-full bg-emerald-500 rounded-full" style="width:${(index+1)/quiz.questions.length*100}%"></div></div>
-      <div class="surface-card border border-theme rounded-2xl p-6 sm:p-9 min-h-[300px] flex flex-col justify-between">
+      <div id="revision-flip" role="button" tabindex="0" aria-pressed="${revealed}" aria-label="${revealed ? "Show question" : "Reveal answer and explanation"}" class="surface-card border border-theme rounded-2xl p-6 sm:p-9 min-h-[300px] flex flex-col justify-between cursor-pointer select-none hover:border-emerald-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 transition-colors">
         <div class="flex items-center justify-between gap-3"><span class="text-[10px] font-bold uppercase tracking-widest text-emerald-500">${revealed ? "Answer & explanation" : "Question"}</span><i data-lucide="${revealed ? "check-circle-2" : "book-open"}" class="w-5 h-5 ${revealed ? "text-emerald-500" : "text-muted-theme"}"></i></div>
         <div class="text-base sm:text-lg leading-relaxed whitespace-pre-wrap break-words py-8">${esc(revealed ? back : front)}</div>
-        <button type="button" id="revision-flip" aria-pressed="${revealed}" class="self-start rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2.5 text-sm font-semibold">${revealed ? "Show question" : "Reveal answer & explanation"}</button>
+        <p class="text-xs text-muted-theme">${revealed ? "Click card to show question" : "Click card to reveal answer & explanation"}</p>
       </div>
       <div class="grid grid-cols-2 gap-3"><button type="button" id="revision-prev" ${index===0?"disabled":""} class="rounded-xl border border-theme px-4 py-3 text-sm font-semibold disabled:opacity-40"><i data-lucide="chevron-left" class="inline w-4 h-4 mr-1"></i>Previous</button><button type="button" id="revision-next" ${index===quiz.questions.length-1?"disabled":""} class="rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-3 text-sm font-semibold disabled:opacity-40">${index===quiz.questions.length-1?"Finished":"Next card"}<i data-lucide="chevron-right" class="inline w-4 h-4 ml-1"></i></button></div>
     </section>`;
     main.querySelector("#revision-exit")?.addEventListener("click", () => { revisionState = null; if (typeof App !== "undefined" && App.renderCurrentView) App.renderCurrentView(); });
-    main.querySelector("#revision-flip")?.addEventListener("click", () => { revisionState.revealed = !revisionState.revealed; renderRevision(); });
+    const flashcard = main.querySelector("#revision-flip");
+    const toggleFlashcard = () => { revisionState.revealed = !revisionState.revealed; renderRevision(); };
+    flashcard?.addEventListener("click", toggleFlashcard);
+    flashcard?.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggleFlashcard(); } });
     main.querySelector("#revision-prev")?.addEventListener("click", () => { revisionState.index = Math.max(0, revisionState.index-1); revisionState.revealed = false; renderRevision(); });
     main.querySelector("#revision-next")?.addEventListener("click", () => { if (revisionState.index >= revisionState.quiz.questions.length-1) { revisionState = null; if (typeof App !== "undefined" && App.renderCurrentView) App.renderCurrentView(); return; } revisionState.index += 1; revisionState.revealed = false; renderRevision(); });
     if (window.lucide) lucide.createIcons();
