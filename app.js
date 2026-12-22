@@ -4431,6 +4431,10 @@ const App = (() => {
       title: "Platform Settings",
       subtitle: "Manage preferences, backups, and local data",
     },
+    about: {
+      title: "About the Developer",
+      subtitle: "Meet the builder behind QuizForge and explore public GitHub activity",
+    },
   };
 
   function init() {
@@ -4551,6 +4555,9 @@ const App = (() => {
         break;
       case "settings":
         main.innerHTML = renderSettingsView();
+        break;
+      case "about":
+        main.innerHTML = renderAboutView();
         loadDeveloperActivity(false);
         break;
     }
@@ -5952,7 +5959,73 @@ const App = (() => {
   }
 
   // ------------------------------------------------------------------------
-  // VIEW 10: SETTINGS
+  // VIEW 10: ABOUT THE DEVELOPER
+  // ------------------------------------------------------------------------
+  function renderAboutView() {
+    return `
+      <div class="max-w-5xl mx-auto space-y-6">
+        <section class="surface-card rounded-2xl overflow-hidden">
+          <div class="h-28 sm:h-36 bg-gradient-to-r from-lime-400 via-emerald-400 to-cyan-500"></div>
+          <div class="px-5 sm:px-8 pb-7">
+            <div class="flex flex-col sm:flex-row sm:items-end gap-4 -mt-12">
+              <div class="w-24 h-24 rounded-2xl border-4 border-[var(--bg-card)] bg-zinc-800 overflow-hidden shadow-lg shrink-0">
+                <img id="developer-avatar" src="https://github.com/ranjan-builds.png" alt="Ranjan Kashyap GitHub avatar" class="w-full h-full object-cover" loading="lazy" />
+              </div>
+              <div class="min-w-0 flex-1 pt-1 sm:pb-1">
+                <p class="text-[11px] uppercase tracking-[0.18em] font-bold text-emerald-500">Developer · Creator · Learner</p>
+                <h2 id="developer-profile-name" class="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1">Ranjan Kashyap</h2>
+                <p class="text-sm text-muted-theme mt-1">Building useful digital tools for learning, practice and productivity.</p>
+              </div>
+              <a href="https://github.com/ranjan-builds" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs font-bold bg-zinc-900 text-white dark:bg-lime-300 dark:text-zinc-950 hover:opacity-90">
+                <i data-lucide="github" class="w-4 h-4"></i> Follow on GitHub
+              </a>
+            </div>
+            <p id="developer-profile-bio" class="text-sm text-muted-theme leading-6 mt-5 max-w-3xl">I enjoy learning technology and creating practical web experiences. QuizForge is an ongoing project focused on making quiz practice, revision and progress tracking easier.</p>
+            <div class="flex flex-wrap gap-2 mt-4 text-[11px]">
+              <span class="rounded-full surface-subtle px-3 py-1.5">HTML · CSS · JavaScript</span>
+              <span class="rounded-full surface-subtle px-3 py-1.5">Frontend development</span>
+              <span class="rounded-full surface-subtle px-3 py-1.5">Learning tools</span>
+              <span id="developer-profile-location" class="rounded-full surface-subtle px-3 py-1.5 hidden"></span>
+            </div>
+          </div>
+        </section>
+
+        <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="surface-card rounded-xl p-5 md:col-span-2 space-y-3">
+            <div class="flex items-center gap-2"><i data-lucide="rocket" class="w-4 h-4 text-emerald-500"></i><h3 class="text-sm font-bold">What I’m building</h3></div>
+            <h4 class="text-xl font-extrabold">QuizForge</h4>
+            <p class="text-sm text-muted-theme leading-6">A browser-based quiz and assessment platform with test series, custom quiz creation, multiplayer rooms, mistake revision and performance analytics.</p>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <a href="https://ranjan-builds.github.io/QuizForge/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 bg-lime-400 text-zinc-950 text-xs font-bold hover:opacity-90"><i data-lucide="external-link" class="w-3.5 h-3.5"></i> Open QuizForge</a>
+              <a href="https://github.com/ranjan-builds/QuizForge" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 surface-subtle text-xs font-semibold"><i data-lucide="github" class="w-3.5 h-3.5"></i> Source code</a>
+              <a href="https://github.com/ranjan-builds/QuizForgeQuestions" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 surface-subtle text-xs font-semibold"><i data-lucide="database" class="w-3.5 h-3.5"></i> Question library</a>
+            </div>
+          </div>
+          <div class="surface-card rounded-xl p-5 space-y-3">
+            <div class="flex items-center gap-2"><i data-lucide="message-circle" class="w-4 h-4 text-indigo-400"></i><h3 class="text-sm font-bold">Get in touch</h3></div>
+            <a href="mailto:ranjan.sandbox@gmail.com" class="flex items-center gap-3 rounded-xl surface-subtle p-3 text-xs hover:opacity-80"><i data-lucide="mail" class="w-4 h-4 text-indigo-400"></i><span class="min-w-0"><small class="block text-muted-theme">Email</small><strong class="break-all">ranjan.sandbox@gmail.com</strong></span></a>
+            <a href="tel:+916266245085" class="flex items-center gap-3 rounded-xl surface-subtle p-3 text-xs hover:opacity-80"><i data-lucide="phone" class="w-4 h-4 text-indigo-400"></i><span><small class="block text-muted-theme">Phone</small><strong>+91 62662 45085</strong></span></a>
+          </div>
+        </section>
+
+        <section class="surface-card rounded-xl p-5 sm:p-6 space-y-4">
+          <div class="flex items-center justify-between gap-3"><div><p class="text-[10px] uppercase tracking-widest text-muted-theme font-bold">Open source activity</p><h3 class="text-lg font-bold mt-1">GitHub at a glance</h3></div><button type="button" onclick="App.loadDeveloperActivity(false)" class="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold surface-subtle hover:opacity-80"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Refresh</button></div>
+          <div id="developer-github-stats" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div class="surface-subtle rounded-lg p-3 text-xs text-muted-theme col-span-2 sm:col-span-4">Loading public GitHub statistics…</div>
+          </div>
+          <div class="border-t border-theme pt-4 space-y-3">
+            <div class="flex items-center justify-between gap-3"><div><p class="text-[10px] uppercase tracking-widest text-muted-theme font-bold">Development timeline</p><h3 class="text-sm font-bold mt-1">QuizForge commit history</h3></div><a href="https://github.com/ranjan-builds/QuizForge/commits/main/" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-indigo-400">All commits on GitHub ↗</a></div>
+            <div id="developer-github-commits" class="space-y-2"><p class="text-xs text-muted-theme">Loading recent commits…</p></div>
+            <button id="developer-load-more" type="button" onclick="App.loadDeveloperActivity(true)" class="hidden w-full rounded-xl border border-theme px-3 py-2.5 text-xs font-semibold hover:bg-zinc-500/10">Load older commits</button>
+            <p class="text-[10px] text-muted-theme">Public profile statistics and commit history are fetched from GitHub. Use “Load older commits” to browse the full paginated QuizForge history.</p>
+          </div>
+        </section>
+      </div>
+    `;
+  }
+
+  // ------------------------------------------------------------------------
+  // VIEW 11: SETTINGS
   // ------------------------------------------------------------------------
   function renderSettingsView() {
     const s = StorageService.getSettings();
@@ -6046,46 +6119,7 @@ const App = (() => {
               </div>
             </div>
 
-            <!-- Developer Profile & GitHub Activity -->
-            <section class="surface-card rounded-xl p-6 space-y-4">
-              <div class="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h2 class="text-sm font-semibold border-b border-theme pb-3">Developer</h2>
-                  <p class="text-xs text-muted-theme mt-3">Built and maintained by Ranjan Kashyap.</p>
-                </div>
-                <a href="https://github.com/ranjan-builds" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold bg-zinc-500/10 hover:bg-zinc-500/20">
-                  <i data-lucide="github" class="w-4 h-4"></i> GitHub Profile
-                </a>
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <a href="mailto:ranjan.sandbox@gmail.com" class="surface-subtle rounded-xl p-3 flex items-center gap-3 hover:bg-zinc-500/10">
-                  <i data-lucide="mail" class="w-4 h-4 text-indigo-400"></i>
-                  <span><small class="block text-muted-theme">Email</small><strong>ranjan.sandbox@gmail.com</strong></span>
-                </a>
-                <a href="tel:+916266245085" class="surface-subtle rounded-xl p-3 flex items-center gap-3 hover:bg-zinc-500/10">
-                  <i data-lucide="phone" class="w-4 h-4 text-indigo-400"></i>
-                  <span><small class="block text-muted-theme">Phone</small><strong>+91 62662 45085</strong></span>
-                </a>
-              </div>
-              <div class="border-t border-theme pt-4 space-y-3">
-                <div class="flex items-center justify-between gap-3">
-                  <h3 class="text-xs font-semibold">GitHub Stats</h3>
-                  <button type="button" onclick="App.loadDeveloperActivity(false)" class="text-xs text-indigo-400 hover:text-indigo-300">Refresh</button>
-                </div>
-                <div id="developer-github-stats" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  <div class="surface-subtle rounded-lg p-3 text-xs text-muted-theme col-span-2 sm:col-span-4">Loading public GitHub statistics…</div>
-                </div>
-                <div class="flex items-center justify-between gap-3 pt-2">
-                  <h3 class="text-xs font-semibold">QuizForge Commit History</h3>
-                  <a href="https://github.com/ranjan-builds/QuizForge/commits/main/" target="_blank" rel="noopener noreferrer" class="text-xs text-indigo-400">View on GitHub</a>
-                </div>
-                <div id="developer-github-commits" class="space-y-2">
-                  <p class="text-xs text-muted-theme">Loading recent commits…</p>
-                </div>
-                <button id="developer-load-more" type="button" onclick="App.loadDeveloperActivity(true)" class="hidden w-full rounded-lg border border-theme px-3 py-2 text-xs font-medium hover:bg-zinc-500/10">Load more commits</button>
-                <p class="text-[10px] text-muted-theme">Statistics and commit history are loaded from GitHub’s public API. Commit history is paginated so you can browse older QuizForge commits.</p>
-              </div>
-            </section>
+
           </div>
         `;
   }
@@ -6121,6 +6155,17 @@ const App = (() => {
         profileResponse.json(), reposResponse.json(), commitsResponse.json()
       ]);
       if (!loadMore) {
+        const avatar = document.getElementById("developer-avatar");
+        if (avatar && profile.avatar_url) avatar.src = profile.avatar_url;
+        const profileName = document.getElementById("developer-profile-name");
+        if (profileName) profileName.textContent = profile.name || profile.login || "Ranjan Kashyap";
+        const profileBio = document.getElementById("developer-profile-bio");
+        if (profileBio && profile.bio) profileBio.textContent = profile.bio;
+        const profileLocation = document.getElementById("developer-profile-location");
+        if (profileLocation && profile.location) {
+          profileLocation.textContent = profile.location;
+          profileLocation.classList.remove("hidden");
+        }
         const totalStars = repos.reduce((sum, repo) => sum + (Number(repo.stargazers_count) || 0), 0);
         const totalForks = repos.reduce((sum, repo) => sum + (Number(repo.forks_count) || 0), 0);
         const metrics = [
