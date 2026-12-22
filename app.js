@@ -373,8 +373,8 @@ const StorageService = (() => {
     defaultTimerMinutes: 10,
     negativeMarking: false,
     negativeMarkValue: 0.25,
-    soundEffects: true,
-    instantFeedback: false,
+    soundEffects: false,
+    instantFeedback: true,
     shuffleQuestions: false,
     shuffleOptions: false,
   };
@@ -6044,6 +6044,47 @@ const App = (() => {
                 </button>
               </div>
             </div>
+
+            <!-- Developer Profile & GitHub Activity -->
+            <section class="surface-card rounded-xl p-6 space-y-4">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 class="text-sm font-semibold border-b border-theme pb-3">Developer</h2>
+                  <p class="text-xs text-muted-theme mt-3">Built and maintained by Ranjan Kashyap.</p>
+                </div>
+                <a href="https://github.com/ranjan-builds" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold bg-zinc-500/10 hover:bg-zinc-500/20">
+                  <i data-lucide="github" class="w-4 h-4"></i> GitHub Profile
+                </a>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <a href="mailto:ranjan.sandbox@gmail.com" class="surface-subtle rounded-xl p-3 flex items-center gap-3 hover:bg-zinc-500/10">
+                  <i data-lucide="mail" class="w-4 h-4 text-indigo-400"></i>
+                  <span><small class="block text-muted-theme">Email</small><strong>ranjan.sandbox@gmail.com</strong></span>
+                </a>
+                <a href="tel:+916266245085" class="surface-subtle rounded-xl p-3 flex items-center gap-3 hover:bg-zinc-500/10">
+                  <i data-lucide="phone" class="w-4 h-4 text-indigo-400"></i>
+                  <span><small class="block text-muted-theme">Phone</small><strong>+91 62662 45085</strong></span>
+                </a>
+              </div>
+              <div class="border-t border-theme pt-4 space-y-3">
+                <div class="flex items-center justify-between gap-3">
+                  <h3 class="text-xs font-semibold">GitHub Stats</h3>
+                  <button type="button" onclick="App.loadDeveloperActivity(false)" class="text-xs text-indigo-400 hover:text-indigo-300">Refresh</button>
+                </div>
+                <div id="developer-github-stats" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div class="surface-subtle rounded-lg p-3 text-xs text-muted-theme col-span-2 sm:col-span-4">Loading public GitHub statistics…</div>
+                </div>
+                <div class="flex items-center justify-between gap-3 pt-2">
+                  <h3 class="text-xs font-semibold">QuizForge Commit History</h3>
+                  <a href="https://github.com/ranjan-builds/QuizForge/commits/main/" target="_blank" rel="noopener noreferrer" class="text-xs text-indigo-400">View on GitHub</a>
+                </div>
+                <div id="developer-github-commits" class="space-y-2">
+                  <p class="text-xs text-muted-theme">Loading recent commits…</p>
+                </div>
+                <button id="developer-load-more" type="button" onclick="App.loadDeveloperActivity(true)" class="hidden w-full rounded-lg border border-theme px-3 py-2 text-xs font-medium hover:bg-zinc-500/10">Load more commits</button>
+                <p class="text-[10px] text-muted-theme">Statistics and commit history are loaded from GitHub’s public API. Commit history is paginated so you can browse older QuizForge commits.</p>
+              </div>
+            </section>
           </div>
         `;
   }
@@ -6051,6 +6092,77 @@ const App = (() => {
   // ------------------------------------------------------------------------
   // ACTION HANDLERS & PREMIUM FEATURES
   // ------------------------------------------------------------------------
+  async function loadDeveloperActivity(loadMore = false) {
+    const statsEl = document.getElementById("developer-github-stats");
+    const commitsEl = document.getElementById("developer-github-commits");
+    const moreButton = document.getElementById("developer-load-more");
+    if (!statsEl || !commitsEl) return;
+    const page = loadMore ? Number(commitsEl.dataset.page || 1) + 1 : 1;
+    const api = "https://api.github.com";
+    const headers = { Accept: "application/vnd.github+json" };
+    if (!loadMore) {
+      statsEl.innerHTML = '<div class="surface-subtle rounded-lg p-3 text-xs text-muted-theme col-span-2 sm:col-span-4">Loading public GitHub statistics…</div>';
+      commitsEl.innerHTML = '<p class="text-xs text-muted-theme">Loading recent commits…</p>';
+      commitsEl.dataset.page = "0";
+      if (moreButton) moreButton.classList.add("hidden");
+    }
+    try {
+      const [profileResponse, reposResponse, commitsResponse] = await Promise.all([
+        fetch(`${api}/users/ranjan-builds`, { headers }),
+        fetch(`${api}/users/ranjan-builds/repos?per_page=100&type=owner&sort=updated`, { headers }),
+        fetch(`${api}/repos/ranjan-builds/QuizForge/commits?per_page=10&page=${page}`, { headers })
+      ]);
+      if (!profileResponse.ok || !reposResponse.ok || !commitsResponse.ok) {
+        const failed = [profileResponse, reposResponse, commitsResponse].find(response => !response.ok);
+        throw new Error(failed ? `GitHub API returned ${failed.status}. Please try again later.` : "GitHub data is unavailable.");
+      }
+      const [profile, repos, commits] = await Promise.all([
+        profileResponse.json(), reposResponse.json(), commitsResponse.json()
+      ]);
+      if (!loadMore) {
+        const totalStars = repos.reduce((sum, repo) => sum + (Number(repo.stargazers_count) || 0), 0);
+        const totalForks = repos.reduce((sum, repo) => sum + (Number(repo.forks_count) || 0), 0);
+        const metrics = [
+          ["Public repos", profile.public_repos ?? repos.length, "book-open"],
+          ["Followers", profile.followers ?? 0, "users"],
+          ["Stars earned", totalStars, "star"],
+          ["Forks", totalForks, "git-fork"]
+        ];
+        statsEl.innerHTML = metrics.map(([label, value, icon]) => `
+          <div class="surface-subtle rounded-lg p-3">
+            <div class="flex items-center gap-1.5 text-muted-theme"><i data-lucide="${icon}" class="w-3.5 h-3.5"></i><span>${label}</span></div>
+            <strong class="block text-lg mt-1">${Number(value).toLocaleString()}</strong>
+          </div>`).join("");
+      }
+      const rows = commits.map(commit => {
+        const message = String(commit.commit?.message || "Commit").split("\n")[0];
+        const date = commit.commit?.author?.date ? new Date(commit.commit.author.date).toLocaleDateString() : "";
+        const sha = String(commit.sha || "").slice(0, 7);
+        const url = commit.html_url || "https://github.com/ranjan-builds/QuizForge/commits/main/";
+        return `<a href="${Utils.escapeHTML(url)}" target="_blank" rel="noopener noreferrer" class="surface-subtle rounded-lg p-3 flex items-start justify-between gap-3 hover:bg-zinc-500/10">
+          <span class="min-w-0"><strong class="block text-xs font-medium break-words">${Utils.escapeHTML(message)}</strong><small class="text-muted-theme">${Utils.escapeHTML(commit.commit?.author?.name || "Contributor")} · ${Utils.escapeHTML(date)}</small></span>
+          <code class="text-[10px] text-indigo-400 shrink-0">${Utils.escapeHTML(sha)}</code>
+        </a>`;
+      }).join("");
+      if (loadMore) commitsEl.insertAdjacentHTML("beforeend", rows);
+      else commitsEl.innerHTML = rows || '<p class="text-xs text-muted-theme">No commits found.</p>';
+      commitsEl.dataset.page = String(page);
+      if (moreButton) {
+        moreButton.classList.toggle("hidden", commits.length < 10);
+        moreButton.disabled = commits.length < 10;
+      }
+      if (window.lucide) lucide.createIcons({ nodes: [statsEl, commitsEl] });
+    } catch (error) {
+      if (!loadMore) {
+        statsEl.innerHTML = `<p class="text-xs text-rose-400 col-span-2 sm:col-span-4">${Utils.escapeHTML(error.message || "Could not load GitHub statistics.")}</p>`;
+        commitsEl.innerHTML = '<p class="text-xs text-muted-theme">Could not load commits. You can open the commit history on GitHub.</p>';
+      } else {
+        Utils.toast(error.message || "Could not load more commits.", "error");
+      }
+      if (moreButton) moreButton.classList.add("hidden");
+    }
+  }
+
   function saveGeneralPreferences() {
     const updated = StorageService.saveSettings({
       theme: document.getElementById("pref-theme").value,
@@ -6705,6 +6817,7 @@ const App = (() => {
     viewResult,
     shareResultCard,
     saveGeneralPreferences,
+    loadDeveloperActivity,
     launchSavedQuiz,
     renameSavedQuiz,
     editSavedQuizJSON,
