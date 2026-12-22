@@ -503,9 +503,9 @@ const PreloadedQuestions = (() => {
       <div class="h-1.5 rounded-full bg-zinc-500/15 overflow-hidden"><div class="h-full bg-emerald-500 rounded-full" style="width:${(index+1)/quiz.questions.length*100}%"></div></div>
       <style>
         .revision-flip-scene { perspective: 1200px; width: 100%; height: 320px; }
-        .revision-flip-inner { display: block; position: relative; width: 100%; height: 320px; min-height: 320px; padding: 0; border: 0; background: transparent; transform: rotateY(0deg); transform-style: preserve-3d; -webkit-transform-style: preserve-3d; transition: transform 620ms cubic-bezier(.2,.75,.2,1); cursor: pointer; }
+        .revision-flip-inner { display: block; position: relative; width: 100%; height: 320px; min-height: 320px; padding: 0; border: 0; background: transparent; transform: rotateY(0deg); transform-style: preserve-3d; -webkit-transform-style: preserve-3d; transition: transform 620ms cubic-bezier(.2,.75,.2,1); cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
         .revision-flip-inner.is-revealed { transform: rotateY(180deg); }
-        .revision-flip-face { position: absolute; display: flex; flex-direction: column; inset: 0; width: 100%; height: 100%; min-height: 320px; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow-y: auto; }
+        .revision-flip-face { position: absolute; display: flex; flex-direction: column; inset: 0; width: 100%; height: 100%; min-height: 320px; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow-y: auto; pointer-events: none; }
         .revision-flip-front { transform: rotateY(0deg) translateZ(1px); }
         .revision-flip-back { transform: rotateY(180deg) translateZ(1px); }
         @media (prefers-reduced-motion: reduce) { .revision-flip-inner { transition-duration: 1ms; } }
@@ -527,13 +527,15 @@ const PreloadedQuestions = (() => {
       <div class="grid grid-cols-2 gap-3"><button type="button" id="revision-prev" ${index===0?"disabled":""} class="rounded-xl border border-theme px-4 py-3 text-sm font-semibold disabled:opacity-40"><i data-lucide="chevron-left" class="inline w-4 h-4 mr-1"></i>Previous</button><button type="button" id="revision-next" ${index===quiz.questions.length-1?"disabled":""} class="rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-3 text-sm font-semibold disabled:opacity-40">${index===quiz.questions.length-1?"Finished":"Next card"}<i data-lucide="chevron-right" class="inline w-4 h-4 ml-1"></i></button></div>
     </section>`;
     main.querySelector("#revision-exit")?.addEventListener("click", () => { revisionState = null; if (typeof App !== "undefined" && App.renderCurrentView) App.renderCurrentView(); });
-    main.querySelector("#revision-flip")?.addEventListener("click", (event) => {
+    const flipCard = main.querySelector("#revision-flip");
+    const toggleRevisionCard = () => {
+      if (!revisionState || !flipCard) return;
       revisionState.revealed = !revisionState.revealed;
-      const card = event.currentTarget;
-      card.classList.toggle("is-revealed", revisionState.revealed);
-      card.setAttribute("aria-pressed", String(revisionState.revealed));
-      card.setAttribute("aria-label", revisionState.revealed ? "Show question" : "Reveal answer and explanation");
-    });
+      flipCard.classList.toggle("is-revealed", revisionState.revealed);
+      flipCard.setAttribute("aria-pressed", String(revisionState.revealed));
+      flipCard.setAttribute("aria-label", revisionState.revealed ? "Show question" : "Reveal answer and explanation");
+    };
+    flipCard?.addEventListener("click", toggleRevisionCard);
     main.querySelector("#revision-prev")?.addEventListener("click", () => { revisionState.index = Math.max(0, revisionState.index-1); revisionState.revealed = false; renderRevision(); });
     main.querySelector("#revision-next")?.addEventListener("click", () => { if (revisionState.index >= revisionState.quiz.questions.length-1) { revisionState = null; if (typeof App !== "undefined" && App.renderCurrentView) App.renderCurrentView(); return; } revisionState.index += 1; revisionState.revealed = false; renderRevision(); });
     if (window.lucide) lucide.createIcons();
