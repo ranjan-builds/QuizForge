@@ -159,12 +159,14 @@ const PreloadedQuestions = (() => {
   async function fetchQuestionJson(path) {
     let cdnError = null;
     try {
-      return await fetchJson(rawUrl(path), { cache: "no-cache", timeoutMs: 45000 });
+      // Keep each source attempt short so one unavailable CDN file cannot stall
+      // the entire Test Series metadata refresh.
+      return await fetchJson(rawUrl(path), { cache: "no-cache", timeoutMs: 9000 });
     } catch (error) {
       cdnError = error;
     }
     try {
-      return await fetchJson(RAW + encodedPath(path), { cache: "no-cache", timeoutMs: 45000 });
+      return await fetchJson(RAW + encodedPath(path), { cache: "no-cache", timeoutMs: 9000 });
     } catch (error) {
       const syntaxError = [cdnError,error].find(item => /Corrupted quiz file: invalid JSON syntax/i.test(item?.message || ""));
       if (syntaxError) throw new Error(`Corrupted quiz file "${path}": ${syntaxError.message}`);
@@ -292,7 +294,13 @@ const PreloadedQuestions = (() => {
 
       saveCache();
       if (status) status.textContent = `Found ${files.length} tests · Loading details…`;
-      await runWithConcurrency(files.filter(file => file.needsMetadataRefresh), 6, loadMetadata);
+      await runWithConcurrency(files.filter(file => file.needsMetadataRefresh), 6, async file => {
+        await loadMetadata(file);
+        saveCache();
+        // Paint each completed card immediately instead of waiting for the
+        // slowest request in the whole metadata batch.
+        rerender();
+      });
       lastSync = new Date().toISOString();
       syncWarning = files.some(file => !file.metadataLoaded || file.metadataRefreshFailed)
         ? "Some test details could not be loaded. You can still retry Sync now."
@@ -362,8 +370,10 @@ const PreloadedQuestions = (() => {
       const details = file.corrupt
         ? `<span class="inline-flex items-center gap-1 text-rose-500"><i data-lucide="file-warning" class="w-3.5 h-3.5"></i>Corrupted file · ${esc(file.corruptionReason||"Invalid quiz structure")}</span>`
         : file.metadataLoaded
-          ? `<span class="inline-flex items-center gap-1"><i data-lucide="list-checks" class="w-3.5 h-3.5"></i>${file.questionCount} Questions</span><span class="inline-flex items-center gap-1"><i data-lucide="clock-3" class="w-3.5 h-3.5"></i>${esc(formatTime(file.timerMinutes))}</span>`
-          : `<span class="text-muted-theme">${file.metadataRefreshFailed?"Could not read quiz file":"Loading quiz details…"}</span>`;
+          ? `<span class="inline-flex items-center gap-1"><i data-lucide="list-checks" class="w-3.5 h-3.5"></i>${file.questionCount} Questions</span><span class="inline-flex items-center gap-1"><i data-lucide="clock-3" class="w-3.5 h-3.5"></i>${esc(formatTime(file.timerMinutes))}</span>${file.metadataRefreshFailed ? '<button type="button" data-preloaded-retry="' + esc(file.path) + '" class="text-amber-600 hover:underline">Retry details</button>' : ""}`
+          : file.metadataRefreshFailed
+            ? `<button type="button" data-preloaded-retry="${esc(file.path)}" class="text-amber-600 hover:underline">Details unavailable · Retry</button>`
+            : `<span class="text-muted-theme">Loading quiz details…</span>`;
       const updated = file.lastUpdated
         ? new Date(file.lastUpdated).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })
         : "Date not set";
@@ -495,6 +505,15 @@ const PreloadedQuestions = (() => {
     sort?.addEventListener("change", event => { sortOrder = event.target.value; rerender(); });
     refresh?.addEventListener("click", async () => { await sync(true); rerender(); });
     document.querySelectorAll("[data-preloaded-start]").forEach(button => button.addEventListener("click", () => start(button.dataset.preloadedStart)));
+    document.querySelectorAll("[data-preloaded-retry]").forEach(button => button.addEventListener("click", async () => {
+      const file = files.find(item => item.path === button.dataset.preloadedRetry);
+      if (!file || file.corrupt) return;
+      button.disabled = true;
+      button.textContent = "Retrying…";
+      await loadMetadata(file);
+      saveCache();
+      rerender();
+    }));
     if (!syncStarted) {
       syncStarted = true;
       sync().then(rerender).catch(() => {});
