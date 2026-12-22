@@ -708,6 +708,9 @@ const StorageService = (() => {
               recordMistake(item.question, item.userAnswer, {
                 subject: attempt.subject,
                 quizTitle: attempt.quizTitle,
+                quizId: attempt.quizId,
+                sourceQuizId: attempt.quizId,
+                sourceQuizTitle: attempt.quizTitle,
                 language: attempt.language,
                 attemptId: attempt.id,
               }) && migrationSucceeded;
@@ -738,6 +741,8 @@ const StorageService = (() => {
       existing.lastWrongAt = now;
       existing.lastAttemptId = meta.attemptId;
       existing.quizTitle = meta.quizTitle || existing.quizTitle;
+      existing.sourceQuizId = meta.sourceQuizId || meta.quizId || existing.sourceQuizId || "";
+      existing.sourceQuizTitle = meta.sourceQuizTitle || meta.quizTitle || existing.sourceQuizTitle || existing.quizTitle;
       existing.language = meta.language || existing.language;
     } else {
       mistakes.unshift({
@@ -745,6 +750,8 @@ const StorageService = (() => {
         question,
         subject,
         quizTitle: meta.quizTitle || "Quiz practice",
+        sourceQuizId: meta.sourceQuizId || meta.quizId || "",
+        sourceQuizTitle: meta.sourceQuizTitle || meta.quizTitle || "Quiz practice",
         language: meta.language || "English",
         note: "",
         wrongCount: 1,
@@ -1174,6 +1181,9 @@ const QuizEngine = (() => {
     StorageService.recordMistake(question, answer, {
       subject: state.quiz.subject,
       quizTitle: state.quiz.title,
+      quizId: state.quiz.id,
+      sourceQuizId: state.quiz.id,
+      sourceQuizTitle: state.quiz.title,
       language: state.quiz.language,
       attemptId: state.sessionId,
     });
@@ -1230,6 +1240,9 @@ const QuizEngine = (() => {
         StorageService.recordMistake(item.question, item.userAnswer, {
           subject: result.subject,
           quizTitle: result.quizTitle,
+          quizId: result.quizId,
+          sourceQuizId: result.quizId,
+          sourceQuizTitle: result.quizTitle,
           language: result.language,
           attemptId: state.sessionId,
         }),
@@ -3591,6 +3604,9 @@ const Multiplayer = (() => {
         personalResult.breakdown.filter((item) => item.status === "incorrect").forEach((item) =>
           StorageService.recordMistake(item.question, item.userAnswer, {
             subject: personalResult.subject, quizTitle: personalResult.quizTitle,
+            quizId: personalResult.quizId || canonicalQuiz.id,
+            sourceQuizId: personalResult.quizId || canonicalQuiz.id,
+            sourceQuizTitle: personalResult.quizTitle,
             language: personalResult.language || canonicalQuiz.language, attemptId: historyId,
           }),
         );
@@ -5666,102 +5682,105 @@ const App = (() => {
   // ------------------------------------------------------------------------
   function renderMistakeNotebookView() {
     const mistakes = StorageService.getMistakes();
-    const subjects = ["ALL", ...new Set(mistakes.map((item) => item.subject))];
+    const subjects = ["ALL", ...new Set(mistakes.map(item => item.subject || "General"))];
     const search = mistakesFilter.search.trim().toLowerCase();
-    const filtered = mistakes.filter((item) => {
-      const questionText = item.question.question || "";
-      const matchesSubject =
-        mistakesFilter.subject === "ALL" ||
-        item.subject === mistakesFilter.subject;
-      const matchesSearch =
-        !search ||
+    const filtered = mistakes.filter(item => {
+      const questionText = item.question?.question || "";
+      const matchesSubject = mistakesFilter.subject === "ALL" || item.subject === mistakesFilter.subject;
+      const matchesSearch = !search ||
         questionText.toLowerCase().includes(search) ||
         (item.note || "").toLowerCase().includes(search) ||
         (item.quizTitle || "").toLowerCase().includes(search);
       return matchesSubject && matchesSearch;
     });
 
+    const grouped = new Map();
+    filtered.forEach(item => {
+      const sourceTitle = item.sourceQuizTitle || item.quizTitle || "Quiz practice";
+      const groupKey = item.sourceQuizId
+        ? "quiz:" + item.sourceQuizId
+        : "title:" + (item.subject || "General") + "::" + sourceTitle;
+      if (!grouped.has(groupKey)) grouped.set(groupKey, {
+        key: groupKey, title: sourceTitle, subject: item.subject || "General", items: []
+      });
+      grouped.get(groupKey).items.push(item);
+    });
+    const groups = [...grouped.values()].sort((a,b) => a.title.localeCompare(b.title, undefined, {sensitivity:"base"}));
+    const groupButton = key => Utils.escapeHTML(JSON.stringify(key));
+
     return `
-          <div class="space-y-5">
-            <div class="surface-card rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <div>
-                <h2 class="text-sm font-semibold">Questions to revisit</h2>
-                <p class="text-xs text-muted-theme mt-1">${mistakes.length} saved ${mistakes.length === 1 ? "mistake" : "mistakes"} · Add notes and retry whenever you're ready.</p>
-              </div>
-              <div class="flex flex-col sm:flex-row gap-2.5">
-                <input
-                  id="mistakes-search"
-                  type="search"
-                  value="${Utils.escapeHTML(mistakesFilter.search)}"
-                  oninput="App.setMistakeFilter('search', this.value)"
-                  placeholder="Search questions or notes..."
-                  aria-label="Search mistakes"
-                  class="px-3 py-2 rounded-lg surface-subtle text-xs sm:text-sm"
-                />
-                <select onchange="App.setMistakeFilter('subject', this.value)" aria-label="Filter mistakes by subject" class="px-3 py-2 rounded-lg surface-subtle text-xs sm:text-sm">
-                  ${subjects.map((subject) => `<option value="${Utils.escapeHTML(subject)}" ${mistakesFilter.subject === subject ? "selected" : ""}>${subject === "ALL" ? "All Subjects" : Utils.escapeHTML(subject)}</option>`).join("")}
-                </select>
-                ${mistakes.length ? `<div class="flex items-center gap-2">
-                  <input id="mistakes-practice-count" type="number" min="1" max="${mistakes.length}" value="${mistakes.length}" aria-label="Number of questions to practice" class="w-20 px-2.5 py-2 rounded-xl surface-subtle border border-theme text-xs" />
-                  <button onclick="App.practiceMistakes()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white whitespace-nowrap"><i data-lucide="play" class="w-3.5 h-3.5"></i>Practice</button>
-                </div>` : ""}
-              </div>
+      <div class="space-y-5">
+        <div class="surface-card rounded-xl p-4 flex flex-col gap-3">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-semibold">Mistakes grouped by test</h2>
+              <p class="text-xs text-muted-theme mt-1">${mistakes.length} saved mistakes across ${new Set(mistakes.map(item => item.sourceQuizId || item.sourceQuizTitle || item.quizTitle || "Quiz practice")).size} test groups. Open a test to review only its missed questions.</p>
             </div>
-
-            ${
-              filtered.length === 0
-                ? `<div class="surface-card rounded-xl p-12 text-center space-y-2">
-                    <i data-lucide="${mistakes.length ? "search-x" : "notebook-pen"}" class="w-8 h-8 mx-auto text-muted-theme"></i>
-                    <h3 class="text-base font-semibold">${mistakes.length ? "No Matching Mistakes" : "Your Notebook Is Empty"}</h3>
-                    <p class="text-xs text-muted-theme">${mistakes.length ? "Try another search or subject filter." : "Incorrectly answered questions will appear here automatically after feedback or quiz submission."}</p>
-                  </div>`
-                : `<div class="space-y-3">
-                    ${filtered
-                      .map((item) => {
-                        const mistakeId = Utils.escapeHTML(item.mistakeId);
-                        const mistakeIdArg = Utils.escapeHTML(
-                          JSON.stringify(item.mistakeId),
-                        );
-                        return `
-                      <article class="surface-card rounded-xl p-4 sm:p-5 space-y-3">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                          <div class="flex flex-wrap items-center gap-2 text-xs">
-                            <span class="px-2 py-0.5 rounded bg-rose-500/10 text-rose-400 font-medium">${Utils.escapeHTML(item.subject)}</span>
-                            <span class="px-2 py-0.5 rounded surface-subtle">${Utils.escapeHTML(item.question.difficulty || "Mixed")}</span>
-                            <span class="text-muted-theme">Missed ${item.wrongCount} ${item.wrongCount === 1 ? "time" : "times"} · ${Utils.formatDate(item.lastWrongAt)}</span>
-                          </div>
-                          <div class="flex items-center gap-2">
-                            <button onclick="App.practiceMistake(${mistakeIdArg})" class="mistake-action-chip mistake-retry-chip"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>Retry</button>
-                            <button onclick="App.removeMistake(${mistakeIdArg})" class="mistake-action-chip mistake-remove-chip"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i>Remove</button>
-                          </div>
-                        </div>
-
-                        <p class="text-sm font-medium">${Utils.escapeHTML(item.question.question)}</p>
-                        ${renderReviewAnswerComparison(item.question, item.lastWrongAnswer)}
-                        ${
-                          item.question.explanation
-                            ? `<p class="p-3 rounded-lg surface-subtle text-xs leading-relaxed"><strong class="text-indigo-400">Explanation:</strong> ${Utils.escapeHTML(item.question.explanation)}</p>`
-                            : ""
-                        }
-
-                        <div>
-                          <label for="mistake-note-${mistakeId}" class="block text-[11px] text-muted-theme mb-1">Personal note</label>
-                          <textarea
-                            id="mistake-note-${mistakeId}"
-                            rows="2"
-                            onchange="App.updateMistakeNote(${mistakeIdArg}, this.value)"
-                            placeholder="Add a reminder, mnemonic, or what to review..."
-                            class="w-full px-3 py-2 rounded-lg surface-subtle text-xs border border-theme resize-y"
-                          >${Utils.escapeHTML(item.note || "")}</textarea>
-                        </div>
-                      </article>
-                    `;
-                      })
-                      .join("")}
-                  </div>`
-            }
+            ${mistakes.length ? `<button onclick="App.practiceMistakes()" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white whitespace-nowrap"><i data-lucide="list-restart" class="w-3.5 h-3.5"></i>Retry all (${mistakes.length})</button>` : ""}
           </div>
-        `;
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <input id="mistakes-search" type="search" value="${Utils.escapeHTML(mistakesFilter.search)}" oninput="App.setMistakeFilter('search', this.value)" placeholder="Search questions or tests..." aria-label="Search mistakes" class="min-w-0 flex-1 px-3 py-2 rounded-lg surface-subtle text-xs sm:text-sm" />
+            <select onchange="App.setMistakeFilter('subject', this.value)" aria-label="Filter mistakes by subject" class="px-3 py-2 rounded-lg surface-subtle text-xs sm:text-sm">
+              ${subjects.map(subject => `<option value="${Utils.escapeHTML(subject)}" ${mistakesFilter.subject === subject ? "selected" : ""}>${subject === "ALL" ? "All Subjects" : Utils.escapeHTML(subject)}</option>`).join("")}
+            </select>
+          </div>
+        </div>
+
+        ${groups.length === 0
+          ? `<div class="surface-card rounded-xl p-12 text-center space-y-2">
+              <i data-lucide="${mistakes.length ? "search-x" : "notebook-pen"}" class="w-8 h-8 mx-auto text-muted-theme"></i>
+              <h3 class="text-base font-semibold">${mistakes.length ? "No Matching Mistakes" : "Your Notebook Is Empty"}</h3>
+              <p class="text-xs text-muted-theme">${mistakes.length ? "Try another search or subject filter." : "Incorrectly answered questions will appear here automatically after feedback or quiz submission."}</p>
+            </div>`
+          : `<div class="space-y-3">
+              ${groups.map(group => {
+                const keyArg = groupButton(group.key);
+                return `
+                  <section class="surface-card rounded-xl p-4 sm:p-5 space-y-3">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                          <span class="px-2 py-0.5 rounded bg-rose-500/10 text-rose-500 text-[10px] font-semibold">${Utils.escapeHTML(group.subject)}</span>
+                          <span class="text-[11px] text-muted-theme">${group.items.length} missed ${group.items.length === 1 ? "question" : "questions"}</span>
+                        </div>
+                        <h3 class="text-sm sm:text-base font-semibold mt-1 break-words">${Utils.escapeHTML(group.title)}</h3>
+                      </div>
+                      <div class="flex items-center gap-2 shrink-0">
+                        <button onclick="App.practiceMistakeGroup(${keyArg})" class="mistake-action-chip mistake-retry-chip"><i data-lucide="play" class="w-3.5 h-3.5"></i>Retry ${group.items.length}</button>
+                      </div>
+                    </div>
+                    <details class="group border-t border-theme pt-2">
+                      <summary class="cursor-pointer list-none inline-flex items-center gap-2 text-xs font-medium text-muted-theme hover:text-theme">
+                        <i data-lucide="chevron-down" class="w-4 h-4"></i>Review missed questions
+                      </summary>
+                      <div class="space-y-3 pt-3">
+                        ${group.items.map(item => {
+                          const mistakeId = Utils.escapeHTML(item.mistakeId);
+                          const mistakeIdArg = Utils.escapeHTML(JSON.stringify(item.mistakeId));
+                          return `
+                            <article class="rounded-xl border border-theme surface-subtle p-3 sm:p-4 space-y-3">
+                              <div class="flex items-start justify-between gap-2">
+                                <p class="text-sm font-medium min-w-0">${Utils.escapeHTML(item.question?.question || "Question unavailable")}</p>
+                                <button onclick="App.removeMistake(${mistakeIdArg})" class="mistake-action-chip mistake-remove-chip shrink-0" title="Remove mistake"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i><span class="sr-only">Remove</span></button>
+                              </div>
+                              <div class="flex flex-wrap items-center gap-2 text-[11px] text-muted-theme">
+                                <span>Missed ${item.wrongCount || 1} ${(item.wrongCount || 1) === 1 ? "time" : "times"}</span>
+                                <span>·</span><span>${Utils.formatDate(item.lastWrongAt)}</span>
+                              </div>
+                              ${renderReviewAnswerComparison(item.question, item.lastWrongAnswer)}
+                              ${item.question?.explanation ? `<p class="p-3 rounded-lg surface-card text-xs leading-relaxed"><strong class="text-indigo-400">Explanation:</strong> ${Utils.escapeHTML(item.question.explanation)}</p>` : ""}
+                              <div>
+                                <label for="mistake-note-${mistakeId}" class="block text-[11px] text-muted-theme mb-1">Personal note</label>
+                                <textarea id="mistake-note-${mistakeId}" rows="2" onchange="App.updateMistakeNote(${mistakeIdArg}, this.value)" placeholder="Add a reminder, mnemonic, or what to review..." class="w-full px-3 py-2 rounded-lg surface-card text-xs border border-theme resize-y">${Utils.escapeHTML(item.note || "")}</textarea>
+                              </div>
+                            </article>`;
+                        }).join("")}
+                      </div>
+                    </details>
+                  </section>`;
+              }).join("")}
+            </div>`}
+      </div>`;
   }
 
   // ------------------------------------------------------------------------
@@ -6538,25 +6557,24 @@ const App = (() => {
     QuizEngine.startQuiz(retryQuiz, { timerMinutes: 0 });
   }
 
-  function practiceMistake(mistakeId) {
-    const mistake = StorageService.getMistakes().find(
-      (item) => item.mistakeId === mistakeId,
-    );
-    if (!mistake) {
-      Utils.toast("That notebook question could not be found.", "warning");
-      return;
-    }
-    startMistakeQuiz([mistake], `Notebook Retry: ${mistake.subject}`);
+  function practiceMistakeGroup(groupKey) {
+    const allMistakes = StorageService.getMistakes();
+    const selected = allMistakes.filter(item => {
+      const sourceTitle = item.sourceQuizTitle || item.quizTitle || "Quiz practice";
+      const key = item.sourceQuizId
+        ? "quiz:" + item.sourceQuizId
+        : "title:" + (item.subject || "General") + "::" + sourceTitle;
+      return key === groupKey;
+    });
+    if (!selected.length) { Utils.toast("No missed questions remain in this test group.", "info"); return; }
+    const title = selected[0].sourceQuizTitle || selected[0].quizTitle || "Test";
+    startMistakeQuiz(selected, `${title} · Mistake Retry (${selected.length})`);
   }
 
   function practiceMistakes() {
     const mistakes = StorageService.getMistakes();
     if (!mistakes.length) { Utils.toast("Your Mistake Notebook is empty.", "info"); return; }
-    const field = document.getElementById("mistakes-practice-count");
-    const requested = Number.parseInt(field?.value || String(mistakes.length), 10);
-    if (!Number.isFinite(requested) || requested < 1) { Utils.toast("Enter at least 1 question.", "warning"); field?.focus(); return; }
-    const count = Math.min(requested, mistakes.length);
-    startMistakeQuiz(Utils.shuffleArray(mistakes).slice(0, count), "Mistake Notebook · " + count + " Questions");
+    startMistakeQuiz(mistakes, "Mistake Notebook · All Missed Questions");
   }
   function startMistakeQuiz(mistakes, title) {
     const subjects = [...new Set(mistakes.map((item) => item.subject))];
@@ -6664,7 +6682,7 @@ const App = (() => {
     removeBankItem,
     practiceQuestionBank,
     practiceIncorrect,
-    practiceMistake,
+    practiceMistakeGroup,
     practiceMistakes,
     toggleFullscreen,
     confirmClearHistory,
