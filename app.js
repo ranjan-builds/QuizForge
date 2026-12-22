@@ -5963,61 +5963,143 @@ const App = (() => {
   // ------------------------------------------------------------------------
   function renderAboutView() {
     return `
-      <div class="max-w-5xl mx-auto space-y-6">
-        <section class="surface-card rounded-2xl overflow-hidden">
-          <div class="h-28 sm:h-36 bg-gradient-to-r from-lime-400 via-emerald-400 to-cyan-500"></div>
-          <div class="px-5 sm:px-8 pb-7">
-            <div class="flex flex-col sm:flex-row sm:items-end gap-4 -mt-12">
-              <div class="w-24 h-24 rounded-2xl border-4 border-[var(--bg-card)] bg-zinc-800 overflow-hidden shadow-lg shrink-0">
+      <div class="max-w-5xl mx-auto space-y-5 sm:space-y-6">
+        <!-- Profile hero -->
+        <section class="surface-card rounded-2xl overflow-hidden border border-theme">
+          <div class="relative min-h-44 sm:min-h-52 overflow-hidden bg-zinc-950">
+            <div class="absolute inset-0 opacity-80" aria-hidden="true">
+              <svg viewBox="0 0 1000 260" preserveAspectRatio="xMidYMid slice" class="w-full h-full">
+                <defs>
+                  <pattern id="about-grid" width="34" height="34" patternUnits="userSpaceOnUse">
+                    <path d="M34 0H0V34" fill="none" stroke="#a3e635" stroke-opacity=".12" stroke-width="1"/>
+                  </pattern>
+                  <radialGradient id="about-glow">
+                    <stop offset="0" stop-color="#84cc16" stop-opacity=".25"/>
+                    <stop offset="1" stop-color="#84cc16" stop-opacity="0"/>
+                  </radialGradient>
+                </defs>
+                <rect width="1000" height="260" fill="url(#about-grid)"/>
+                <circle cx="780" cy="105" r="230" fill="url(#about-glow)"/>
+                <g fill="none" stroke="#a3e635" stroke-opacity=".55" stroke-width="1.4">
+                  <path d="M570 185 670 105 770 145 870 52 965 100"/>
+                  <path d="M670 105 700 28 810 22 870 52"/>
+                  <path d="M770 145 820 220 930 205 965 100"/>
+                </g>
+                <g fill="#bef264">
+                  <circle cx="570" cy="185" r="4"/><circle cx="670" cy="105" r="5"/>
+                  <circle cx="770" cy="145" r="4"/><circle cx="870" cy="52" r="5"/>
+                  <circle cx="965" cy="100" r="4"/><circle cx="700" cy="28" r="3"/>
+                  <circle cx="810" cy="22" r="3"/><circle cx="820" cy="220" r="3"/>
+                  <circle cx="930" cy="205" r="3"/>
+                </g>
+                <g transform="translate(635 78)" fill="none" stroke="#d9f99d" stroke-opacity=".8">
+                  <rect x="0" y="0" width="190" height="112" rx="12" stroke-width="1.2"/>
+                  <path d="M18 26h62M18 42h105M18 58h78" stroke-width="3" stroke-linecap="round"/>
+                  <rect x="18" y="76" width="42" height="18" rx="5" fill="#84cc16" fill-opacity=".25"/>
+                  <path d="M142 25v67M126 42h32M126 58h32M126 74h32" stroke-width="1.5"/>
+                </g>
+              </svg>
+            </div>
+            <div class="absolute top-4 left-5 sm:left-8 flex items-center gap-2 text-lime-300 text-[10px] sm:text-xs font-semibold tracking-[.18em] uppercase">
+              <span class="w-2 h-2 rounded-full bg-lime-400 shadow-[0_0_12px_#a3e635]"></span> Independent builder · Open source
+            </div>
+            <div class="absolute bottom-4 right-5 sm:right-8 text-[10px] font-mono text-lime-200/60 tracking-widest">BUILD / LEARN / IMPROVE</div>
+          </div>
+          <div class="px-5 sm:px-8 pb-6 sm:pb-8">
+            <div class="flex flex-col sm:flex-row sm:items-end gap-4 -mt-12 sm:-mt-14 relative">
+              <div class="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl border-[5px] border-[var(--bg-card)] bg-zinc-800 overflow-hidden shadow-xl shrink-0">
                 <img id="developer-avatar" src="https://github.com/ranjan-builds.png" alt="Ranjan Kashyap GitHub avatar" class="w-full h-full object-cover" loading="lazy" />
               </div>
-              <div class="min-w-0 flex-1 pt-1 sm:pb-1">
-                <p class="text-[11px] uppercase tracking-[0.18em] font-bold text-emerald-500">Developer · Creator · Learner</p>
-                <h2 id="developer-profile-name" class="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1">Ranjan Kashyap</h2>
-                <p class="text-sm text-muted-theme mt-1">Building useful digital tools for learning, practice and productivity.</p>
+              <div class="min-w-0 flex-1 pb-1">
+                <p class="text-[10px] uppercase tracking-[.2em] font-bold text-lime-600 dark:text-lime-400">The person behind the projects</p>
+                <h2 id="developer-profile-name" class="text-2xl sm:text-3xl font-bold tracking-tight mt-1">Ranjan Kashyap</h2>
+                <p class="text-sm text-muted-theme mt-1">Student · Tech enthusiast · Web developer</p>
               </div>
-              <a href="https://github.com/ranjan-builds" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs font-bold bg-zinc-900 text-white dark:bg-lime-300 dark:text-zinc-950 hover:opacity-90">
-                <i data-lucide="github" class="w-4 h-4"></i> Follow on GitHub
+              <a href="https://github.com/ranjan-builds" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold bg-zinc-900 text-white dark:bg-lime-300 dark:text-zinc-950 hover:opacity-90 transition-opacity">
+                <i data-lucide="github" class="w-4 h-4"></i> Explore GitHub <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
               </a>
             </div>
-            <p id="developer-profile-bio" class="text-sm text-muted-theme leading-6 mt-5 max-w-3xl">I enjoy learning technology and creating practical web experiences. QuizForge is an ongoing project focused on making quiz practice, revision and progress tracking easier.</p>
+            <p id="developer-profile-bio" class="text-sm text-muted-theme leading-7 mt-5 max-w-3xl">I enjoy exploring technology and turning ideas into practical digital experiences. I’m building tools that make learning, practice and progress more engaging.</p>
             <div class="flex flex-wrap gap-2 mt-4 text-[11px]">
-              <span class="rounded-full surface-subtle px-3 py-1.5">HTML · CSS · JavaScript</span>
-              <span class="rounded-full surface-subtle px-3 py-1.5">Frontend development</span>
-              <span class="rounded-full surface-subtle px-3 py-1.5">Learning tools</span>
-              <span id="developer-profile-location" class="rounded-full surface-subtle px-3 py-1.5 hidden"></span>
+              <span class="rounded-lg border border-theme px-3 py-1.5 surface-subtle">HTML & CSS</span>
+              <span class="rounded-lg border border-theme px-3 py-1.5 surface-subtle">JavaScript</span>
+              <span class="rounded-lg border border-theme px-3 py-1.5 surface-subtle">Frontend development</span>
+              <span class="rounded-lg border border-theme px-3 py-1.5 surface-subtle">EdTech</span>
+              <span id="developer-profile-location" class="rounded-lg border border-theme px-3 py-1.5 surface-subtle hidden"></span>
             </div>
           </div>
         </section>
 
-        <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div class="surface-card rounded-xl p-5 md:col-span-2 space-y-3">
-            <div class="flex items-center gap-2"><i data-lucide="rocket" class="w-4 h-4 text-emerald-500"></i><h3 class="text-sm font-bold">What I’m building</h3></div>
-            <h4 class="text-xl font-extrabold">QuizForge</h4>
-            <p class="text-sm text-muted-theme leading-6">A browser-based quiz and assessment platform with test series, custom quiz creation, multiplayer rooms, mistake revision and performance analytics.</p>
-            <div class="flex flex-wrap gap-2 pt-1">
-              <a href="https://ranjan-builds.github.io/QuizForge/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 bg-lime-400 text-zinc-950 text-xs font-bold hover:opacity-90"><i data-lucide="external-link" class="w-3.5 h-3.5"></i> Open QuizForge</a>
-              <a href="https://github.com/ranjan-builds/QuizForge" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 surface-subtle text-xs font-semibold"><i data-lucide="github" class="w-3.5 h-3.5"></i> Source code</a>
-              <a href="https://github.com/ranjan-builds/QuizForgeQuestions" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 surface-subtle text-xs font-semibold"><i data-lucide="database" class="w-3.5 h-3.5"></i> Question library</a>
+        <!-- Projects and contact -->
+        <section class="grid grid-cols-1 lg:grid-cols-5 gap-4">
+          <div class="surface-card rounded-2xl p-5 sm:p-6 lg:col-span-3 border border-theme space-y-4">
+            <div class="flex items-center justify-between gap-3">
+              <div><p class="text-[10px] uppercase tracking-[.18em] font-bold text-muted-theme">Featured project</p><h3 class="text-lg font-bold mt-1">Things I’m creating</h3></div>
+              <span class="rounded-lg surface-subtle p-2 text-lime-600 dark:text-lime-400"><i data-lucide="code-2" class="w-5 h-5"></i></span>
+            </div>
+            <div class="rounded-xl border border-theme overflow-hidden">
+              <div class="relative h-28 sm:h-32 bg-zinc-950 overflow-hidden">
+                <svg viewBox="0 0 600 160" class="w-full h-full" aria-hidden="true">
+                  <defs><pattern id="quiz-dots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" fill="#a3e635" fill-opacity=".25"/></pattern></defs>
+                  <rect width="600" height="160" fill="url(#quiz-dots)"/>
+                  <g transform="translate(48 25)">
+                    <rect width="210" height="112" rx="12" fill="#18181b" stroke="#52525b"/>
+                    <rect x="16" y="16" width="82" height="7" rx="3.5" fill="#a3e635"/>
+                    <rect x="16" y="34" width="150" height="5" rx="2.5" fill="#71717a"/>
+                    <rect x="16" y="52" width="178" height="20" rx="6" fill="#27272a" stroke="#84cc16"/>
+                    <rect x="16" y="80" width="178" height="20" rx="6" fill="#27272a"/>
+                    <circle cx="28" cy="62" r="4" fill="#a3e635"/>
+                  </g>
+                  <g transform="translate(330 34)" fill="none" stroke="#a3e635" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m0 38 30-30 30 30M30 8v75M75 8h74v75H75z" opacity=".6"/>
+                    <path d="m90 49 14 14 30-34"/>
+                    <path d="M75 102h74" opacity=".5"/>
+                  </g>
+                </svg>
+                <span class="absolute bottom-3 left-4 text-[10px] font-mono tracking-widest text-lime-200/80">QUIZFORGE / LEARNING PLATFORM</span>
+              </div>
+              <div class="p-4 space-y-2">
+                <div class="flex flex-wrap items-center gap-2"><h4 class="font-bold">QuizForge</h4><span class="rounded-full bg-lime-500/10 text-lime-700 dark:text-lime-300 px-2 py-0.5 text-[10px] font-semibold">In development</span></div>
+                <p class="text-xs text-muted-theme leading-6">A browser-based quiz platform for test series, custom assessments, multiplayer practice, mistake revision and performance insights.</p>
+                <div class="flex flex-wrap gap-2 pt-2">
+                  <a href="https://ranjan-builds.github.io/QuizForge/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 bg-lime-400 text-zinc-950 text-xs font-bold hover:opacity-90"><i data-lucide="external-link" class="w-3.5 h-3.5"></i> Visit project</a>
+                  <a href="https://github.com/ranjan-builds/QuizForge" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 surface-subtle border border-theme text-xs font-semibold"><i data-lucide="github" class="w-3.5 h-3.5"></i> Source code</a>
+                  <a href="https://github.com/ranjan-builds/QuizForgeQuestions" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 surface-subtle border border-theme text-xs font-semibold"><i data-lucide="database" class="w-3.5 h-3.5"></i> Question bank</a>
+                </div>
+              </div>
             </div>
           </div>
-          <div class="surface-card rounded-xl p-5 space-y-3">
-            <div class="flex items-center gap-2"><i data-lucide="message-circle" class="w-4 h-4 text-indigo-400"></i><h3 class="text-sm font-bold">Get in touch</h3></div>
-            <a href="mailto:ranjan.sandbox@gmail.com" class="flex items-center gap-3 rounded-xl surface-subtle p-3 text-xs hover:opacity-80"><i data-lucide="mail" class="w-4 h-4 text-indigo-400"></i><span class="min-w-0"><small class="block text-muted-theme">Email</small><strong class="break-all">ranjan.sandbox@gmail.com</strong></span></a>
-            <a href="tel:+916266245085" class="flex items-center gap-3 rounded-xl surface-subtle p-3 text-xs hover:opacity-80"><i data-lucide="phone" class="w-4 h-4 text-indigo-400"></i><span><small class="block text-muted-theme">Phone</small><strong>+91 62662 45085</strong></span></a>
+          <div class="surface-card rounded-2xl p-5 sm:p-6 lg:col-span-2 border border-theme space-y-4">
+            <div><p class="text-[10px] uppercase tracking-[.18em] font-bold text-muted-theme">Say hello</p><h3 class="text-lg font-bold mt-1">Get in touch</h3><p class="text-xs text-muted-theme mt-1">Have an idea, feedback or collaboration in mind?</p></div>
+            <a href="mailto:ranjan.sandbox@gmail.com" class="group flex items-center gap-3 rounded-xl border border-theme surface-subtle p-3.5 text-xs hover:border-lime-500/50 transition-colors">
+              <span class="rounded-lg bg-indigo-500/10 text-indigo-400 p-2"><i data-lucide="mail" class="w-4 h-4"></i></span>
+              <span class="min-w-0 flex-1"><small class="block text-muted-theme mb-1">Email</small><strong class="break-all">ranjan.sandbox@gmail.com</strong></span><i data-lucide="arrow-up-right" class="w-3.5 h-3.5 text-muted-theme"></i>
+            </a>
+            <a href="tel:+916266245085" class="group flex items-center gap-3 rounded-xl border border-theme surface-subtle p-3.5 text-xs hover:border-lime-500/50 transition-colors">
+              <span class="rounded-lg bg-emerald-500/10 text-emerald-500 p-2"><i data-lucide="phone" class="w-4 h-4"></i></span>
+              <span class="min-w-0 flex-1"><small class="block text-muted-theme mb-1">Phone</small><strong>+91 62662 45085</strong></span><i data-lucide="arrow-up-right" class="w-3.5 h-3.5 text-muted-theme"></i>
+            </a>
+            <a href="https://github.com/ranjan-builds" target="_blank" rel="noopener noreferrer" class="group flex items-center gap-3 rounded-xl border border-theme surface-subtle p-3.5 text-xs hover:border-lime-500/50 transition-colors">
+              <span class="rounded-lg bg-zinc-500/10 p-2"><i data-lucide="github" class="w-4 h-4"></i></span>
+              <span class="min-w-0 flex-1"><small class="block text-muted-theme mb-1">GitHub</small><strong>github.com/ranjan-builds</strong></span><i data-lucide="arrow-up-right" class="w-3.5 h-3.5 text-muted-theme"></i>
+            </a>
           </div>
         </section>
 
-        <section class="surface-card rounded-xl p-5 sm:p-6 space-y-4">
-          <div class="flex items-center justify-between gap-3"><div><p class="text-[10px] uppercase tracking-widest text-muted-theme font-bold">Open source activity</p><h3 class="text-lg font-bold mt-1">GitHub at a glance</h3></div><button type="button" onclick="App.loadDeveloperActivity(false)" class="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold surface-subtle hover:opacity-80"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Refresh</button></div>
+        <!-- Live open source activity -->
+        <section class="surface-card rounded-2xl p-5 sm:p-6 border border-theme space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+            <div><p class="text-[10px] uppercase tracking-[.18em] font-bold text-muted-theme">Open source footprint</p><h3 class="text-lg font-bold mt-1">GitHub activity</h3><p class="text-xs text-muted-theme mt-1">A live snapshot of public work and project updates.</p></div>
+            <button type="button" onclick="App.loadDeveloperActivity(false)" class="inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold surface-subtle border border-theme hover:border-lime-500/50"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Refresh activity</button>
+          </div>
           <div id="developer-github-stats" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <div class="surface-subtle rounded-lg p-3 text-xs text-muted-theme col-span-2 sm:col-span-4">Loading public GitHub statistics…</div>
+            <div class="surface-subtle rounded-xl border border-theme p-4 text-xs text-muted-theme col-span-2 sm:col-span-4">Loading public GitHub statistics…</div>
           </div>
-          <div class="border-t border-theme pt-4 space-y-3">
-            <div class="flex items-center justify-between gap-3"><div><p class="text-[10px] uppercase tracking-widest text-muted-theme font-bold">Development timeline</p><h3 class="text-sm font-bold mt-1">QuizForge commit history</h3></div><a href="https://github.com/ranjan-builds/QuizForge/commits/main/" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-indigo-400">All commits on GitHub ↗</a></div>
+          <div class="border-t border-theme pt-5 space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"><div><p class="text-[10px] uppercase tracking-[.18em] font-bold text-muted-theme">Recent work</p><h3 class="text-sm font-bold mt-1">QuizForge commit timeline</h3></div><a href="https://github.com/ranjan-builds/QuizForge/commits/main/" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-indigo-400 hover:underline">Browse all commits ↗</a></div>
             <div id="developer-github-commits" class="space-y-2"><p class="text-xs text-muted-theme">Loading recent commits…</p></div>
             <button id="developer-load-more" type="button" onclick="App.loadDeveloperActivity(true)" class="hidden w-full rounded-xl border border-theme px-3 py-2.5 text-xs font-semibold hover:bg-zinc-500/10">Load older commits</button>
-            <p class="text-[10px] text-muted-theme">Public profile statistics and commit history are fetched from GitHub. Use “Load older commits” to browse the full paginated QuizForge history.</p>
+            <p class="text-[10px] text-muted-theme">Stats and commit history are provided by GitHub’s public API. Older commits load in pages.</p>
           </div>
         </section>
       </div>
