@@ -526,7 +526,13 @@ const PreloadedQuestions = (() => {
       <div class="grid grid-cols-2 gap-3"><button type="button" id="revision-prev" ${index===0?"disabled":""} class="rounded-xl border border-theme px-4 py-3 text-sm font-semibold disabled:opacity-40"><i data-lucide="chevron-left" class="inline w-4 h-4 mr-1"></i>Previous</button><button type="button" id="revision-next" ${index===quiz.questions.length-1?"disabled":""} class="rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-3 text-sm font-semibold disabled:opacity-40">${index===quiz.questions.length-1?"Finished":"Next card"}<i data-lucide="chevron-right" class="inline w-4 h-4 ml-1"></i></button></div>
     </section>`;
     main.querySelector("#revision-exit")?.addEventListener("click", () => { revisionState = null; if (typeof App !== "undefined" && App.renderCurrentView) App.renderCurrentView(); });
-    main.querySelector("#revision-flip")?.addEventListener("click", () => { revisionState.revealed = !revisionState.revealed; renderRevision(); });
+    main.querySelector("#revision-flip")?.addEventListener("click", (event) => {
+      revisionState.revealed = !revisionState.revealed;
+      const card = event.currentTarget;
+      card.classList.toggle("is-revealed", revisionState.revealed);
+      card.setAttribute("aria-pressed", String(revisionState.revealed));
+      card.setAttribute("aria-label", revisionState.revealed ? "Show question" : "Reveal answer and explanation");
+    });
     main.querySelector("#revision-prev")?.addEventListener("click", () => { revisionState.index = Math.max(0, revisionState.index-1); revisionState.revealed = false; renderRevision(); });
     main.querySelector("#revision-next")?.addEventListener("click", () => { if (revisionState.index >= revisionState.quiz.questions.length-1) { revisionState = null; if (typeof App !== "undefined" && App.renderCurrentView) App.renderCurrentView(); return; } revisionState.index += 1; revisionState.revealed = false; renderRevision(); });
     if (window.lucide) lucide.createIcons();
