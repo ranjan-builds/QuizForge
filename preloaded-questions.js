@@ -501,27 +501,10 @@ const PreloadedQuestions = (() => {
       <div class="flex items-center justify-between gap-3"><button type="button" id="revision-exit" class="inline-flex items-center gap-2 rounded-xl border border-theme px-3 py-2 text-sm hover:bg-zinc-500/10"><i data-lucide="arrow-left" class="w-4 h-4"></i>Back to Test Series</button><span class="text-xs text-muted-theme">Question ${index+1} of ${quiz.questions.length}</span></div>
       <div class="flex items-center justify-between gap-3"><div><p class="text-xs font-semibold uppercase tracking-wider text-emerald-500">Flash card revision</p><h2 class="text-xl font-bold mt-1">${esc(quiz.title || quiz.name || "Test Series")}</h2></div><span class="rounded-full px-3 py-1.5 surface-subtle text-xs">${Math.round((index+1)/quiz.questions.length*100)}%</span></div>
       <div class="h-1.5 rounded-full bg-zinc-500/15 overflow-hidden"><div class="h-full bg-emerald-500 rounded-full" style="width:${(index+1)/quiz.questions.length*100}%"></div></div>
-      <style>
-        .revision-flip-scene { perspective: 1200px; }
-        .revision-flip-inner { position: relative; min-height: 300px; transform-style: preserve-3d; transition: transform 620ms cubic-bezier(.2,.75,.2,1); }
-        .revision-flip-inner.is-revealed { transform: rotateY(180deg); }
-        .revision-flip-face { position: absolute; inset: 0; min-height: 300px; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-        .revision-flip-back { transform: rotateY(180deg); }
-        @media (prefers-reduced-motion: reduce) { .revision-flip-inner { transition-duration: 1ms; } }
-      </style>
-      <div class="revision-flip-scene w-full">
-        <button type="button" id="revision-flip" aria-label="${revealed ? "Show question" : "Reveal answer and explanation"}" aria-pressed="${revealed}" class="revision-flip-inner w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 rounded-2xl ${revealed ? "is-revealed" : ""}">
-          <div class="revision-flip-face surface-card border border-theme rounded-2xl p-6 sm:p-9 flex flex-col justify-between hover:border-emerald-500/40 transition-colors">
-            <div class="flex items-center justify-between gap-3"><span class="text-[10px] font-bold uppercase tracking-widest text-emerald-500">Question</span><i data-lucide="rotate-3d" class="w-5 h-5 text-muted-theme"></i></div>
-            <div class="text-base sm:text-lg leading-relaxed whitespace-pre-wrap break-words py-8">${esc(front)}</div>
-            <p class="text-xs text-muted-theme">Tap to reveal answer and explanation</p>
-          </div>
-          <div class="revision-flip-face revision-flip-back surface-card border border-emerald-500/40 rounded-2xl p-6 sm:p-9 flex flex-col justify-between">
-            <div class="flex items-center justify-between gap-3"><span class="text-[10px] font-bold uppercase tracking-widest text-emerald-500">Answer & explanation</span><i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-500"></i></div>
-            <div class="text-base sm:text-lg leading-relaxed whitespace-pre-wrap break-words py-8">${esc(back)}</div>
-            <p class="text-xs text-muted-theme">Tap to return to the question</p>
-          </div>
-        </button>
+      <div class="surface-card border border-theme rounded-2xl p-6 sm:p-9 min-h-[300px] flex flex-col justify-between">
+        <div class="flex items-center justify-between gap-3"><span class="text-[10px] font-bold uppercase tracking-widest text-emerald-500">${revealed ? "Answer & explanation" : "Question"}</span><i data-lucide="${revealed ? "check-circle-2" : "book-open"}" class="w-5 h-5 ${revealed ? "text-emerald-500" : "text-muted-theme"}"></i></div>
+        <div class="text-base sm:text-lg leading-relaxed whitespace-pre-wrap break-words py-8">${esc(revealed ? back : front)}</div>
+        <button type="button" id="revision-flip" aria-pressed="${revealed}" class="self-start rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2.5 text-sm font-semibold">${revealed ? "Show question" : "Reveal answer & explanation"}</button>
       </div>
       <div class="grid grid-cols-2 gap-3"><button type="button" id="revision-prev" ${index===0?"disabled":""} class="rounded-xl border border-theme px-4 py-3 text-sm font-semibold disabled:opacity-40"><i data-lucide="chevron-left" class="inline w-4 h-4 mr-1"></i>Previous</button><button type="button" id="revision-next" ${index===quiz.questions.length-1?"disabled":""} class="rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-3 text-sm font-semibold disabled:opacity-40">${index===quiz.questions.length-1?"Finished":"Next card"}<i data-lucide="chevron-right" class="inline w-4 h-4 ml-1"></i></button></div>
     </section>`;
