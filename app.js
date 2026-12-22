@@ -4551,6 +4551,7 @@ const App = (() => {
         break;
       case "settings":
         main.innerHTML = renderSettingsView();
+        loadDeveloperActivity(false);
         break;
     }
 
