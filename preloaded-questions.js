@@ -10,7 +10,7 @@ const PreloadedQuestions = (() => {
   const CACHE_KEY = "quizforge_preloaded_bank_v6";
   let files = [];
   let selectedFolder = "ALL";
-  let selectedDifficulty = "ALL";
+  let selectedPremiumFilter = "ALL";
   let searchTerm = "";
   let sortOrder = "newest";
   let syncing = false;
@@ -324,10 +324,6 @@ const PreloadedQuestions = (() => {
     return [...new Set(files.map(file => file.folder))].sort((a,b) => a.localeCompare(b));
   }
 
-  function difficulties() {
-    return [...new Set(files.map(file => file.difficulty).filter(Boolean))].sort((a,b) => a.localeCompare(b));
-  }
-
   function formatTime(minutes) {
     if (!minutes) return "No timer";
     if (minutes < 60) return `${minutes} min`;
@@ -339,10 +335,10 @@ const PreloadedQuestions = (() => {
   function renderView() {
     readCache();
     const folderOptions = folders().map(folder => `<button type="button" data-series-folder="${esc(folder)}" aria-pressed="${selectedFolder === folder}" class="test-series-chip ${selectedFolder === folder ? "is-active" : ""}">${esc(folder.replace(/[-_]/g, " "))}</button>`).join("");
-    const difficultyOptions = difficulties().map(level => `<option value="${esc(level)}" ${selectedDifficulty === level ? "selected" : ""}>${esc(level)}</option>`).join("");
     const filtered = files.filter(file =>
       (selectedFolder === "ALL" || file.folder === selectedFolder) &&
-      (selectedDifficulty === "ALL" || file.difficulty === selectedDifficulty) &&
+      (selectedPremiumFilter === "ALL" ||
+        (file.metadataLoaded && (selectedPremiumFilter === "PREMIUM" ? file.aiGenerated !== true : file.aiGenerated === true))) &&
       Utils.searchIndexMatches(searchTerm,file.searchIndex || Utils.buildSearchIndex([file.name,file.folder,file.path,file.subject,file.searchText,file.difficulty,file.corruptionReason].filter(Boolean).join(" ")))
     ).sort((a, b) => {
       const dateA = Date.parse(a.lastUpdated || "") || 0;
@@ -404,7 +400,7 @@ const PreloadedQuestions = (() => {
         <div class="surface-card ts-panel rounded-2xl p-3 sm:p-4 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
           <input id="preloaded-search" value="${esc(searchTerm)}" placeholder="Search Hindi, English or Hinglish across folders…" class="sm:col-span-2 min-w-0 surface-subtle rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-emerald-500/30">
           <div class="sm:col-span-2 ts-folder-strip" aria-label="Filter by subject folder">${`<button type="button" data-series-folder="ALL" aria-pressed="${selectedFolder === "ALL"}" class="test-series-chip ${selectedFolder === "ALL" ? "is-active" : ""}">All subjects</button>`}${folderOptions}</div>
-          <select id="preloaded-difficulty" aria-label="Filter by difficulty" class="surface-subtle rounded-xl px-3 py-3 text-sm"><option value="ALL">All difficulties</option>${difficultyOptions}</select>
+          <select id="preloaded-premium-filter" aria-label="Filter by premium status" class="surface-subtle rounded-xl px-3 py-3 text-sm"><option value="ALL" ${selectedPremiumFilter === "ALL" ? "selected" : ""}>All tests</option><option value="PREMIUM" ${selectedPremiumFilter === "PREMIUM" ? "selected" : ""}>Premium</option><option value="AI" ${selectedPremiumFilter === "AI" ? "selected" : ""}>AI Generated</option></select>
           <select id="preloaded-sort" aria-label="Sort test series" class="surface-subtle rounded-xl px-3 py-3 text-sm"><option value="newest" ${sortOrder === "newest" ? "selected" : ""}>Newest first</option><option value="oldest" ${sortOrder === "oldest" ? "selected" : ""}>Oldest first</option><option value="most-questions" ${sortOrder === "most-questions" ? "selected" : ""}>Most questions</option><option value="fewest-questions" ${sortOrder === "fewest-questions" ? "selected" : ""}>Fewest questions</option><option value="az" ${sortOrder === "az" ? "selected" : ""}>Name A–Z</option><option value="za" ${sortOrder === "za" ? "selected" : ""}>Name Z–A</option></select>
         </div>
         <div class="flex items-center justify-between gap-3"><h3 class="font-semibold">Available tests</h3><span class="text-xs text-muted-theme">${filtered.length} results</span></div>
@@ -481,7 +477,7 @@ const PreloadedQuestions = (() => {
   function bindEvents() {
     const search = document.getElementById("preloaded-search");
     const folderChips = document.querySelectorAll("[data-series-folder]");
-    const difficulty = document.getElementById("preloaded-difficulty");
+    const premiumFilter = document.getElementById("preloaded-premium-filter");
     const refresh = document.getElementById("preloaded-refresh");
     const sort = document.getElementById("preloaded-sort");
     let searchDebounce;
@@ -491,7 +487,7 @@ const PreloadedQuestions = (() => {
       searchDebounce = setTimeout(() => rerender(), 140);
     });
     folderChips.forEach(button => button.addEventListener("click", () => { selectedFolder = button.dataset.seriesFolder; rerender(); }));
-    difficulty?.addEventListener("change", event => { selectedDifficulty = event.target.value; rerender(); });
+    premiumFilter?.addEventListener("change", event => { selectedPremiumFilter = event.target.value; rerender(); });
     sort?.addEventListener("change", event => { sortOrder = event.target.value; rerender(); });
     refresh?.addEventListener("click", async () => { await sync(true); rerender(); });
     document.querySelectorAll("[data-preloaded-start]").forEach(button => button.addEventListener("click", () => start(button.dataset.preloadedStart)));
