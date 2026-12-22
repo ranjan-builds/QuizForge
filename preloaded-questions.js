@@ -205,6 +205,7 @@ const PreloadedQuestions = (() => {
       forgetPrefetchedQuiz(file.path);
       file.quizId = typeof quiz.id === "string" ? quiz.id : "";
       file.title = String(quiz.title || quiz.name || file.name || "").trim();
+      file.aiGenerated = quiz.aiGenerated === true;
       rememberPrefetchedQuiz(file.path, quiz);
       file.questionCount = quiz.questions.length;
       file.subject = String(quiz.subject || quiz.category || file.folder || "General");
@@ -269,6 +270,7 @@ const PreloadedQuestions = (() => {
           ...(old ? {
             quizId: old.quizId,
             title: old.title || old.name || "",
+            aiGenerated: old.aiGenerated === true,
             questionCount: old.questionCount,
             subject: old.subject,
             topics: Array.isArray(old.topics) ? old.topics : [],
@@ -366,7 +368,7 @@ const PreloadedQuestions = (() => {
       const dateLabel = file.dateLabel || (file.lastUpdated ? "Last updated" : "Date");
       return `
       <article class="surface-card rounded-2xl p-4 sm:p-5 flex flex-col gap-3 border border-theme hover:border-emerald-500/40 hover:-translate-y-0.5 transition-all duration-200">
-        <div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="text-[10px] uppercase tracking-wider font-semibold text-emerald-500 mb-1">${esc(file.folder.replace(/[-_]/g, " "))}</p><h3 class="font-semibold text-base break-words">${esc(file.name)}</h3></div><span class="shrink-0 rounded-full px-2 py-1 text-[10px] bg-emerald-500/10 text-emerald-500">${esc(file.difficulty || "Mixed")}</span></div>
+        <div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="text-[10px] uppercase tracking-wider font-semibold text-emerald-500 mb-1">${esc(file.folder.replace(/[-_]/g, " "))}</p><h3 class="font-semibold text-base break-words">${esc(file.name)}</h3><span class="inline-flex mt-2 rounded-full px-2 py-1 text-[10px] font-semibold ${file.aiGenerated ? "bg-sky-500/10 text-sky-600" : "bg-amber-500/10 text-amber-600"}">${file.aiGenerated ? "AI Generated" : "Premium"}</span></div><span class="shrink-0 rounded-full px-2 py-1 text-[10px] bg-emerald-500/10 text-emerald-500">${esc(file.difficulty || "Mixed")}</span></div>
         <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-theme">${details}</div><p class="text-[11px] text-muted-theme">${esc(dateLabel)} · ${esc(updated)}</p>
         <button type="button" data-preloaded-start="${esc(file.path)}" ${file.corrupt?"disabled":""} class="w-full rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold py-3">${file.corrupt?"Unavailable":"Test"} <i data-lucide="${file.corrupt?"ban":"arrow-up-right"}" class="inline w-4 h-4 ml-1"></i></button>
       </article>`;
@@ -518,7 +520,7 @@ const PreloadedQuestions = (() => {
     renderView,
     bindEvents,
     sync,
-    getQuizSets: () => files.map(file => ({ id: file.quizId || "", path: file.path, name: file.name, title: file.title || file.name, folder: file.folder || "General", subject: file.subject || file.folder || "General", topics: file.topics || [], questionCount: file.questionCount, timerMinutes: file.timerMinutes, metadataLoaded: file.metadataLoaded, lastUpdated: file.lastUpdated })),
+    getQuizSets: () => files.map(file => ({ id: file.quizId || "", path: file.path, name: file.name, title: file.title || file.name, folder: file.folder || "General", subject: file.subject || file.folder || "General", topics: file.topics || [], questionCount: file.questionCount, timerMinutes: file.timerMinutes, aiGenerated: file.aiGenerated === true, metadataLoaded: file.metadataLoaded, lastUpdated: file.lastUpdated })),
     loadQuiz,
     loadQuizById,
   };
