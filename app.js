@@ -4822,8 +4822,8 @@ const App = (() => {
                     ? `<div class="quiz-timer-badge flex items-center gap-2 px-3 py-1.5 rounded-lg surface-subtle font-mono text-sm">
                         <i data-lucide="timer" class="w-4 h-4 text-indigo-400"></i>
                         <span id="quiz-timer-display">${Utils.formatDuration(remainingSeconds)}</span>
-                        <button onclick="QuizEngine.togglePause()" class="px-3 py-2 rounded-lg border border-theme hover:bg-zinc-500/10 inline-flex items-center justify-center text-xs font-medium transition-colors" title="${isPaused ? "Resume timer" : "Pause timer"}" aria-label="${isPaused ? "Resume timer" : "Pause timer"}">
-                          <i data-lucide="${isPaused ? "play" : "pause"}" class="w-4 h-4"></i>
+                        <button onclick="QuizEngine.togglePause()" class="ml-1 p-1 rounded hover:bg-zinc-500/10" title="${isPaused ? "Resume" : "Pause"}">
+                          <i data-lucide="${isPaused ? "play" : "pause"}" class="w-3.5 h-3.5"></i>
                         </button>
                       </div>`
                     : ""
@@ -5206,18 +5206,20 @@ const App = (() => {
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2 no-print">
-                  <button onclick="App.practiceIncorrect('${attempt.id}')" aria-label="Practice incorrect answers" title="Practice incorrect answers" class="w-10 h-10 rounded-xl border border-theme hover:bg-zinc-500/10 inline-flex items-center justify-center">
-                    <i data-lucide="rotate-ccw" class="w-4 h-4 text-amber-400"></i>
+                  <button onclick="App.practiceIncorrect('${attempt.id}')" class="px-3.5 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5">
+                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 text-amber-400"></i>
+                    <span>Practice Incorrect</span>
                   </button>
-                  <button onclick="CertificateManager.open('${attempt.id}')" aria-label="Certificate" title="Certificate" class="w-10 h-10 rounded-xl border border-theme hover:bg-zinc-500/10 inline-flex items-center justify-center">
-                    <i data-lucide="award" class="w-4 h-4"></i>
+                  <button onclick="CertificateManager.open('${attempt.id}')" class="px-3.5 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5">
+                    <i data-lucide="award" class="w-3.5 h-3.5"></i>
+                    <span>Certificate</span>
                   </button>
-                  <button onclick="App.shareResultCard(&quot;${attempt.id}&quot;)" aria-label="Share result image" title="Share result image" class="w-10 h-10 rounded-xl border border-theme hover:bg-zinc-500/10 inline-flex items-center justify-center"><i data-lucide="image" class="w-4 h-4"></i></button>
-                  <button onclick="window.print()" aria-label="Print result" title="Print result" class="w-10 h-10 rounded-xl border border-theme hover:bg-zinc-500/10 inline-flex items-center justify-center">
-                    <i data-lucide="printer" class="w-4 h-4"></i>
+                  <button onclick="App.shareResultCard(&quot;${attempt.id}&quot;)" aria-label="Share result image" title="Share result image" class="w-9 h-9 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white inline-flex items-center justify-center"><i data-lucide="image" class="w-4 h-4"></i></button><button onclick="window.print()" class="px-3.5 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5">
+                    <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                    <span>Print</span>
                   </button>
-                  <button onclick="App.launchSavedQuiz('${attempt.quizId}')" aria-label="Retake quiz" title="Retake quiz" class="w-10 h-10 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white inline-flex items-center justify-center">
-                    <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                  <button onclick="App.launchSavedQuiz('${attempt.quizId}')" class="px-3.5 py-2 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white">
+                    Retake Quiz
                   </button>
                 </div>
               </div>
