@@ -7,7 +7,7 @@ const PreloadedQuestions = (() => {
   const CDN_INDEX = `https://data.jsdelivr.com/v1/package/gh/${OWNER}/${REPO}@${BRANCH}`;
   const CDN_RAW = `https://cdn.jsdelivr.net/gh/${OWNER}/${REPO}@${BRANCH}/`;
   const RAW = `https://raw.githubusercontent.com/${OWNER}/${REPO}/${BRANCH}/`;
-  const CACHE_KEY = "quizforge_preloaded_bank_v5";
+  const CACHE_KEY = "quizforge_preloaded_bank_v6";
   let files = [];
   let selectedFolder = "ALL";
   let selectedDifficulty = "ALL";
