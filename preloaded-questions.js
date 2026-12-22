@@ -502,16 +502,19 @@ const PreloadedQuestions = (() => {
       <div class="flex items-center justify-between gap-3"><div><p class="text-xs font-semibold uppercase tracking-wider text-emerald-500">Flash card revision</p><h2 class="text-xl font-bold mt-1">${esc(quiz.title || quiz.name || "Test Series")}</h2></div><span class="rounded-full px-3 py-1.5 surface-subtle text-xs">${Math.round((index+1)/quiz.questions.length*100)}%</span></div>
       <div class="h-1.5 rounded-full bg-zinc-500/15 overflow-hidden"><div class="h-full bg-emerald-500 rounded-full" style="width:${(index+1)/quiz.questions.length*100}%"></div></div>
       <style>
-        .revision-flip-scene { perspective: 1200px; width: 100%; height: 320px; }
-        .revision-flip-inner { display: block; position: relative; width: 100%; height: 320px; min-height: 320px; padding: 0; border: 0; background: transparent; transform: rotateY(0deg); transform-style: preserve-3d; -webkit-transform-style: preserve-3d; transition: transform 620ms cubic-bezier(.2,.75,.2,1); cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+        .revision-flip-scene { perspective: 1200px; -webkit-perspective: 1200px; width: 100%; height: 320px; }
+        .revision-flip-trigger { display: block; position: relative; width: 100%; height: 320px; min-height: 320px; padding: 0; border: 0; background: transparent; border-radius: 1rem; cursor: pointer; touch-action: manipulation; text-align: left; }
+        .revision-flip-inner { display: block; position: relative; width: 100%; height: 320px; min-height: 320px; transform: rotateY(0deg); transform-style: preserve-3d; -webkit-transform-style: preserve-3d; transition: transform 620ms cubic-bezier(.2,.75,.2,1); pointer-events: none; user-select: none; -webkit-user-select: none; }
         .revision-flip-inner.is-revealed { transform: rotateY(180deg); }
+        .revision-flip-trigger:focus-visible { outline: 2px solid rgb(16 185 129); outline-offset: 4px; }
         .revision-flip-face { position: absolute; display: flex; flex-direction: column; inset: 0; width: 100%; height: 100%; min-height: 320px; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow-y: auto; pointer-events: none; }
         .revision-flip-front { transform: rotateY(0deg) translateZ(1px); }
         .revision-flip-back { transform: rotateY(180deg) translateZ(1px); }
         @media (prefers-reduced-motion: reduce) { .revision-flip-inner { transition-duration: 1ms; } }
       </style>
       <div class="revision-flip-scene w-full">
-        <button type="button" id="revision-flip" aria-label="${revealed ? "Show question" : "Reveal answer and explanation"}" aria-pressed="${revealed}" class="revision-flip-inner w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 rounded-2xl ${revealed ? "is-revealed" : ""}">
+        <button type="button" id="revision-flip" aria-label="${revealed ? "Show question" : "Reveal answer and explanation"}" aria-pressed="${revealed}" class="revision-flip-trigger">
+          <div class="revision-flip-inner ${revealed ? "is-revealed" : ""}">
           <div class="revision-flip-face revision-flip-front surface-card border border-theme rounded-2xl p-6 sm:p-9 justify-between hover:border-emerald-500/40 transition-colors">
             <div class="flex items-center justify-between gap-3"><span class="text-[10px] font-bold uppercase tracking-widest text-emerald-500">Question</span><i data-lucide="rotate-3d" class="w-5 h-5 text-muted-theme"></i></div>
             <div class="text-base sm:text-lg leading-relaxed whitespace-pre-wrap break-words py-8">${esc(front)}</div>
@@ -521,6 +524,7 @@ const PreloadedQuestions = (() => {
             <div class="flex items-center justify-between gap-3"><span class="text-[10px] font-bold uppercase tracking-widest text-emerald-500">Answer & explanation</span><i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-500"></i></div>
             <div class="text-base sm:text-lg leading-relaxed whitespace-pre-wrap break-words py-8">${esc(back)}</div>
             <p class="text-xs text-muted-theme">Tap to return to the question</p>
+          </div>
           </div>
         </button>
       </div>
