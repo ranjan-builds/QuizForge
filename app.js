@@ -5550,6 +5550,9 @@ const App = (() => {
                             Start Practice
                           </button>
                           <div class="flex items-center gap-1">
+                            <button onclick="App.editSavedQuizJSON('${q.id}')" class="p-1.5 rounded-lg hover:bg-indigo-500/10 text-indigo-400" title="Edit quiz JSON" aria-label="Edit quiz JSON">
+                              <i data-lucide="code" class="w-3.5 h-3.5"></i>
+                            </button>
                             <button onclick="App.renameSavedQuiz('${q.id}')" class="p-1.5 rounded-lg hover:bg-zinc-500/10 text-muted-theme" title="Rename">
                               <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
                             </button>
@@ -6073,6 +6076,58 @@ const App = (() => {
     QuizEngine.startQuiz(quiz);
   }
 
+  function editSavedQuizJSON(quizId) {
+    const quiz = StorageService.getQuizzes().find((item) => item.id === quizId);
+    if (!quiz) return;
+    Utils.openModal({
+      title: "Edit Saved Quiz JSON",
+      bodyHTML: `<div class="space-y-3">
+        <p class="text-xs text-muted-theme">Edit the complete quiz JSON directly. Changes are saved to this browser only; export the file or use GitHub commit to publish it.</p>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-[11px] text-muted-theme">JSON editor · ${quiz.questions.length} questions</span>
+          <button type="button" onclick="App.formatSavedQuizJSON()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-500/10 text-indigo-400 hover:bg-indigo-500/20">Format JSON</button>
+        </div>
+        <textarea id="saved-quiz-json-editor" rows="22" spellcheck="false" autocapitalize="off" autocomplete="off" class="w-full min-h-[55vh] px-3 py-3 rounded-xl surface-subtle border border-theme text-[11px] sm:text-xs font-mono leading-relaxed resize-y focus:outline-none focus:ring-2 focus:ring-indigo-500">${Utils.escapeHTML(JSON.stringify(quiz, null, 2))}</textarea>
+        <div id="saved-quiz-json-status" class="text-xs text-muted-theme" aria-live="polite">Edit JSON, then save to validate and apply changes.</div>
+      </div>`,
+      confirmText: "Validate & Save Changes",
+      onConfirm: () => saveEditedQuizJSON(quizId),
+    });
+  }
+
+  function formatSavedQuizJSON() {
+    const editor = document.getElementById("saved-quiz-json-editor");
+    const status = document.getElementById("saved-quiz-json-status");
+    if (!editor) return;
+    try {
+      editor.value = JSON.stringify(JSON.parse(editor.value), null, 2);
+      if (status) status.textContent = "JSON formatted successfully. Remember to save changes.";
+    } catch (error) {
+      if (status) status.textContent = `Cannot format: ${error.message}`;
+    }
+  }
+
+  function saveEditedQuizJSON(quizId) {
+    const editor = document.getElementById("saved-quiz-json-editor");
+    if (!editor) return;
+    try {
+      let source;
+      try { source = JSON.parse(editor.value); }
+      catch (error) { throw new Error(`Invalid JSON: ${error.message}`); }
+      const parsed = validateImportedQuiz(source);
+      if (parsed.id !== quizId) throw new Error("The quiz id cannot be changed while editing. Restore the original id and try again.");
+      const existing = StorageService.getQuizzes().find((item) => item.id === quizId);
+      if (!existing) throw new Error("This saved quiz no longer exists.");
+      StorageService.saveQuiz({ ...existing, ...parsed, id: quizId, updatedAt: new Date().toISOString() });
+      renderCurrentView();
+      Utils.toast(`"${parsed.title}" updated successfully.`, "success");
+    } catch (error) {
+      const status = document.getElementById("saved-quiz-json-status");
+      if (status) status.textContent = error.message || "Could not save quiz JSON.";
+      Utils.toast(error.message || "Could not save quiz JSON.", "error");
+      throw error;
+    }
+  }
   function renameSavedQuiz(quizId) {
     const quiz = StorageService.getQuizzes().find((q) => q.id === quizId);
     if (!quiz) return;
@@ -6652,6 +6707,8 @@ const App = (() => {
     saveGeneralPreferences,
     launchSavedQuiz,
     renameSavedQuiz,
+    editSavedQuizJSON,
+    formatSavedQuizJSON,
     confirmDeleteQuiz,
     exportSingleQuizJSON,
     importQuizJSON,
