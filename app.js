@@ -377,6 +377,7 @@ const StorageService = (() => {
     instantFeedback: true,
     shuffleQuestions: false,
     shuffleOptions: false,
+    maxRoomParticipants: 10,
   };
 
   function openDatabase() {
@@ -1408,6 +1409,7 @@ const Multiplayer = (() => {
   let pendingHostRematch = null;
   let pendingGuestRematch = null;
   let roomLocked = false;
+  let roomMaxParticipants = 10;
   let isPaused = false;
   let pausedRemainingMs = 0;
   let showQuestionGrid = false;
@@ -1733,7 +1735,7 @@ const Multiplayer = (() => {
     rematchDialogOpen = false;
     pendingHostRematch = null;
     pendingGuestRematch = null;
-    roomLocked = false; isPaused = false; pausedRemainingMs = 0;
+    roomLocked = false; roomMaxParticipants = 10; isPaused = false; pausedRemainingMs = 0;
     isSpectator = false; shuffleQuestions = false; countdownCount = null; clearInterval(countdownTimer);
     incomingQuizTransfers.clear();
     outgoingQuizTransferAcks.clear();
@@ -1942,6 +1944,7 @@ const Multiplayer = (() => {
     status = "lobby";
     networkState = "connecting";
     roomLocked = false;
+    roomMaxParticipants = Math.max(2, Math.min(50, Number(StorageService.getSettings().maxRoomParticipants) || 10));
     players.set(playerId, {
       id: playerId,
       name: playerName,
@@ -2405,7 +2408,7 @@ const Multiplayer = (() => {
       if (!id) return;
       let player = players.get(id);
       if (!player && status === "lobby" && roomLocked) { conn.send({ type: "rejected", reason: "This room is locked." }); conn.close(); return; }
-      if (!player && players.size >= 10) { conn.send({ type: "rejected", reason: "This room is full (10 players maximum)." }); conn.close(); return; }
+      if (!player && players.size >= roomMaxParticipants) { conn.send({ type: "rejected", reason: `This room is full (${roomMaxParticipants} participants maximum, including the host).` }); conn.close(); return; }
       if (!player) {
         player = {
           id,
@@ -6156,6 +6159,21 @@ const App = (() => {
               </button>
             </div>
 
+            <!-- Multiplayer Hosting -->
+            <div class="surface-card rounded-xl p-6 space-y-4">
+              <div>
+                <h2 class="text-sm font-semibold border-b border-theme pb-3">Multiplayer Hosting</h2>
+                <p class="text-xs text-muted-theme mt-3">Set the maximum number of participants allowed in rooms you host. The host is included in this limit.</p>
+              </div>
+              <div class="max-w-xs">
+                <label class="block text-xs font-medium mb-1.5" for="pref-max-room-participants">Maximum participants</label>
+                <input id="pref-max-room-participants" type="number" min="2" max="50" step="1" value="${Math.max(2, Math.min(50, Number(s.maxRoomParticipants) || 10))}" class="w-full px-3 py-2.5 rounded-xl surface-subtle border border-theme text-sm" />
+                <p class="text-[11px] text-muted-theme mt-1.5">Choose between 2 and 50 people, including you as host. Default: 10.</p>
+              </div>
+              <button type="button" onclick="App.saveMultiplayerPreferences()" class="px-4 py-2 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white">Save Hosting Settings</button>
+            </div>
+            </div>
+
             <!-- GitHub Integration -->
             <div class="surface-card rounded-xl p-6 space-y-4">
               <div>
@@ -6302,6 +6320,18 @@ const App = (() => {
     });
     SettingsManager.applyTheme(updated.theme);
     Utils.toast("Default preferences saved.", "success");
+  }
+
+  function saveMultiplayerPreferences() {
+    const input = document.getElementById("pref-max-room-participants");
+    const raw = Number(input?.value);
+    if (!Number.isInteger(raw) || raw < 2 || raw > 50) {
+      Utils.toast("Choose a whole number between 2 and 50.", "warning");
+      input?.focus();
+      return;
+    }
+    StorageService.saveSettings({ maxRoomParticipants: raw });
+    Utils.toast("Multiplayer hosting settings saved.", "success");
   }
 
   function launchSavedQuiz(quizId) {
