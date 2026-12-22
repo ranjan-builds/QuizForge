@@ -206,7 +206,7 @@ const PreloadedQuestions = (() => {
       file.quizId = typeof quiz.id === "string" ? quiz.id : "";
       file.title = String(quiz.title || quiz.name || file.name || "").trim();
       file.aiGeneratedDisclaimer = quiz.aiGeneratedDisclaimer ?? null;
-      file.aiGenerated = Boolean(quiz.aiGeneratedDisclaimer);
+      file.aiGenerated = Object.prototype.hasOwnProperty.call(quiz, "aiGeneratedDisclaimer");
       rememberPrefetchedQuiz(file.path, quiz);
       file.questionCount = quiz.questions.length;
       file.subject = String(quiz.subject || quiz.category || file.folder || "General");
