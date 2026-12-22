@@ -5205,21 +5205,21 @@ const App = (() => {
                   <p class="text-sm text-muted-theme mt-1">${Utils.escapeHTML(msg)}</p>
                 </div>
 
-                <div class="flex flex-wrap items-center gap-2 no-print">
-                  <button onclick="App.practiceIncorrect('${attempt.id}')" class="px-3.5 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5">
-                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 text-amber-400"></i>
-                    <span>Practice Incorrect</span>
+                <div class="flex flex-wrap items-center gap-2 no-print" role="group" aria-label="Assessment result actions">
+                  <button type="button" onclick="App.practiceIncorrect('${attempt.id}')" aria-label="Practice incorrect answers" title="Practice incorrect answers" class="w-9 h-9 rounded-xl border border-theme hover:bg-zinc-500/10 inline-flex items-center justify-center">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4 text-amber-400"></i>
                   </button>
-                  <button onclick="CertificateManager.open('${attempt.id}')" class="px-3.5 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5">
-                    <i data-lucide="award" class="w-3.5 h-3.5"></i>
-                    <span>Certificate</span>
+                  <button type="button" onclick="CertificateManager.open('${attempt.id}')" aria-label="Certificate" title="Certificate" class="w-9 h-9 rounded-xl border border-theme hover:bg-zinc-500/10 inline-flex items-center justify-center">
+                    <i data-lucide="award" class="w-4 h-4"></i>
                   </button>
-                  <button onclick="App.shareResultCard(&quot;${attempt.id}&quot;)" aria-label="Share result image" title="Share result image" class="w-9 h-9 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white inline-flex items-center justify-center"><i data-lucide="image" class="w-4 h-4"></i></button><button onclick="window.print()" class="px-3.5 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5">
-                    <i data-lucide="printer" class="w-3.5 h-3.5"></i>
-                    <span>Print</span>
+                  <button type="button" onclick="App.shareResultCard(&quot;${attempt.id}&quot;)" aria-label="Share result image" title="Share result image" class="w-9 h-9 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white inline-flex items-center justify-center">
+                    <i data-lucide="image" class="w-4 h-4"></i>
                   </button>
-                  <button onclick="App.launchSavedQuiz('${attempt.quizId}')" class="px-3.5 py-2 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white">
-                    Retake Quiz
+                  <button type="button" onclick="window.print()" aria-label="Print" title="Print" class="w-9 h-9 rounded-xl border border-theme hover:bg-zinc-500/10 inline-flex items-center justify-center">
+                    <i data-lucide="printer" class="w-4 h-4"></i>
+                  </button>
+                  <button type="button" onclick="App.launchSavedQuiz('${attempt.quizId}')" aria-label="Retake quiz" title="Retake quiz" class="w-9 h-9 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white inline-flex items-center justify-center">
+                    <i data-lucide="refresh-cw" class="w-4 h-4"></i>
                   </button>
                 </div>
               </div>
