@@ -368,7 +368,7 @@ const PreloadedQuestions = (() => {
       <article class="surface-card rounded-2xl p-4 sm:p-5 flex flex-col gap-3 border border-theme hover:border-emerald-500/40 hover:-translate-y-0.5 transition-all duration-200">
         <div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="text-[10px] uppercase tracking-wider font-semibold text-emerald-500 mb-1">${esc(file.folder.replace(/[-_]/g, " "))}</p><h3 class="font-semibold text-base break-words">${esc(file.name)}</h3>${file.metadataLoaded ? `<span class="inline-flex mt-2 items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-semibold backdrop-blur-md ${file.aiGenerated ? "border-sky-400/25 bg-sky-500/10 text-sky-600 shadow-sm shadow-sky-500/5" : "border-emerald-400/30 bg-emerald-500/10 text-emerald-600 shadow-sm shadow-emerald-500/10"}">${file.aiGenerated ? "AI Generated" : "Premium"}</span>` : ""}</div><span class="shrink-0 rounded-full px-2 py-1 text-[10px] bg-emerald-500/10 text-emerald-500">${esc(file.difficulty || "Mixed")}</span></div>
         <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-theme">${details}</div><p class="text-[11px] text-muted-theme">${esc(dateLabel)} · ${esc(updated)}</p>
-        <button type="button" data-preloaded-start="${esc(file.path)}" ${file.corrupt?"disabled":""} class="w-full rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold py-3">${file.corrupt?"Unavailable":"Test"} <i data-lucide="${file.corrupt?"ban":"arrow-up-right"}" class="inline w-4 h-4 ml-1"></i></button>
+        <div class="grid grid-cols-2 gap-2"><button type="button" data-preloaded-start="${esc(file.path)}" ${file.corrupt?"disabled":""} class="rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold py-3">${file.corrupt?"Unavailable":"Test"} <i data-lucide="${file.corrupt?"ban":"arrow-up-right"}" class="inline w-4 h-4 ml-1"></i></button><button type="button" data-preloaded-revise="${esc(file.path)}" ${file.corrupt?"disabled":""} class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/15 disabled:opacity-40 disabled:cursor-not-allowed text-emerald-600 dark:text-emerald-400 text-sm font-semibold py-3"><i data-lucide="layers" class="inline w-4 h-4 mr-1"></i>Revise</button></div>
       </article>`;
     }).join("");
     return `
@@ -474,6 +474,62 @@ const PreloadedQuestions = (() => {
     }
   }
 
+  let revisionState = null;
+
+  function revisionAnswer(question) {
+    const explanation = String(question.explanation || question.solution || question.description || "").trim();
+    if (explanation) return explanation;
+    if (Array.isArray(question.correctAnswers) && Array.isArray(question.options))
+      return question.correctAnswers.map(index => question.options[index]).map(option => typeof option === "string" ? option : option?.label || option?.text || option?.value || "").filter(Boolean).join(" · ") || "Explanation not provided for this question.";
+    if (Number.isInteger(Number(question.correctAnswer)) && question.correctAnswer !== undefined && Array.isArray(question.options)) {
+      const option = question.options[Number(question.correctAnswer)];
+      return (typeof option === "string" ? option : option?.label || option?.text || option?.value) || "Explanation not provided for this question.";
+    }
+    if (Array.isArray(question.correctMapping) && Array.isArray(question.pairs))
+      return question.pairs.map((pair,index) => String(pair.left || "") + " → " + String(question.shuffledRight?.[question.correctMapping[index]] || pair.right || "")).join("\\n");
+    return "Explanation not provided for this question.";
+  }
+
+  function renderRevision() {
+    const main = document.getElementById("app-main");
+    if (!main || !revisionState) return;
+    const { quiz, index, revealed } = revisionState;
+    const question = quiz.questions[index];
+    const front = String(question.question || question.assertion || "Question");
+    const back = revisionAnswer(question);
+    main.innerHTML = `<section class="max-w-3xl mx-auto space-y-5">
+      <div class="flex items-center justify-between gap-3"><button type="button" id="revision-exit" class="inline-flex items-center gap-2 rounded-xl border border-theme px-3 py-2 text-sm hover:bg-zinc-500/10"><i data-lucide="arrow-left" class="w-4 h-4"></i>Back to Test Series</button><span class="text-xs text-muted-theme">Question ${index+1} of ${quiz.questions.length}</span></div>
+      <div class="flex items-center justify-between gap-3"><div><p class="text-xs font-semibold uppercase tracking-wider text-emerald-500">Flash card revision</p><h2 class="text-xl font-bold mt-1">${esc(quiz.title || quiz.name || "Test Series")}</h2></div><span class="rounded-full px-3 py-1.5 surface-subtle text-xs">${Math.round((index+1)/quiz.questions.length*100)}%</span></div>
+      <div class="h-1.5 rounded-full bg-zinc-500/15 overflow-hidden"><div class="h-full bg-emerald-500 rounded-full" style="width:${(index+1)/quiz.questions.length*100}%"></div></div>
+      <button type="button" id="revision-flip" aria-label="${revealed ? "Show question" : "Reveal answer and explanation"}" class="surface-card border border-theme rounded-2xl p-6 sm:p-9 w-full min-h-[300px] text-left flex flex-col justify-between hover:border-emerald-500/40 transition-colors">
+        <div class="flex items-center justify-between gap-3"><span class="text-[10px] font-bold uppercase tracking-widest text-emerald-500">${revealed ? "Answer & explanation" : "Question"}</span><i data-lucide="${revealed ? "eye-off" : "eye"}" class="w-5 h-5 text-muted-theme"></i></div>
+        <div class="text-base sm:text-lg leading-relaxed whitespace-pre-wrap break-words py-8">${esc(revealed ? back : front)}</div>
+        <p class="text-xs text-muted-theme">${revealed ? "Tap to see the question" : "Tap to reveal answer and explanation"}</p>
+      </button>
+      <div class="grid grid-cols-2 gap-3"><button type="button" id="revision-prev" ${index===0?"disabled":""} class="rounded-xl border border-theme px-4 py-3 text-sm font-semibold disabled:opacity-40"><i data-lucide="chevron-left" class="inline w-4 h-4 mr-1"></i>Previous</button><button type="button" id="revision-next" ${index===quiz.questions.length-1?"disabled":""} class="rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-3 text-sm font-semibold disabled:opacity-40">${index===quiz.questions.length-1?"Finished":"Next card"}<i data-lucide="chevron-right" class="inline w-4 h-4 ml-1"></i></button></div>
+    </section>`;
+    main.querySelector("#revision-exit")?.addEventListener("click", () => { revisionState = null; if (typeof App !== "undefined" && App.renderCurrentView) App.renderCurrentView(); });
+    main.querySelector("#revision-flip")?.addEventListener("click", () => { revisionState.revealed = !revisionState.revealed; renderRevision(); });
+    main.querySelector("#revision-prev")?.addEventListener("click", () => { revisionState.index = Math.max(0, revisionState.index-1); revisionState.revealed = false; renderRevision(); });
+    main.querySelector("#revision-next")?.addEventListener("click", () => { if (revisionState.index >= revisionState.quiz.questions.length-1) { revisionState = null; if (typeof App !== "undefined" && App.renderCurrentView) App.renderCurrentView(); return; } revisionState.index += 1; revisionState.revealed = false; renderRevision(); });
+    if (window.lucide) lucide.createIcons();
+  }
+
+  async function revise(path) {
+    const button = document.querySelector(`[data-preloaded-revise="${CSS.escape(path)}"]`);
+    if (button) { button.disabled = true; button.textContent = "Preparing…"; }
+    try {
+      const quiz = await loadQuiz(path);
+      if (!Array.isArray(quiz.questions) || !quiz.questions.length) throw new Error("This test has no questions to revise.");
+      revisionState = { quiz, index: 0, revealed: false };
+      renderRevision();
+    } catch (error) {
+      console.error(error);
+      if (typeof Utils !== "undefined") Utils.toast(error.message || "Unable to prepare revision cards.", "error");
+      if (button) { button.disabled = false; button.innerHTML = '<i data-lucide="layers" class="inline w-4 h-4 mr-1"></i>Revise'; if (window.lucide) lucide.createIcons(); }
+    }
+  }
+
   function bindEvents() {
     const search = document.getElementById("preloaded-search");
     const folderChips = document.querySelectorAll("[data-series-folder]");
@@ -491,6 +547,7 @@ const PreloadedQuestions = (() => {
     sort?.addEventListener("change", event => { sortOrder = event.target.value; rerender(); });
     refresh?.addEventListener("click", async () => { await sync(true); rerender(); });
     document.querySelectorAll("[data-preloaded-start]").forEach(button => button.addEventListener("click", () => start(button.dataset.preloadedStart)));
+    document.querySelectorAll("[data-preloaded-revise]").forEach(button => button.addEventListener("click", () => revise(button.dataset.preloadedRevise)));
     if (!syncStarted) {
       syncStarted = true;
       sync().then(rerender).catch(() => {});
