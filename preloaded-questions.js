@@ -205,7 +205,8 @@ const PreloadedQuestions = (() => {
       forgetPrefetchedQuiz(file.path);
       file.quizId = typeof quiz.id === "string" ? quiz.id : "";
       file.title = String(quiz.title || quiz.name || file.name || "").trim();
-      file.aiGenerated = quiz.aiGenerated === true;
+      file.aiGeneratedDisclaimer = quiz.aiGeneratedDisclaimer ?? null;
+      file.aiGenerated = Boolean(quiz.aiGeneratedDisclaimer);
       rememberPrefetchedQuiz(file.path, quiz);
       file.questionCount = quiz.questions.length;
       file.subject = String(quiz.subject || quiz.category || file.folder || "General");
@@ -271,6 +272,7 @@ const PreloadedQuestions = (() => {
             quizId: old.quizId,
             title: old.title || old.name || "",
             aiGenerated: old.aiGenerated === true,
+            aiGeneratedDisclaimer: old.aiGeneratedDisclaimer ?? null,
             questionCount: old.questionCount,
             subject: old.subject,
             topics: Array.isArray(old.topics) ? old.topics : [],
