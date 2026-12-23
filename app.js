@@ -3319,25 +3319,46 @@ const Multiplayer = (() => {
   }
 
   function responseLabel(question, answer) {
+    // Results can contain legacy, partially saved, or multiplayer answer shapes.
+    // Normalize every collection before indexing so one malformed response cannot
+    // prevent the entire results screen from rendering.
+    if (!question || typeof question !== "object") return "Answer unavailable";
     if (!hasResponse(question, answer)) return "Not answered";
-    const optionText = value => typeof value === "string" ? value : value?.label ?? value?.text ?? value?.value ?? "";
-    if (question.type === "single_select" || question.type === "true_false" || question.type === "assertion_reason")
-      return optionText(question.options?.[Number(answer)]) || "Invalid response";
-    if (question.type === "multi_select")
-      return (Array.isArray(answer) ? answer : []).map(index => optionText(question.options?.[index])).filter(Boolean).join(", ") || "Invalid response";
+    const options = Array.isArray(question.options) ? question.options : [];
+    const optionText = value => {
+      if (typeof value === "string" || typeof value === "number") return String(value);
+      if (!value || typeof value !== "object") return "";
+      return String(value.label ?? value.text ?? value.value ?? "");
+    };
+    if (question.type === "single_select" || question.type === "true_false" || question.type === "assertion_reason") {
+      const selectedIndex = Number(answer);
+      return Number.isInteger(selectedIndex) && selectedIndex >= 0
+        ? optionText(options[selectedIndex]) || "Invalid response"
+        : "Invalid response";
+    }
+    if (question.type === "multi_select") {
+      const selected = Array.isArray(answer) ? answer : [];
+      return selected.map(value => {
+        const index = Number(value);
+        return Number.isInteger(index) && index >= 0 ? optionText(options[index]) : "";
+      }).filter(Boolean).join(", ") || "Invalid response";
+    }
     if (question.type === "fill_blank") return String(answer);
     if (question.type === "matching" || question.type === "match_following") {
       const pairs = Array.isArray(question.pairs) ? question.pairs : [];
       const storedRight = Array.isArray(question.shuffledRight) ? question.shuffledRight : [];
-      const rightOptions = storedRight.length === pairs.length && storedRight.every(item => item !== undefined && item !== null && String(optionText(item)).trim())
-        ? storedRight : pairs.map(pair => pair?.right ?? "");
+      const rightOptions = storedRight.length === pairs.length && storedRight.every(item => item !== null && item !== undefined && optionText(item).trim())
+        ? storedRight : pairs.map(pair => pair && typeof pair === "object" ? pair.right ?? "" : "");
+      const selected = Array.isArray(answer) ? answer : [];
       return pairs.map((pair, index) => {
-        const rightIndex = Array.isArray(answer) ? answer[index] : null;
-        const right = rightIndex !== null && rightIndex !== undefined ? rightOptions[Number(rightIndex)] : null;
-        return String(pair?.left ?? "") + " → " + (right !== undefined && right !== null && String(optionText(right)).trim() ? String(optionText(right)) : "No match");
+        const rawIndex = selected[index];
+        const rightIndex = rawIndex === null || rawIndex === undefined || rawIndex === "" ? -1 : Number(rawIndex);
+        const right = Number.isInteger(rightIndex) && rightIndex >= 0 ? rightOptions[rightIndex] : null;
+        const left = pair && typeof pair === "object" ? pair.left ?? "" : "";
+        return String(left) + " → " + (optionText(right).trim() || "No match");
       }).join(" · ");
     }
-    return String(answer);
+    return Array.isArray(answer) ? answer.map(String).join(", ") : String(answer);
   }
 
   function renderLeaderboard(final = false) {
