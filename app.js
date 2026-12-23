@@ -1403,6 +1403,7 @@ const Multiplayer = (() => {
   let hostSelectedSavedQuizId = "";
   let hostSelectedPreloadedPath = "";
   let hostPreloadedFolderFilter = "ALL";
+  let hostPreloadedBatchFilter = "ALL";
   let preloadedCatalogSyncStarted = false;
   let rematchDialogOpen = false;
   let rematchSelectedPath = "";
@@ -2931,6 +2932,7 @@ const Multiplayer = (() => {
 
   function setHostQuizFilter(kind, value) {
     if (kind === "folder") hostPreloadedFolderFilter = value;
+    if (kind === "batch") hostPreloadedBatchFilter = value;
     App.renderCurrentView();
   }
 
@@ -2939,9 +2941,15 @@ const Multiplayer = (() => {
     const selected = preloaded ? hostSelectedPreloadedPath : hostSelectedSavedQuizId;
     const selectedItem = items.find((item) => (preloaded ? item.path : item.id) === selected);
     const folders = preloaded ? [...new Set(items.map(item => item.folder || "General"))].sort() : [];
-    const filteredItems = items.filter(item =>
+    const batchItems = preloaded ? items.filter(item => hostPreloadedBatchFilter === "ALL" || (hostPreloadedBatchFilter === "AI" ? item.aiGenerated === true : item.aiGenerated !== true)) : items;
+    const filteredItems = batchItems.filter(item =>
       !preloaded || hostPreloadedFolderFilter === "ALL" || (item.folder || "General") === hostPreloadedFolderFilter
-    );
+    ).sort((left, right) => {
+      if (!preloaded) return 0;
+      const leftDate = left.lastUpdated ? new Date(left.lastUpdated).getTime() : 0;
+      const rightDate = right.lastUpdated ? new Date(right.lastUpdated).getTime() : 0;
+      return rightDate - leftDate;
+    });
     const chip = (label, kind, value, active, count) => '<button type="button" data-filter-kind="' + kind + '" data-filter-value="' + Utils.escapeHTML(value) + '" onclick="Multiplayer.setHostQuizFilter(this.dataset.filterKind, this.dataset.filterValue)" aria-pressed="' + active + '" class="shrink-0 px-3 py-2 rounded-xl text-[11px] font-semibold border transition-colors ' + (active ? 'border-indigo-500 bg-indigo-500/15 text-indigo-400' : 'border-theme text-muted-theme hover:border-indigo-500/40') + '">' + Utils.escapeHTML(label) + (count === undefined ? '' : ' <span class="opacity-70">· ' + count + '</span>') + '</button>';
     const cards = filteredItems.map((item) => {
       const id = preloaded ? item.path : item.id;
@@ -2949,18 +2957,25 @@ const Multiplayer = (() => {
       const count = preloaded ? (item.metadataLoaded ? item.questionCount : "…") : item.questions.length;
       const active = id === selected;
       const detail = count + " questions";
-      const meta = preloaded ? '<span class="block text-[10px] text-muted-theme mt-1 truncate">' + Utils.escapeHTML((item.folder || "General").replace(/[-_]/g, " ")) + '</span>' : '<span class="block text-[10px] text-muted-theme mt-1 truncate">' + Utils.escapeHTML(item.subject || "General") + '</span>';
+      const meta = preloaded ? '<span class="block text-[10px] text-muted-theme mt-1 truncate">' + Utils.escapeHTML((item.folder || "General").replace(/[-_]/g, " ")) + (item.aiGenerated === true ? ' · AI Generated' : ' · Premium') + '</span>' : '<span class="block text-[10px] text-muted-theme mt-1 truncate">' + Utils.escapeHTML(item.subject || "General") + '</span>';
       return '<button type="button" data-host-quiz-option data-quiz-id="' + Utils.escapeHTML(id) + '" data-quiz-type="' + type + '" data-search-text="' + Utils.escapeHTML((title + " " + detail + " " + (item.folder || "") + " " + (item.subject || "")).toLowerCase()) + '" aria-pressed="' + active + '" onclick="Multiplayer.selectHostQuiz(this.dataset.quizId, this.dataset.quizType)" class="w-full text-left p-3.5 rounded-xl border transition-colors ' + (active ? "border-indigo-500 bg-indigo-500/10 ring-1 ring-indigo-500/30" : "border-theme surface-subtle hover:border-indigo-500/40") + '">' +
         '<span class="flex items-center justify-between gap-3"><span class="min-w-0 text-sm font-semibold truncate">' + Utils.escapeHTML(title) + '</span><span class="text-[10px] text-muted-theme shrink-0">' + detail + '</span></span>' + meta +
         (active ? '<span class="text-[10px] text-indigo-400 mt-1 inline-flex items-center gap-1">✓ Selected</span>' : '') +
         '</button>';
     }).join("");
+    const batchFilters = preloaded ? '<div><p class="text-[10px] font-semibold uppercase tracking-wider text-muted-theme mb-2">Batch</p><div class="flex flex-wrap gap-2">' +
+      chip("All", "batch", "ALL", hostPreloadedBatchFilter === "ALL", items.length) +
+      chip("Premium", "batch", "PREMIUM", hostPreloadedBatchFilter === "PREMIUM", items.filter(item => item.aiGenerated !== true).length) +
+      chip("AI Generated", "batch", "AI", hostPreloadedBatchFilter === "AI", items.filter(item => item.aiGenerated === true).length) +
+      '</div></div>' : "";
     const folderFilters = preloaded ? '<div><p class="text-[10px] font-semibold uppercase tracking-wider text-muted-theme mb-2">Folder</p><div class="flex flex-wrap gap-2">' +
       chip("All folders", "folder", "ALL", hostPreloadedFolderFilter === "ALL") +
       folders.map(folder => chip(folder.replace(/[-_]/g, " "), "folder", folder, hostPreloadedFolderFilter === folder)).join("") +
       '</div></div>' : "";
     return '<div class="space-y-4"><div class="flex items-center justify-between gap-2"><label class="text-xs font-semibold text-muted-theme">' + (preloaded ? "Test Series library" : "Saved quizzes") + '</label><span class="text-[10px] text-muted-theme">' + filteredItems.length + ' of ' + items.length + '</span></div>' +
+      batchFilters +
       folderFilters +
+      '<p class="text-[10px] text-muted-theme">Sorted by newest first</p>' +
       '<input type="search" oninput="Multiplayer.filterHostQuizOptions(this.value)" placeholder="Search quizzes by title or folder…" aria-label="Search quiz library" class="w-full px-3.5 py-3 rounded-xl surface-subtle border border-theme text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40">' +
       '<div data-host-quiz-list class="max-h-72 overflow-y-auto overscroll-contain space-y-2 pr-1">' + (cards || '<p class="text-xs text-muted-theme p-4 text-center rounded-xl surface-subtle">No quizzes found. Try another folder or search term.</p>') + '</div>' +
       '<p class="text-[11px] text-muted-theme">Selected: <strong class="text-current">' + Utils.escapeHTML(selectedItem ? (preloaded ? selectedItem.name : selectedItem.title) : "None") + '</strong></p></div>';
