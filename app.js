@@ -1515,7 +1515,14 @@ const Multiplayer = (() => {
           Object.entries(question).filter(([key]) => !ANSWER_FIELDS.has(key)),
         );
         if (Array.isArray(question.pairs)) {
-          safeQuestion.pairs = question.pairs.map(({ left }) => ({ left }));
+          // Guests need the left prompts and the right-side choices, but never the answer mapping.
+          safeQuestion.pairs = question.pairs.map(pair => ({ left: pair?.left ?? "" }));
+          const shuffledRight = Array.isArray(question.shuffledRight) && question.shuffledRight.length === question.pairs.length
+            ? question.shuffledRight
+            : question.pairs.map(pair => pair?.right ?? "");
+          safeQuestion.shuffledRight = shuffledRight.map(item =>
+            typeof item === "string" ? item : item?.label ?? item?.text ?? item?.value ?? ""
+          );
         }
         return safeQuestion;
       }),
