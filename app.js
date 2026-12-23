@@ -3142,7 +3142,7 @@ const Multiplayer = (() => {
       status !== "playing" ||
       isPaused ||
       !question ||
-      question.type !== "matching" ||
+      !(question.type === "matching" || question.type === "match_following") ||
       !Array.isArray(question.pairs) ||
       !Number.isInteger(leftIndex) ||
       leftIndex < 0 ||
@@ -3621,10 +3621,11 @@ const Multiplayer = (() => {
       const storedRight = Array.isArray(question.shuffledRight) ? question.shuffledRight : [];
       const usableStoredRight = storedRight.length === pairs.length && storedRight.every(item => item !== undefined && item !== null && String(typeof item === "string" ? item : item?.label ?? item?.text ?? item?.value ?? "").trim());
       const rightOptions = usableStoredRight ? storedRight : pairs.map(pair => pair?.right ?? "");
-      const optionLabel = item => typeof item === "string" ? item : item?.label ?? item?.text ?? item?.value ?? "";
-      if (!pairs.length || !rightOptions.some(item => String(optionLabel(item)).trim())) return '<p class="text-sm text-rose-400">This matching question has incomplete pair data.</p>';
+      const optionLabel = item => String(typeof item === "string" ? item : item?.label ?? item?.text ?? item?.value ?? "").trim();
+      const visibleOptions = rightOptions.map(optionLabel).filter(Boolean);
+      if (!pairs.length || visibleOptions.length !== pairs.length) return '<p class="text-sm text-rose-400">This matching question has incomplete pair data.</p>';
       const current = Array.isArray(answer) ? answer : [];
-      return `<div class="space-y-2">${pairs.map((pair, leftIndex) => `<label class="grid sm:grid-cols-2 gap-2 items-center p-3 rounded-xl border border-theme surface-subtle"><span class="text-sm">${leftIndex + 1}. ${Utils.escapeHTML(pair?.left ?? "")}</span><select onchange="Multiplayer.setMatchingAnswer(${leftIndex}, this.value)" class="w-full px-3 py-2 rounded-lg surface-card border border-theme text-xs sm:text-sm"><option value="">-- Select Match --</option>${rightOptions.map((item, rightIndex) => `<option value="${rightIndex}" ${Number(current[leftIndex]) === rightIndex && current[leftIndex] !== null && current[leftIndex] !== undefined ? "selected" : ""}>${Utils.escapeHTML(optionLabel(item))}</option>`).join("")}</select></label>`).join("")}</div>`;
+      return `<div class="space-y-2">${pairs.map((pair, leftIndex) => `<label class="grid sm:grid-cols-2 gap-2 items-center p-3 rounded-xl border border-theme surface-subtle"><span class="text-sm">${leftIndex + 1}. ${Utils.escapeHTML(pair?.left ?? "")}</span><select onchange="Multiplayer.setMatchingAnswer(${leftIndex}, this.value)" style="color:var(--text-primary,#111827);background-color:var(--surface-card,#ffffff)" class="w-full px-3 py-2 rounded-lg border border-theme text-xs sm:text-sm"><option value="" style="color:#111827;background:#ffffff">-- Select Match --</option>${visibleOptions.map((label, rightIndex) => `<option value="${rightIndex}" style="color:#111827;background:#ffffff" ${Number(current[leftIndex]) === rightIndex && current[leftIndex] !== null && current[leftIndex] !== undefined ? "selected" : ""}>${Utils.escapeHTML(label)}</option>`).join("")}</select></label>`).join("")}</div>`;
     }
     return `<p class="text-sm text-muted-theme">This question type is not supported in a multiplayer room.</p>`;
   }
