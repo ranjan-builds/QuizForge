@@ -477,19 +477,35 @@ const PreloadedQuestions = (() => {
   let revisionState = null;
 
   function revisionAnswer(question) {
-    const explanation = String(question.explanation || question.solution || question.description || "").trim();
-    if (explanation) return explanation;
-    if (Array.isArray(question.correctAnswers) && Array.isArray(question.options))
-      return question.correctAnswers.map(index => question.options[index]).map(option => typeof option === "string" ? option : option?.label || option?.text || option?.value || "").filter(Boolean).join(" · ") || "Explanation not provided for this question.";
-    if (Number.isInteger(Number(question.correctAnswer)) && question.correctAnswer !== undefined && Array.isArray(question.options)) {
-      const option = question.options[Number(question.correctAnswer)];
-      return (typeof option === "string" ? option : option?.label || option?.text || option?.value) || "Explanation not provided for this question.";
+    const optionText = option => typeof option === "string" ? option : option?.label || option?.text || option?.value || "";
+    const answerParts = [];
+    if (Array.isArray(question.correctAnswers) && Array.isArray(question.options)) {
+      const answers = question.correctAnswers.map(index => {
+        const option = typeof index === "number" || /^\d+$/.test(String(index))
+          ? question.options[Number(index)]
+          : question.options.find(item => optionText(item) === String(index));
+        return optionText(option);
+      }).filter(Boolean);
+      if (answers.length) answerParts.push("Correct answer: " + answers.join(" · "));
+    } else if (question.correctAnswer !== undefined && Array.isArray(question.options)) {
+      const raw = question.correctAnswer;
+      const option = typeof raw === "number" || /^\d+$/.test(String(raw))
+        ? question.options[Number(raw)]
+        : question.options.find(item => optionText(item) === String(raw));
+      const answer = optionText(option) || (typeof raw === "string" ? raw : "");
+      if (answer) answerParts.push("Correct answer: " + answer);
+    } else if (Array.isArray(question.correctMapping) && Array.isArray(question.pairs)) {
+      answerParts.push("Correct matching:\n" + question.pairs.map((pair, index) => {
+        const right = question.shuffledRight?.[question.correctMapping[index]] || pair.right || "";
+        return String(pair.left || "") + " → " + String(right);
+      }).join("\n"));
+    } else if (question.answer !== undefined && question.answer !== null) {
+      answerParts.push("Answer: " + String(question.answer));
     }
-    if (Array.isArray(question.correctMapping) && Array.isArray(question.pairs))
-      return question.pairs.map((pair,index) => String(pair.left || "") + " → " + String(question.shuffledRight?.[question.correctMapping[index]] || pair.right || "")).join("\\n");
-    return "Explanation not provided for this question.";
+    const explanation = String(question.explanation || question.solution || question.description || "").trim();
+    if (explanation) answerParts.push("Explanation:\n" + explanation);
+    return answerParts.join("\n\n") || "Explanation not provided for this question.";
   }
-
   function renderRevision() {
     const main = document.getElementById("app-main");
     if (!main || !revisionState) return;
