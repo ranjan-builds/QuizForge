@@ -514,7 +514,7 @@ const PreloadedQuestions = (() => {
     const front = String(question.question || question.assertion || "Question");
     const back = revisionAnswer(question);
     const progress = Math.round(((index + 1) / quiz.questions.length) * 100);
-    main.innerHTML = \`
+    main.innerHTML = `
       <style>
         .revision-card-stage{perspective:1400px;min-height:440px}
         .revision-card-inner{position:relative;min-height:440px;transform-style:preserve-3d;transition:transform .68s cubic-bezier(.2,.72,.18,1);will-change:transform}
@@ -558,7 +558,7 @@ const PreloadedQuestions = (() => {
           <button type="button" id="revision-prev" ${index===0?"disabled":""} class="rounded-2xl border border-theme px-4 py-4 text-sm sm:text-base font-semibold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-zinc-500/10 transition-colors"><i data-lucide="chevron-left" class="inline w-4 h-4 mr-1"></i>Previous</button>
           <button type="button" id="revision-next" class="rounded-2xl bg-lime-400 hover:bg-lime-300 text-zinc-950 px-4 py-4 text-sm sm:text-base font-bold transition-colors">${index===quiz.questions.length-1?"Finish revision":"Next card"}<i data-lucide="chevron-right" class="inline w-4 h-4 ml-1"></i></button>
         </div>
-      </section>\`;
+      </section>`;
     main.querySelector("#revision-exit")?.addEventListener("click", () => { revisionState = null; if (typeof App !== "undefined" && App.renderCurrentView) App.renderCurrentView(); });
     main.querySelector("#revision-flip")?.addEventListener("click", event => {
       revisionState.revealed = !revisionState.revealed;
