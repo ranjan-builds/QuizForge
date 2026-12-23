@@ -3283,15 +3283,23 @@ const Multiplayer = (() => {
   }
 
   function answerLabel(question) {
+    const optionText = value => typeof value === "string" ? value : value?.label ?? value?.text ?? value?.value ?? "";
     if (question.type === "single_select" || question.type === "true_false" || question.type === "assertion_reason")
-      return question.options[question.correctAnswer];
+      return optionText(question.options?.[Number(question.correctAnswer)]) || "Answer unavailable";
     if (question.type === "multi_select")
-      return question.correctAnswers.map((idx) => question.options[idx]).join(", ");
-    if (question.type === "fill_blank") return question.correctText;
-    if (question.type === "matching")
-      return question.pairs
-        .map((pair) => `${pair.left} → ${pair.right}`)
-        .join(" · ");
+      return (Array.isArray(question.correctAnswers) ? question.correctAnswers : []).map(idx => optionText(question.options?.[idx])).filter(Boolean).join(", ") || "Answer unavailable";
+    if (question.type === "fill_blank") return question.correctText || "Answer unavailable";
+    if (question.type === "matching" || question.type === "match_following") {
+      const pairs = Array.isArray(question.pairs) ? question.pairs : [];
+      const storedRight = Array.isArray(question.shuffledRight) ? question.shuffledRight : [];
+      const rightOptions = storedRight.length === pairs.length && storedRight.every(item => item !== undefined && item !== null && String(optionText(item)).trim())
+        ? storedRight : pairs.map(pair => pair?.right ?? "");
+      const mapping = Array.isArray(question.correctMapping) ? question.correctMapping : pairs.map((_, idx) => idx);
+      return pairs.map((pair, idx) => {
+        const right = rightOptions[Number(mapping[idx])] ?? pair?.right ?? "Answer unavailable";
+        return String(pair?.left ?? "") + " → " + String(optionText(right));
+      }).join(" · ");
+    }
     return "Answer";
   }
 
@@ -3305,19 +3313,23 @@ const Multiplayer = (() => {
 
   function responseLabel(question, answer) {
     if (!hasResponse(question, answer)) return "Not answered";
+    const optionText = value => typeof value === "string" ? value : value?.label ?? value?.text ?? value?.value ?? "";
     if (question.type === "single_select" || question.type === "true_false" || question.type === "assertion_reason")
-      return question.options[Number(answer)] || "Invalid response";
+      return optionText(question.options?.[Number(answer)]) || "Invalid response";
     if (question.type === "multi_select")
-      return answer.map((index) => question.options[index]).filter(Boolean).join(", ");
+      return (Array.isArray(answer) ? answer : []).map(index => optionText(question.options?.[index])).filter(Boolean).join(", ") || "Invalid response";
     if (question.type === "fill_blank") return String(answer);
-    if (question.type === "matching")
-      return question.pairs
-        .map((pair, index) => {
-          const rightIndex = Array.isArray(answer) ? answer[index] : null;
-          const right = question.shuffledRight[rightIndex];
-          return `${pair.left} → ${right || "No match"}`;
-        })
-        .join(" · ");
+    if (question.type === "matching" || question.type === "match_following") {
+      const pairs = Array.isArray(question.pairs) ? question.pairs : [];
+      const storedRight = Array.isArray(question.shuffledRight) ? question.shuffledRight : [];
+      const rightOptions = storedRight.length === pairs.length && storedRight.every(item => item !== undefined && item !== null && String(optionText(item)).trim())
+        ? storedRight : pairs.map(pair => pair?.right ?? "");
+      return pairs.map((pair, index) => {
+        const rightIndex = Array.isArray(answer) ? answer[index] : null;
+        const right = rightIndex !== null && rightIndex !== undefined ? rightOptions[Number(rightIndex)] : null;
+        return String(pair?.left ?? "") + " → " + (right !== undefined && right !== null && String(optionText(right)).trim() ? String(optionText(right)) : "No match");
+      }).join(" · ");
+    }
     return String(answer);
   }
 
