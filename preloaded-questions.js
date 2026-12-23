@@ -497,24 +497,65 @@ const PreloadedQuestions = (() => {
     const question = quiz.questions[index];
     const front = String(question.question || question.assertion || "Question");
     const back = revisionAnswer(question);
-    main.innerHTML = `<section class="max-w-3xl mx-auto space-y-5">
-      <div class="flex items-center justify-between gap-3"><button type="button" id="revision-exit" class="inline-flex items-center gap-2 rounded-xl border border-theme px-3 py-2 text-sm hover:bg-zinc-500/10"><i data-lucide="arrow-left" class="w-4 h-4"></i>Back to Test Series</button><span class="text-xs text-muted-theme">Question ${index+1} of ${quiz.questions.length}</span></div>
-      <div class="flex items-center justify-between gap-3"><div><p class="text-xs font-semibold uppercase tracking-wider text-emerald-500">Flash card revision</p><h2 class="text-xl font-bold mt-1">${esc(quiz.title || quiz.name || "Test Series")}</h2></div><span class="rounded-full px-3 py-1.5 surface-subtle text-xs">${Math.round((index+1)/quiz.questions.length*100)}%</span></div>
-      <div class="h-1.5 rounded-full bg-zinc-500/15 overflow-hidden"><div class="h-full bg-emerald-500 rounded-full" style="width:${(index+1)/quiz.questions.length*100}%"></div></div>
-      <button type="button" id="revision-flip" aria-label="${revealed ? "Show question" : "Reveal answer and explanation"}" class="${revealed ? "bg-emerald-500/10 border-emerald-500/40 hover:border-emerald-500/60" : "surface-card border-theme hover:border-emerald-500/40"} border rounded-2xl p-6 sm:p-9 w-full min-h-[300px] text-left flex flex-col justify-between transition-colors">
-        <div class="flex items-center justify-between gap-3"><span class="text-[10px] font-bold uppercase tracking-widest text-emerald-500">${revealed ? "Answer & explanation" : "Question"}</span><i data-lucide="${revealed ? "eye-off" : "eye"}" class="w-5 h-5 text-muted-theme"></i></div>
-        <div class="text-base sm:text-lg leading-relaxed whitespace-pre-wrap break-words py-8">${esc(revealed ? back : front)}</div>
-        <p class="text-xs text-muted-theme">${revealed ? "Tap to see the question" : "Tap to reveal answer and explanation"}</p>
-      </button>
-      <div class="grid grid-cols-2 gap-3"><button type="button" id="revision-prev" ${index===0?"disabled":""} class="rounded-xl border border-theme px-4 py-3 text-sm font-semibold disabled:opacity-40"><i data-lucide="chevron-left" class="inline w-4 h-4 mr-1"></i>Previous</button><button type="button" id="revision-next" ${index===quiz.questions.length-1?"disabled":""} class="rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-3 text-sm font-semibold disabled:opacity-40">${index===quiz.questions.length-1?"Finished":"Next card"}<i data-lucide="chevron-right" class="inline w-4 h-4 ml-1"></i></button></div>
-    </section>`;
+    const progress = Math.round(((index + 1) / quiz.questions.length) * 100);
+    main.innerHTML = \`
+      <style>
+        .revision-card-stage{perspective:1400px;min-height:440px}
+        .revision-card-inner{position:relative;min-height:440px;transform-style:preserve-3d;transition:transform .68s cubic-bezier(.2,.72,.18,1);will-change:transform}
+        .revision-card-inner.is-flipped{transform:rotateY(180deg)}
+        .revision-card-face{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(1.4rem,4vw,3.25rem);border:1px solid rgba(148,163,184,.28);border-radius:1.5rem;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:auto;text-align:left}
+        .revision-card-front{background:var(--revision-surface,rgba(255,255,255,.015))}
+        .revision-card-back{transform:rotateY(180deg);background:linear-gradient(145deg,rgba(34,197,94,.2),rgba(22,163,74,.12));border-color:rgba(34,197,94,.7)}
+        .revision-card-trigger{display:block;width:100%;padding:0;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer;border-radius:1.5rem;outline-offset:5px}
+        .revision-card-trigger:focus-visible{outline:3px solid #84cc16}
+        .revision-card-trigger:hover .revision-card-face{border-color:rgba(132,204,22,.55)}
+        @media(max-width:640px){.revision-card-stage,.revision-card-inner{min-height:390px}.revision-card-face{padding:1.35rem;border-radius:1.25rem}}
+        @media(prefers-reduced-motion:reduce){.revision-card-inner{transition:none}}
+      </style>
+      <section class="max-w-5xl mx-auto space-y-6 sm:space-y-7 pb-4">
+        <div class="flex items-center justify-between gap-3">
+          <button type="button" id="revision-exit" class="inline-flex items-center gap-2 rounded-2xl border border-theme px-4 py-3 text-sm font-medium hover:bg-zinc-500/10 transition-colors"><i data-lucide="arrow-left" class="w-4 h-4"></i>Back to Test Series</button>
+          <span class="text-sm text-muted-theme tabular-nums">Question ${index + 1} of ${quiz.questions.length}</span>
+        </div>
+        <div class="flex items-end justify-between gap-4">
+          <div class="min-w-0"><p class="text-xs sm:text-sm font-bold uppercase tracking-widest text-lime-300">Flash card revision</p><h2 class="text-2xl sm:text-3xl font-bold mt-2 leading-tight">${esc(quiz.title || quiz.name || "Test Series")}</h2></div>
+          <span class="shrink-0 rounded-full px-4 py-2 surface-subtle text-sm font-semibold tabular-nums">${progress}%</span>
+        </div>
+        <div class="h-2 rounded-full bg-zinc-500/15 overflow-hidden" role="progressbar" aria-label="Revision progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}"><div class="h-full bg-lime-400 rounded-full transition-all duration-500" style="width:${progress}%"></div></div>
+        <div class="revision-card-stage">
+          <button type="button" id="revision-flip" class="revision-card-trigger" aria-label="${revealed ? "Show question" : "Reveal answer and explanation"}" aria-pressed="${revealed}">
+            <div class="revision-card-inner ${revealed ? "is-flipped" : ""}">
+              <div class="revision-card-face revision-card-front">
+                <div class="flex items-center justify-between gap-3"><span class="text-xs font-bold uppercase tracking-widest text-lime-200">Question</span><i data-lucide="eye" class="w-5 h-5 text-muted-theme"></i></div>
+                <div class="text-xl sm:text-2xl leading-relaxed whitespace-pre-wrap break-words py-8">${esc(front)}</div>
+                <p class="text-sm text-muted-theme flex items-center gap-2"><i data-lucide="mouse-pointer-click" class="w-4 h-4"></i>Tap anywhere on the card to reveal answer and explanation</p>
+              </div>
+              <div class="revision-card-face revision-card-back" aria-hidden="${!revealed}">
+                <div class="flex items-center justify-between gap-3"><span class="text-xs font-bold uppercase tracking-widest text-green-300">Answer & explanation</span><i data-lucide="check-circle-2" class="w-6 h-6 text-green-300"></i></div>
+                <div class="text-lg sm:text-xl leading-relaxed whitespace-pre-wrap break-words py-7 text-green-50">${esc(back)}</div>
+                <p class="text-sm text-green-200/80 flex items-center gap-2"><i data-lucide="check-circle" class="w-4 h-4"></i>Answer revealed · Tap to return to question</p>
+              </div>
+            </div>
+          </button>
+        </div>
+        <div class="grid grid-cols-2 gap-3 sm:gap-4">
+          <button type="button" id="revision-prev" ${index===0?"disabled":""} class="rounded-2xl border border-theme px-4 py-4 text-sm sm:text-base font-semibold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-zinc-500/10 transition-colors"><i data-lucide="chevron-left" class="inline w-4 h-4 mr-1"></i>Previous</button>
+          <button type="button" id="revision-next" class="rounded-2xl bg-lime-400 hover:bg-lime-300 text-zinc-950 px-4 py-4 text-sm sm:text-base font-bold transition-colors">${index===quiz.questions.length-1?"Finish revision":"Next card"}<i data-lucide="chevron-right" class="inline w-4 h-4 ml-1"></i></button>
+        </div>
+      </section>\`;
     main.querySelector("#revision-exit")?.addEventListener("click", () => { revisionState = null; if (typeof App !== "undefined" && App.renderCurrentView) App.renderCurrentView(); });
-    main.querySelector("#revision-flip")?.addEventListener("click", () => { revisionState.revealed = !revisionState.revealed; renderRevision(); });
+    main.querySelector("#revision-flip")?.addEventListener("click", event => {
+      revisionState.revealed = !revisionState.revealed;
+      const trigger = event.currentTarget;
+      trigger.querySelector(".revision-card-inner")?.classList.toggle("is-flipped", revisionState.revealed);
+      trigger.setAttribute("aria-pressed", String(revisionState.revealed));
+      trigger.setAttribute("aria-label", revisionState.revealed ? "Show question" : "Reveal answer and explanation");
+      trigger.querySelector(".revision-card-back")?.setAttribute("aria-hidden", String(!revisionState.revealed));
+    });
     main.querySelector("#revision-prev")?.addEventListener("click", () => { revisionState.index = Math.max(0, revisionState.index-1); revisionState.revealed = false; renderRevision(); });
     main.querySelector("#revision-next")?.addEventListener("click", () => { if (revisionState.index >= revisionState.quiz.questions.length-1) { revisionState = null; if (typeof App !== "undefined" && App.renderCurrentView) App.renderCurrentView(); return; } revisionState.index += 1; revisionState.revealed = false; renderRevision(); });
     if (window.lucide) lucide.createIcons();
   }
-
   async function revise(path) {
     const button = document.querySelector(`[data-preloaded-revise="${CSS.escape(path)}"]`);
     if (button) { button.disabled = true; button.textContent = "Preparing…"; }
