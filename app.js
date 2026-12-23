@@ -3561,24 +3561,33 @@ const Multiplayer = (() => {
 
   function renderGameControls(question, answer) {
     if (question.type === "single_select" || question.type === "true_false" || question.type === "assertion_reason") {
-      return question.options.map((option, index) => {
+      const options = Array.isArray(question.options) ? question.options : [];
+      if (!options.length) return '<p class="text-sm text-rose-400">This question is missing its answer options.</p>';
+      return options.map((option, index) => {
+        const label = typeof option === "string" ? option : (option?.label ?? option?.text ?? option?.value ?? "");
         const selected = Number(answer) === index;
-        return `<button onclick="Multiplayer.setSingleAnswer(${index})" class="multiplayer-answer-option w-full text-left p-3.5 rounded-xl border flex items-center gap-3 ${selected ? "is-selected" : "surface-subtle"}"><span class="multiplayer-answer-marker w-7 h-7 rounded-lg flex items-center justify-center text-xs font-mono ${selected ? "is-selected" : "border border-theme text-muted-theme"}">${String.fromCharCode(65 + index)}</span><span class="text-sm">${Utils.escapeHTML(option)}</span></button>`;
+        return `<button type="button" onclick="Multiplayer.setSingleAnswer(${index})" class="multiplayer-answer-option w-full text-left p-3.5 rounded-xl border flex items-center gap-3 ${selected ? "is-selected" : "surface-subtle"}"><span class="multiplayer-answer-marker w-7 h-7 rounded-lg flex items-center justify-center text-xs font-mono ${selected ? "is-selected" : "border border-theme text-muted-theme"}">${String.fromCharCode(65 + index)}</span><span class="text-sm">${Utils.escapeHTML(label)}</span></button>`;
       }).join("");
     }
     if (question.type === "multi_select") {
+      const options = Array.isArray(question.options) ? question.options : [];
+      if (!options.length) return '<p class="text-sm text-rose-400">This question is missing its answer options.</p>';
       const selected = Array.isArray(answer) ? answer : [];
-      return `<p class="text-xs text-muted-theme">Select all that apply</p>${question.options.map((option, index) => {
+      return `<p class="text-xs text-muted-theme">Select all that apply</p>${options.map((option, index) => {
+        const label = typeof option === "string" ? option : (option?.label ?? option?.text ?? option?.value ?? "");
         const isSelected = selected.includes(index);
-        return `<button onclick="Multiplayer.toggleMultiAnswer(${index})" class="multiplayer-answer-option w-full text-left p-3.5 rounded-xl border flex items-center gap-3 ${isSelected ? "is-selected" : "surface-subtle"}"><span class="multiplayer-answer-marker w-5 h-5 rounded border flex items-center justify-center ${isSelected ? "is-selected" : "border-theme"}">${isSelected ? "✓" : ""}</span><span class="text-sm">${Utils.escapeHTML(option)}</span></button>`;
+        return `<button type="button" onclick="Multiplayer.toggleMultiAnswer(${index})" class="multiplayer-answer-option w-full text-left p-3.5 rounded-xl border flex items-center gap-3 ${isSelected ? "is-selected" : "surface-subtle"}"><span class="multiplayer-answer-marker w-5 h-5 rounded border flex items-center justify-center ${isSelected ? "is-selected" : "border-theme"}">${isSelected ? "✓" : ""}</span><span class="text-sm">${Utils.escapeHTML(label)}</span></button>`;
       }).join("")}`;
     }
     if (question.type === "fill_blank") {
       return `<label class="block text-xs text-muted-theme">Your answer<input type="text" value="${Utils.escapeHTML(answer || "")}" oninput="Multiplayer.setTextAnswer(this.value)" placeholder="Type your answer…" class="mt-2 w-full px-4 py-3 rounded-xl surface-subtle border border-theme text-sm" /></label>`;
     }
-    if (question.type === "matching") {
+    if (question.type === "matching" || question.type === "match_following") {
+      const pairs = Array.isArray(question.pairs) ? question.pairs : [];
+      const rightOptions = Array.isArray(question.shuffledRight) ? question.shuffledRight : pairs.map(pair => pair?.right ?? "");
+      if (!pairs.length || !rightOptions.length) return '<p class="text-sm text-rose-400">This matching question has incomplete pair data.</p>';
       const current = Array.isArray(answer) ? answer : [];
-      return `<div class="space-y-2">${question.pairs.map((pair, leftIndex) => `<label class="grid sm:grid-cols-2 gap-2 items-center p-3 rounded-xl border border-theme surface-subtle"><span class="text-sm">${leftIndex + 1}. ${Utils.escapeHTML(pair.left)}</span><select onchange="Multiplayer.setMatchingAnswer(${leftIndex}, this.value)" class="w-full px-3 py-2 rounded-lg surface-card border border-theme text-xs sm:text-sm"><option value="">-- Select Match --</option>${question.shuffledRight.map((item, rightIndex) => `<option value="${rightIndex}" ${Number(current[leftIndex]) === rightIndex && current[leftIndex] !== null ? "selected" : ""}>${Utils.escapeHTML(item)}</option>`).join("")}</select></label>`).join("")}</div>`;
+      return `<div class="space-y-2">${pairs.map((pair, leftIndex) => `<label class="grid sm:grid-cols-2 gap-2 items-center p-3 rounded-xl border border-theme surface-subtle"><span class="text-sm">${leftIndex + 1}. ${Utils.escapeHTML(pair?.left ?? "")}</span><select onchange="Multiplayer.setMatchingAnswer(${leftIndex}, this.value)" class="w-full px-3 py-2 rounded-lg surface-card border border-theme text-xs sm:text-sm"><option value="">-- Select Match --</option>${rightOptions.map((item, rightIndex) => `<option value="${rightIndex}" ${Number(current[leftIndex]) === rightIndex && current[leftIndex] !== null && current[leftIndex] !== undefined ? "selected" : ""}>${Utils.escapeHTML(item)}</option>`).join("")}</select></label>`).join("")}</div>`;
     }
     return `<p class="text-sm text-muted-theme">This question type is not supported in a multiplayer room.</p>`;
   }
