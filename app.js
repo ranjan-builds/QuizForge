@@ -5438,25 +5438,29 @@ const App = (() => {
           </div>`;
     }
 
-    if (q.type === "matching") {
+    if (q.type === "matching" || q.type === "match_following") {
+      const pairs = Array.isArray(q.pairs) ? q.pairs : [];
       const userArr = Array.isArray(userAnswer) ? userAnswer : [];
+      const rightOptions = Array.isArray(q.shuffledRight) && q.shuffledRight.length
+        ? q.shuffledRight
+        : pairs.map(pair => pair?.right ?? "");
+      const correctMapping = Array.isArray(q.correctMapping) ? q.correctMapping : pairs.map((_, idx) => idx);
       return `<div class="space-y-1.5 text-xs">
-            ${q.pairs
-              .map((pair, idx) => {
-                const chosenIdx = userArr[idx];
-                const chosenText =
-                  chosenIdx !== null && chosenIdx !== undefined
-                    ? q.shuffledRight[chosenIdx]
-                    : "Unmatched";
-                return `<div class="p-2.5 rounded-lg surface-subtle flex flex-wrap justify-between gap-2">
-                  <span><strong>${Utils.escapeHTML(pair.left)}</strong> → ${Utils.escapeHTML(pair.right)}</span>
-                  <span class="text-muted-theme">Your match: ${Utils.escapeHTML(chosenText)}</span>
-                </div>`;
-              })
-              .join("")}
+        ${pairs.map((pair, idx) => {
+          const chosenIdx = userArr[idx];
+          const chosenText = chosenIdx !== null && chosenIdx !== undefined && rightOptions[Number(chosenIdx)] !== undefined
+            ? rightOptions[Number(chosenIdx)]
+            : "Unmatched";
+          const correctIdx = Number(correctMapping[idx]);
+          const isCorrect = chosenIdx !== null && chosenIdx !== undefined && Number(chosenIdx) === correctIdx;
+          const correctText = rightOptions[correctIdx] ?? pair?.right ?? "Correct match unavailable";
+          return `<div class="p-2.5 rounded-lg border ${isCorrect ? "review-option-correct" : "surface-subtle border-theme"} flex flex-wrap justify-between gap-2">
+            <span><strong>${Utils.escapeHTML(pair?.left ?? "")}</strong> → ${Utils.escapeHTML(correctText)}</span>
+            <span class="${isCorrect ? "text-emerald-400" : "text-muted-theme"}">Your match: ${Utils.escapeHTML(chosenText)} ${isCorrect ? "✓" : ""}</span>
           </div>`;
+        }).join("")}
+      </div>`;
     }
-
     return "";
   }
 
