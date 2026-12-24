@@ -1448,7 +1448,6 @@ const Multiplayer = (() => {
   let textAnswerTimer = null;
   let pendingTextAnswer = null;
   let hostQuizMode = "preloaded";
-  let hostRandomQuestionCount = 20;
   let multiplayerReviewFilter = "all";
   let hostSetupStep = 1;
   let hostNameDraft = "";
@@ -2064,7 +2063,6 @@ const Multiplayer = (() => {
 
   function createSelectedRoom() {
     const name = document.getElementById("multiplayer-host-name")?.value || hostNameDraft;
-    if (hostQuizMode === "random") return createRandomRoom(name, hostRandomQuestionCount);
     if (hostQuizMode === "preloaded") return createRoomFromPreloaded(hostSelectedPreloadedPath, name);
     return createRoom(hostSelectedSavedQuizId, name);
   }
@@ -2084,28 +2082,7 @@ const Multiplayer = (() => {
     App.renderCurrentView();
   }
 
-  function setRandomQuestionCount(value) { hostRandomQuestionCount = Math.max(1, Math.min(100, Math.floor(Number(value) || 20))); }
-
-  async function createRandomRoom(name, count = 20) {
-    name = requirePlayerName(name || document.getElementById("multiplayer-host-name")?.value || hostNameDraft);
-    if (!name) return;
-    if (!TestSeriesAccess.isOwner()) { Utils.toast("Only the owner can host a Test Series random mix.", "warning"); return; }
-    const button = document.getElementById("multiplayer-create-room");
-    if (button) { button.disabled = true; button.textContent = "Building random quiz…"; }
-    try {
-      const quiz = await QuizEngine.buildRandomQuiz(count);
-      if (quiz.randomCountNotice) Utils.toast(quiz.randomCountNotice + " The quiz was shortened.", "info");
-      if (JSON.stringify(stripAnswers(quiz)).length > 32 * 1024) throw new Error("This random quiz is too large to transfer reliably. Choose fewer questions.");
-      createRoomWithQuiz(quiz, name);
-    } catch (error) {
-      console.error("Could not create random multiplayer quiz:", error);
-      Utils.toast(error.message || "Could not create the random quiz.", "error");
-      if (button) { button.disabled = false; button.textContent = "Create Room"; }
-    }
-  }
-
   function setHostQuizMode(mode) {
-    if (mode === "random" && !TestSeriesAccess.isOwner()) { Utils.toast("Random Test Series quizzes are available only to the owner.", "warning"); return; }
     if (mode === "preloaded" && !TestSeriesAccess.isOwner()) { Utils.toast("Test Series is available only to the owner.", "warning"); return; }
     if (mode === "saved" && !StorageService.getQuizzes().length) {
       Utils.toast("Save a quiz first or choose another source.", "info");
@@ -2117,6 +2094,13 @@ const Multiplayer = (() => {
     }
     hostQuizMode = mode;
     App.renderCurrentView();
+  }
+
+  function hostTestSeries(path) {
+    if (!TestSeriesAccess.isOwner()) { Utils.toast("Test Series is private.", "warning"); return; }
+    if (!path) { Utils.toast("Choose a Test Series first.", "warning"); return; }
+    hostQuizMode = "preloaded"; hostSelectedPreloadedPath = path; hostSetupStep = 2;
+    App.navigate("multiplayer"); App.renderCurrentView();
   }
 
   async function createRoomFromPreloaded(path, name) {
@@ -3597,7 +3581,6 @@ const Multiplayer = (() => {
     }
     if (!quizzes.length && isOwner) hostQuizMode = "preloaded";
     const showPreloadedQuiz = hostQuizMode === "preloaded" && TestSeriesAccess.isOwner();
-    const showRandomQuiz = hostQuizMode === "random" && TestSeriesAccess.isOwner();
     const hostStepCount = 2;
     const quizSelectionStep = 1;
     const hostReviewStep = 2;
@@ -3636,14 +3619,14 @@ const Multiplayer = (() => {
             ${Array.from({ length: hostStepCount }, (_, index) => '<div aria-hidden="true" class="multiplayer-setup-progress ' + (hostSetupStep >= index + 1 ? 'is-active' : '') + '"></div>').join("")}
           </div>
           ${hostSetupStep === quizSelectionStep ? `
-            <div class="space-y-3"><div><p class="text-sm font-semibold">1. Choose quiz type</p><p class="text-xs text-muted-theme mt-1">Pick one Test Series or create a random mixed-topic quiz.</p></div>
-              ${isOwner ? `<div class="grid grid-cols-2 gap-2"><button type="button" onclick="Multiplayer.setHostQuizMode('preloaded')" class="px-3 py-2.5 rounded-xl text-xs font-semibold border ${showPreloadedQuiz ? 'border-indigo-500 bg-indigo-500/10 text-indigo-400' : 'border-theme'}">Test Series</button><button type="button" onclick="Multiplayer.setHostQuizMode('random')" class="px-3 py-2.5 rounded-xl text-xs font-semibold border ${showRandomQuiz ? 'border-indigo-500 bg-indigo-500/10 text-indigo-400' : 'border-theme'}">Shuffle · Random Mix</button></div>` : ''}
-              ${showRandomQuiz ? `<div class="rounded-xl surface-subtle border border-indigo-500/20 p-4 space-y-3"><p class="text-xs text-muted-theme">Questions are randomly selected across all Test Series, with no repeated topic.</p><label class="block text-xs font-medium text-muted-theme">Number of questions<input id="multiplayer-random-count" type="number" min="1" max="100" value="${hostRandomQuestionCount}" oninput="Multiplayer.setRandomQuestionCount(this.value)" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-card border border-theme text-sm" /></label></div>` : showPreloadedQuiz ? renderHostQuizPicker(preloadedSets, "preloaded") : quizzes.length ? renderHostQuizPicker(quizzes, "saved") : '<div class="multiplayer-host-empty"><i data-lucide="library" class="w-5 h-5"></i><p>No quizzes available.</p></div>'}
+            <div class="space-y-3"><div><p class="text-sm font-semibold">1. Choose quiz type</p><p class="text-xs text-muted-theme mt-1">Pick a Test Series or one of your saved quizzes.</p></div>
+              ${isOwner ? `<div class="grid grid-cols-2 gap-2"><button type="button" onclick="Multiplayer.setHostQuizMode('preloaded')" class="px-3 py-2.5 rounded-xl text-xs font-semibold border ${showPreloadedQuiz ? 'border-indigo-500 bg-indigo-500/10 text-indigo-400' : 'border-theme'}">Test Series</button><button type="button" onclick="Multiplayer.setHostQuizMode('saved')" class="px-3 py-2.5 rounded-xl text-xs font-semibold border ${!showPreloadedQuiz ? 'border-indigo-500 bg-indigo-500/10 text-indigo-400' : 'border-theme'}">Saved Quizzes</button></div>` : ''}
+              ${showPreloadedQuiz ? renderHostQuizPicker(preloadedSets, "preloaded") : quizzes.length ? renderHostQuizPicker(quizzes, "saved") : '<div class="multiplayer-host-empty"><i data-lucide="library" class="w-5 h-5"></i><p>No quizzes available.</p></div>'}
               ${showPreloadedQuiz ? '<p class="text-[11px] text-emerald-400">Your private Test Series is shared only after you create the room.</p>' : ''}
             </div>
           ` : `
             <div class="space-y-4"><div><p class="text-sm font-semibold">${hostReviewStep}. Review and create your room</p><p class="text-xs text-muted-theme mt-1">Confirm your quiz and enter the name players will see.</p></div>
-              <div class="p-4 rounded-xl surface-subtle border border-emerald-500/20"><p class="text-[10px] uppercase tracking-wider text-muted-theme">Selected quiz</p><p class="text-sm font-semibold mt-1">${showRandomQuiz ? "Random Mixed Quiz" : Utils.escapeHTML((showPreloadedQuiz ? preloadedSets.find(x => x.path === hostSelectedPreloadedPath)?.name : quizzes.find(x => x.id === hostSelectedSavedQuizId)?.title) || "No quiz selected")}</p><p class="text-[11px] text-muted-theme mt-1">${showRandomQuiz ? hostRandomQuestionCount + " questions · unique topics" : showPreloadedQuiz ? "Test Series" : "Saved Quiz"}</p></div>
+              <div class="p-4 rounded-xl surface-subtle border border-emerald-500/20"><p class="text-[10px] uppercase tracking-wider text-muted-theme">Selected quiz</p><p class="text-sm font-semibold mt-1">${Utils.escapeHTML((showPreloadedQuiz ? preloadedSets.find(x => x.path === hostSelectedPreloadedPath)?.name : quizzes.find(x => x.id === hostSelectedSavedQuizId)?.title) || "No quiz selected")}</p><p class="text-[11px] text-muted-theme mt-1">${showPreloadedQuiz ? "Test Series" : "Saved Quiz"}</p></div>
               <label class="block text-xs font-medium text-muted-theme">Your display name<input id="multiplayer-host-name" type="text" maxlength="40" required value="${Utils.escapeHTML(hostNameDraft || getSavedPlayerName())}" oninput="Multiplayer.updateHostName(this.value)" placeholder="e.g. Ranjan" class="mt-1.5 w-full px-3.5 py-3 rounded-xl surface-subtle border border-theme text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40" /></label>
               <p class="text-[11px] text-muted-theme">After creating the room, share its code or invite link with your friends.</p>
             </div>
@@ -3985,8 +3968,8 @@ const Multiplayer = (() => {
   return {
     createRoom,
     createRoomFromPreloaded,
+    hostTestSeries,
     setHostQuizMode,
-    setRandomQuestionCount,
     setHostSetupStep,
     createSelectedRoom,
     setReviewFilter,
