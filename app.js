@@ -930,7 +930,7 @@ const QuizEngine = (() => {
   let timerInterval = null;
   let questionStartTimestamp = null;
 
-  async function startRandomPractice(count = 20) {
+  async function buildRandomQuiz(count = 20) {
     const requested = Math.max(1, Math.min(100, Math.floor(Number(count) || 20)));
     try {
       if (typeof PreloadedQuestions === "undefined") throw new Error("Test Series library is unavailable.");
@@ -984,12 +984,20 @@ const QuizEngine = (() => {
         randomMixed: true,
         randomTopics: selected.map(item => item.topic),
       };
-      if (selected.length < requested) Utils.toast(`Only ${selected.length} unique topics were available, so the quiz was shortened.`, "info");
-      startQuiz(quiz);
+      if (selected.length < requested) quiz.randomCountNotice = "Only " + selected.length + " unique topics were available.";
+      return quiz;
     } catch (error) {
-      console.error("Could not build random practice quiz:", error);
-      Utils.toast(error.message || "Could not create a random quiz.", "error");
+      console.error("Could not build random quiz:", error);
+      throw error;
     }
+  }
+
+  async function startRandomPractice(count = 20) {
+    try {
+      const quiz = await buildRandomQuiz(count);
+      if (quiz.randomCountNotice) Utils.toast(quiz.randomCountNotice + " The quiz was shortened.", "info");
+      startQuiz(quiz);
+    } catch (error) { Utils.toast(error.message || "Could not create a random quiz.", "error"); }
   }
 
   function startQuiz(quiz, options = {}) {
@@ -1366,6 +1374,7 @@ const QuizEngine = (() => {
   return {
     startQuiz,
     startRandomPractice,
+    buildRandomQuiz,
     resumeActiveSession,
     togglePause,
     goToQuestion,
@@ -1439,6 +1448,7 @@ const Multiplayer = (() => {
   let textAnswerTimer = null;
   let pendingTextAnswer = null;
   let hostQuizMode = "preloaded";
+  let hostRandomQuestionCount = 20;
   let multiplayerReviewFilter = "all";
   let hostSetupStep = 1;
   let hostNameDraft = "";
@@ -2054,6 +2064,7 @@ const Multiplayer = (() => {
 
   function createSelectedRoom() {
     const name = document.getElementById("multiplayer-host-name")?.value || hostNameDraft;
+    if (hostQuizMode === "random") return createRandomRoom(name, hostRandomQuestionCount);
     if (hostQuizMode === "preloaded") return createRoomFromPreloaded(hostSelectedPreloadedPath, name);
     return createRoom(hostSelectedSavedQuizId, name);
   }
@@ -2066,14 +2077,35 @@ const Multiplayer = (() => {
       (TestSeriesAccess.isOwner() && next === 3) ||
       (!TestSeriesAccess.isOwner() && next === 2)
     ) {
-      const selected = hostQuizMode === "preloaded" ? hostSelectedPreloadedPath : hostSelectedSavedQuizId;
+      const selected = hostQuizMode === "random" ? true : (hostQuizMode === "preloaded" ? hostSelectedPreloadedPath : hostSelectedSavedQuizId);
       if (!selected) { Utils.toast("Select a quiz before continuing.", "warning"); return; }
     }
     hostSetupStep = next;
     App.renderCurrentView();
   }
 
+  function setRandomQuestionCount(value) { hostRandomQuestionCount = Math.max(1, Math.min(100, Math.floor(Number(value) || 20))); }
+
+  async function createRandomRoom(name, count = 20) {
+    name = requirePlayerName(name || document.getElementById("multiplayer-host-name")?.value || hostNameDraft);
+    if (!name) return;
+    if (!TestSeriesAccess.isOwner()) { Utils.toast("Only the owner can host a Test Series random mix.", "warning"); return; }
+    const button = document.getElementById("multiplayer-create-room");
+    if (button) { button.disabled = true; button.textContent = "Building random quiz…"; }
+    try {
+      const quiz = await QuizEngine.buildRandomQuiz(count);
+      if (quiz.randomCountNotice) Utils.toast(quiz.randomCountNotice + " The quiz was shortened.", "info");
+      if (JSON.stringify(stripAnswers(quiz)).length > 32 * 1024) throw new Error("This random quiz is too large to transfer reliably. Choose fewer questions.");
+      createRoomWithQuiz(quiz, name);
+    } catch (error) {
+      console.error("Could not create random multiplayer quiz:", error);
+      Utils.toast(error.message || "Could not create the random quiz.", "error");
+      if (button) { button.disabled = false; button.textContent = "Create Room"; }
+    }
+  }
+
   function setHostQuizMode(mode) {
+    if (mode === "random" && !TestSeriesAccess.isOwner()) { Utils.toast("Random Test Series quizzes are available only to the owner.", "warning"); return; }
     if (mode === "preloaded" && !TestSeriesAccess.isOwner()) { Utils.toast("Test Series is available only to the owner.", "warning"); return; }
     if (mode === "saved" && !StorageService.getQuizzes().length) {
       Utils.toast("Save a quiz first or choose another source.", "info");
@@ -3554,7 +3586,7 @@ const Multiplayer = (() => {
     if (!isOwner) {
       hostQuizMode = "saved";
       if (hostSetupStep > 2) hostSetupStep = 1;
-    } else {
+    } else if (hostQuizMode !== "random" && hostQuizMode !== "preloaded") {
       hostQuizMode = "preloaded";
     }
     if (TestSeriesAccess.isOwner() && !preloadedCatalogSyncStarted && typeof PreloadedQuestions !== "undefined") {
@@ -3565,6 +3597,7 @@ const Multiplayer = (() => {
     }
     if (!quizzes.length && isOwner) hostQuizMode = "preloaded";
     const showPreloadedQuiz = hostQuizMode === "preloaded" && TestSeriesAccess.isOwner();
+    const showRandomQuiz = hostQuizMode === "random" && TestSeriesAccess.isOwner();
     const hostStepCount = 2;
     const quizSelectionStep = 1;
     const hostReviewStep = 2;
@@ -3603,8 +3636,9 @@ const Multiplayer = (() => {
             ${Array.from({ length: hostStepCount }, (_, index) => '<div aria-hidden="true" class="multiplayer-setup-progress ' + (hostSetupStep >= index + 1 ? 'is-active' : '') + '"></div>').join("")}
           </div>
           ${hostSetupStep === quizSelectionStep ? `
-            <div class="space-y-3"><div><p class="text-sm font-semibold">1. Select a Test Series</p><p class="text-xs text-muted-theme mt-1">Search and choose the question set your friends will play.</p></div>
-              ${showPreloadedQuiz ? renderHostQuizPicker(preloadedSets, "preloaded") : quizzes.length ? renderHostQuizPicker(quizzes, "saved") : '<div class="multiplayer-host-empty"><i data-lucide="library" class="w-5 h-5"></i><p>No quizzes available.</p></div>'}
+            <div class="space-y-3"><div><p class="text-sm font-semibold">1. Choose quiz type</p><p class="text-xs text-muted-theme mt-1">Pick one Test Series or create a random mixed-topic quiz.</p></div>
+              ${isOwner ? `<div class="grid grid-cols-2 gap-2"><button type="button" onclick="Multiplayer.setHostQuizMode('preloaded')" class="px-3 py-2.5 rounded-xl text-xs font-semibold border ${showPreloadedQuiz ? 'border-indigo-500 bg-indigo-500/10 text-indigo-400' : 'border-theme'}">Test Series</button><button type="button" onclick="Multiplayer.setHostQuizMode('random')" class="px-3 py-2.5 rounded-xl text-xs font-semibold border ${showRandomQuiz ? 'border-indigo-500 bg-indigo-500/10 text-indigo-400' : 'border-theme'}">Shuffle · Random Mix</button></div>` : ''}
+              ${showRandomQuiz ? `<div class="rounded-xl surface-subtle border border-indigo-500/20 p-4 space-y-3"><p class="text-xs text-muted-theme">Questions are randomly selected across all Test Series, with no repeated topic.</p><label class="block text-xs font-medium text-muted-theme">Number of questions<input id="multiplayer-random-count" type="number" min="1" max="100" value="${hostRandomQuestionCount}" oninput="Multiplayer.setRandomQuestionCount(this.value)" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-card border border-theme text-sm" /></label></div>` : showPreloadedQuiz ? renderHostQuizPicker(preloadedSets, "preloaded") : quizzes.length ? renderHostQuizPicker(quizzes, "saved") : '<div class="multiplayer-host-empty"><i data-lucide="library" class="w-5 h-5"></i><p>No quizzes available.</p></div>'}
               ${showPreloadedQuiz ? '<p class="text-[11px] text-emerald-400">Your private Test Series is shared only after you create the room.</p>' : ''}
             </div>
           ` : `
@@ -3952,6 +3986,7 @@ const Multiplayer = (() => {
     createRoom,
     createRoomFromPreloaded,
     setHostQuizMode,
+    setRandomQuestionCount,
     setHostSetupStep,
     createSelectedRoom,
     setReviewFilter,
