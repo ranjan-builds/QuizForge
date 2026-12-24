@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.1",
-  "title": "Mixed question types – Mathematics",
+  "title": "Mixed Question Types – Mathematics",
   "subject": "Mathematics",
   "difficulty": "Medium",
   "language": "English",
@@ -9,21 +9,14 @@
     "negativeMarking": false,
     "negativeMarkValue": 0.25
   },
+  "aiGeneratedDisclaimer": false,
   "questions": [
     {
       "id": 1,
       "type": "multi_select",
       "question": "Which are prime numbers?",
-      "options": [
-        "2",
-        "9",
-        "11",
-        "15"
-      ],
-      "correctAnswers": [
-        0,
-        2
-      ],
+      "options": ["2", "9", "11", "15"],
+      "correctAnswers": [0, 2],
       "explanation": "2 and 11 have exactly two positive divisors.",
       "topic": "Number System"
     },
@@ -32,24 +25,11 @@
       "type": "matching",
       "question": "Match each expression with its value.",
       "pairs": [
-        {
-          "left": "2²",
-          "right": "4"
-        },
-        {
-          "left": "3²",
-          "right": "9"
-        },
-        {
-          "left": "5²",
-          "right": "25"
-        }
+        {"left": "2²", "right": "4"},
+        {"left": "3²", "right": "9"},
+        {"left": "5²", "right": "25"}
       ],
-      "correctMapping": [
-        0,
-        1,
-        2
-      ],
+      "correctMapping": [0, 1, 2],
       "explanation": "Square each base.",
       "topic": "Algebra"
     },
@@ -72,32 +52,40 @@
     {
       "id": 4,
       "type": "single_select",
-      "question": "Solve: \\\\(2x+5=17\\\\). What is \\\\(x\\\\)?",
-      "options": [
-        "5",
-        "6",
-        "7",
-        "8"
-      ],
+      "question": "Solve: \\(2x+5=17\\). What is \\(x\\)?",
+      "options": ["5", "6", "7", "8"],
       "correctAnswer": 1,
-      "explanation": "\\\\(2x=12\\\\), so \\\\(x=6\\\\).",
+      "explanation": "\\(2x=12\\), so \\(x=6\\).",
       "topic": "Algebra"
     },
     {
       "id": 5,
       "type": "single_select",
-      "question": "Evaluate \\\\(\\\\frac{3}{4}+\\\\frac{1}{2}\\\\).",
-      "options": [
-        "\\\\(1\\\\)",
-        "\\\\(\\\\frac{5}{4}\\\\)",
-        "\\\\(\\\\frac{3}{2}\\\\)",
-        "\\\\(\\\\frac{7}{4}\\\\)"
-      ],
+      "question": "Evaluate \\(\\frac{3}{4}+\\frac{1}{2}\\).",
+      "options": ["\\(1\\)", "\\(\\frac{5}{4}\\)", "\\(\\frac{3}{2}\\)", "\\(\\frac{7}{4}\\)"],
       "correctAnswer": 1,
-      "explanation": "\\\\(3/4+2/4=5/4\\\\).",
+      "explanation": "\\(3/4+2/4=5/4\\).",
       "topic": "Arithmetic"
+    },
+    {
+      "id": 6,
+      "type": "fill_blank",
+      "question": "What is the square root of 81?",
+      "correctText": "9",
+      "acceptableAnswers": ["9", "nine"],
+      "explanation": "9 × 9 = 81.",
+      "topic": "Square Roots"
+    },
+    {
+      "id": 7,
+      "type": "true_false",
+      "question": "Zero is an even integer.",
+      "options": ["True", "False"],
+      "correctAnswer": 0,
+      "explanation": "Zero is divisible by 2 with no remainder.",
+      "topic": "Number System"
     }
   ],
-  "createdAt": "2026-12-21T00:00:00.000Z",
+  "createdAt": "2026-12-24T00:00:00.000Z",
   "source": "manual"
 }
