@@ -930,6 +930,68 @@ const QuizEngine = (() => {
   let timerInterval = null;
   let questionStartTimestamp = null;
 
+  async function startRandomPractice(count = 20) {
+    const requested = Math.max(1, Math.min(100, Math.floor(Number(count) || 20)));
+    try {
+      if (typeof PreloadedQuestions === "undefined") throw new Error("Test Series library is unavailable.");
+      let sets = PreloadedQuestions.getQuizSets().filter(file => file.metadataLoaded !== false && !file.corrupt);
+      if (!sets.length) {
+        await PreloadedQuestions.sync();
+        sets = PreloadedQuestions.getQuizSets().filter(file => file.metadataLoaded !== false && !file.corrupt);
+      }
+      if (!sets.length) throw new Error("No Test Series are available. Refresh the Test Series library and try again.");
+      const loaded = [];
+      let cursor = 0;
+      const workers = Array.from({ length: Math.min(5, sets.length) }, async () => {
+        while (cursor < sets.length) {
+          const file = sets[cursor++];
+          try { const quiz = await PreloadedQuestions.loadQuiz(file.path); if (Array.isArray(quiz.questions)) loaded.push({ file, quiz }); }
+          catch (error) { console.warn("Random quiz skipped an unavailable Test Series:", file.path, error); }
+        }
+      });
+      await Promise.all(workers);
+      const candidates = [];
+      loaded.forEach(({ file, quiz }) => {
+        quiz.questions.forEach(question => {
+          if (!question || typeof question.question !== "string" || !question.question.trim()) return;
+          const topic = String(question.topic || question.subtopic || question.chapter || quiz.topic || quiz.subtopic || quiz.chapter || quiz.subject || quiz.category || file.folder || file.name || "General").trim();
+          candidates.push({ question: JSON.parse(JSON.stringify(question)), topic, sourceTitle: quiz.title || quiz.name || file.name });
+        });
+      });
+      const shuffled = Utils.shuffleArray(candidates);
+      const seenTopics = new Set();
+      const selected = [];
+      for (const item of shuffled) {
+        const topicKey = Utils.normalizeSearchText(item.topic);
+        if (!topicKey || seenTopics.has(topicKey)) continue;
+        seenTopics.add(topicKey);
+        selected.push(item);
+        if (selected.length >= requested) break;
+      }
+      if (!selected.length) throw new Error("No usable questions were found in the Test Series library.");
+      const quiz = {
+        id: Utils.generateId("random_mix"),
+        title: "Random Mixed Quiz",
+        subject: "Mixed Topics",
+        difficulty: "Mixed",
+        config: { timerMinutes: StorageService.getSettings().defaultTimerMinutes || 10 },
+        questions: selected.map(({ question, topic, sourceTitle }, index) => ({
+          ...question,
+          id: question.id || `random_${index + 1}`,
+          topic: question.topic || topic,
+          sourceTestSeries: sourceTitle,
+        })),
+        randomMixed: true,
+        randomTopics: selected.map(item => item.topic),
+      };
+      if (selected.length < requested) Utils.toast(`Only ${selected.length} unique topics were available, so the quiz was shortened.`, "info");
+      startQuiz(quiz);
+    } catch (error) {
+      console.error("Could not build random practice quiz:", error);
+      Utils.toast(error.message || "Could not create a random quiz.", "error");
+    }
+  }
+
   function startQuiz(quiz, options = {}) {
     const settings = StorageService.getSettings();
     const timerMinutes =
@@ -1303,6 +1365,7 @@ const QuizEngine = (() => {
 
   return {
     startQuiz,
+    startRandomPractice,
     resumeActiveSession,
     togglePause,
     goToQuestion,
@@ -4832,20 +4895,30 @@ const App = (() => {
       const savedSession = StorageService.getActiveSession();
       const savedQuizzes = StorageService.getQuizzes();
       return `
-            <div class="max-w-xl mx-auto surface-card rounded-xl p-8 text-center space-y-4">
-              <div class="w-12 h-12 rounded-xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center mx-auto">
-                <i data-lucide="play" class="w-6 h-6"></i>
-              </div>
-              <h2 class="text-lg font-semibold">No Active Practice Session</h2>
-              <p class="text-sm text-muted-theme">Resume an unfinished quiz or choose a saved quiz from your library.</p>
-              <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
-                ${
-                  savedSession
-                    ? `<button onclick="QuizEngine.resumeActiveSession()" class="px-4 py-2.5 rounded-lg text-xs font-medium bg-emerald-600 text-white">Resume Unfinished Quiz</button>`
-                    : ""
-                }
-                <button onclick="App.navigate('saved')" class="px-4 py-2.5 rounded-lg text-xs font-medium bg-indigo-600 text-white">Choose a Quiz</button>
-              </div>
+            <div class="max-w-3xl mx-auto space-y-4">
+              <section class="surface-card rounded-2xl p-6 sm:p-8 text-center space-y-4">
+                <div class="w-12 h-12 rounded-xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center mx-auto">
+                  <i data-lucide="play" class="w-6 h-6"></i>
+                </div>
+                <h2 class="text-lg font-semibold">Practice Session</h2>
+                <p class="text-sm text-muted-theme">Resume your unfinished quiz or choose a test to practice.</p>
+                <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
+                  ${
+                    savedSession
+                      ? `<button onclick="QuizEngine.resumeActiveSession()" class="px-4 py-2.5 rounded-lg text-xs font-medium bg-emerald-600 text-white">Resume Unfinished Quiz</button>`
+                      : ""
+                  }
+                  <button onclick="App.navigate('saved')" class="px-4 py-2.5 rounded-lg text-xs font-medium bg-indigo-600 text-white">Choose a Quiz</button>
+                </div>
+              </section>
+              <section class="surface-card rounded-2xl p-5 sm:p-6 space-y-4 border border-indigo-500/20">
+                <div class="flex items-start gap-3"><span class="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center shrink-0"><i data-lucide="shuffle" class="w-5 h-5"></i></span><div><h3 class="text-base font-semibold">Random Mixed Quiz</h3><p class="text-xs text-muted-theme mt-1">Questions are picked randomly across all Test Series, with no repeated topic in one session.</p></div></div>
+                <div class="flex flex-wrap items-end gap-3">
+                  <label class="text-xs font-medium text-muted-theme flex-1 min-w-28">Number of questions<input id="practice-random-count" type="number" min="1" max="100" value="20" class="mt-1.5 w-full px-3 py-2.5 rounded-lg surface-subtle border border-theme text-sm" /></label>
+                  <button type="button" onclick="QuizEngine.startRandomPractice(Number(document.getElementById('practice-random-count')?.value || 20))" class="px-5 py-2.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white"><i data-lucide="shuffle" class="w-3.5 h-3.5 inline mr-1"></i>Start Random Quiz</button>
+                </div>
+                <p class="text-[11px] text-muted-theme">Only one question is selected from each topic. Available question count depends on your synced Test Series library.</p>
+              </section>
             </div>
           `;
     }
