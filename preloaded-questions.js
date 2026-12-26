@@ -568,7 +568,6 @@ const PreloadedQuestions = (() => {
           <button type="button" id="revision-prev" ${index===0?"disabled":""} class="revision-action revision-secondary"><i data-lucide="chevron-left" class="w-4 h-4"></i>Previous</button>
           <button type="button" id="revision-next" class="revision-action revision-primary">${index===total-1?"Finish revision":"Next card"}<i data-lucide="chevron-right" class="w-4 h-4"></i></button>
         </div>
-        <p class="text-center text-xs text-muted-theme">Tip: use ← / → to navigate and Space to reveal the answer.</p>
       </section>`;
 
     main.querySelector("#revision-exit")?.addEventListener("click", () => {
