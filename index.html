@@ -1677,15 +1677,20 @@
 
       /* YouTube-style instant-answer feedback */
       .quiz-feedback-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:2rem;height:2rem;border-radius:9999px}
-      .quiz-feedback-correct{color:#16a34a;background:rgba(34,197,94,.13)}
+      .quiz-feedback-correct{color:#a8ff32;background:rgba(168,255,50,.12)}
+      .quiz-feedback-check-svg{width:1.55rem;height:1.55rem;overflow:visible}
+      .quiz-feedback-check-ring{stroke:#a8ff32;stroke-width:1.7;opacity:.72;transform-origin:center;animation:quiz-check-ring-in .34s ease-out both}
+      .quiz-feedback-check-path{stroke:#a8ff32;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:24;stroke-dashoffset:24;animation:quiz-check-draw .42s .12s cubic-bezier(.4,0,.2,1) forwards}
       .quiz-feedback-incorrect{color:#ef4444;background:rgba(239,68,68,.13)}
       .quiz-answer-success .quiz-feedback-correct{animation:quiz-feedback-pop .42s cubic-bezier(.2,.9,.3,1.35) both}
       .quiz-answer-success{animation:quiz-answer-glow .55s ease-out both}
       .quiz-answer-error .quiz-feedback-incorrect{animation:quiz-feedback-shake .38s ease-out both}
+      @keyframes quiz-check-draw{to{stroke-dashoffset:0}}
+      @keyframes quiz-check-ring-in{0%{opacity:0;transform:scale(.55)}70%{opacity:.8;transform:scale(1.08)}100%{opacity:.72;transform:scale(1)}}
       @keyframes quiz-feedback-pop{0%{opacity:0;transform:scale(.35) rotate(-18deg)}65%{opacity:1;transform:scale(1.18) rotate(5deg)}100%{opacity:1;transform:scale(1) rotate(0)}}
-      @keyframes quiz-answer-glow{0%{box-shadow:0 0 0 0 rgba(34,197,94,0)}45%{box-shadow:0 0 0 4px rgba(34,197,94,.16)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
+      @keyframes quiz-answer-glow{0%{box-shadow:0 0 0 0 rgba(168,255,50,0)}45%{box-shadow:0 0 0 4px rgba(168,255,50,.18)}100%{box-shadow:0 0 0 0 rgba(168,255,50,0)}}
       @keyframes quiz-feedback-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}50%{transform:translateX(3px)}75%{transform:translateX(-2px)}}
-      @media(prefers-reduced-motion:reduce){.quiz-answer-success,.quiz-answer-error .quiz-feedback-incorrect,.quiz-answer-success .quiz-feedback-correct{animation:none!important}}
+      @media(prefers-reduced-motion:reduce){.quiz-answer-success,.quiz-answer-error .quiz-feedback-incorrect,.quiz-answer-success .quiz-feedback-correct,.quiz-feedback-check-ring,.quiz-feedback-check-path{animation:none!important}.quiz-feedback-check-path{stroke-dashoffset:0}}
 </style>
   </head>
   <body
