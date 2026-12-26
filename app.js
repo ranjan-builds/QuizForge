@@ -1151,6 +1151,8 @@ const QuizEngine = (() => {
 
   function selectSingleAnswer(optionIndex) {
     if (!state || state.isPaused) return;
+    // Instant feedback commits the first single-select choice for this question.
+    if (state.instantFeedback && state.instantChecked?.[state.currentIndex]) return;
     state.answers[state.currentIndex] = optionIndex;
     if (state.instantFeedback) state.instantChecked[state.currentIndex] = true;
     recordInstantMistake(state.currentIndex);
