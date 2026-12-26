@@ -475,6 +475,7 @@ const PreloadedQuestions = (() => {
   }
 
   let revisionState = null;
+  let revisionKeyboardBound = false;
 
   function revisionAnswer(question) {
     const optionText = option => typeof option === "string" ? option : option?.label || option?.text || option?.value || "";
@@ -636,12 +637,16 @@ const PreloadedQuestions = (() => {
     main.querySelector("#revision-prev")?.addEventListener("click", revisionPrevious);
     main.querySelector("#revision-exit")?.addEventListener("click", revisionExit);
 
-    if (!revisionState.keyboardBound) {
-      revisionState.keyboardBound = true;
+    if (!revisionKeyboardBound) {
+      revisionKeyboardBound = true;
       document.addEventListener("keydown", event => {
         if (!revisionState || revisionState.completed) return;
         if (event.target?.closest?.("button,a,input,textarea,select,[contenteditable='true']")) return;
-        if (event.key === " " || event.key === "Enter") {
+        if (event.key === " ") {
+          event.preventDefault();
+          if (event.repeat) return;
+          revisionNext();
+        } else if (event.key === "Enter") {
           if (event.repeat) return;
           event.preventDefault();
           revisionNext();
