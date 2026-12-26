@@ -478,137 +478,191 @@ const PreloadedQuestions = (() => {
 
   function revisionAnswer(question) {
     const optionText = option => typeof option === "string" ? option : option?.label || option?.text || option?.value || "";
-    const answerParts = [];
+    const parts = [];
     if (Array.isArray(question.correctAnswers) && Array.isArray(question.options)) {
-      const answers = question.correctAnswers.map(index => {
-        const option = typeof index === "number" || /^\d+$/.test(String(index))
-          ? question.options[Number(index)]
-          : question.options.find(item => optionText(item) === String(index));
+      const answers = question.correctAnswers.map(value => {
+        const option = typeof value === "number" || /^\d+$/.test(String(value))
+          ? question.options[Number(value)]
+          : question.options.find(item => optionText(item) === String(value));
         return optionText(option);
       }).filter(Boolean);
-      if (answers.length) answerParts.push("Correct answer: " + answers.join(" · "));
+      if (answers.length) parts.push("Correct answer: " + answers.join(" · "));
     } else if (question.correctAnswer !== undefined && Array.isArray(question.options)) {
       const raw = question.correctAnswer;
       const option = typeof raw === "number" || /^\d+$/.test(String(raw))
         ? question.options[Number(raw)]
         : question.options.find(item => optionText(item) === String(raw));
       const answer = optionText(option) || (typeof raw === "string" ? raw : "");
-      if (answer) answerParts.push("Correct answer: " + answer);
+      if (answer) parts.push("Correct answer: " + answer);
     } else if (Array.isArray(question.correctMapping) && Array.isArray(question.pairs)) {
-      answerParts.push("Correct matching:\n" + question.pairs.map((pair, index) => {
-        const right = question.shuffledRight?.[question.correctMapping[index]] || pair.right || "";
-        return String(pair.left || "") + " → " + String(right);
-      }).join("\n"));
+      parts.push("Correct matching:\n" + question.pairs.map((pair, i) => String(pair.left || "") + " → " + String(question.shuffledRight?.[question.correctMapping[i]] || pair.right || "")).join("\n"));
     } else if (question.answer !== undefined && question.answer !== null) {
-      answerParts.push("Answer: " + String(question.answer));
+      parts.push("Answer: " + String(question.answer));
     }
     const explanation = String(question.explanation || question.solution || question.description || "").trim();
-    if (explanation) answerParts.push("Explanation:\n" + explanation);
-    return answerParts.join("\n\n") || "Explanation not provided for this question.";
+    if (explanation) parts.push("Explanation:\n" + explanation);
+    return parts.join("\n\n") || "Explanation not provided for this question.";
   }
+
+  function revisionUnlock(delay = 320) {
+    if (!revisionState) return;
+    revisionState.locked = true;
+    window.setTimeout(() => { if (revisionState) revisionState.locked = false; }, delay);
+  }
+
+  function revisionExit() {
+    revisionState = null;
+    if (typeof App !== "undefined" && App.renderCurrentView) App.renderCurrentView();
+  }
+
+  function revisionPrevious() {
+    if (!revisionState || revisionState.locked || revisionState.completed || revisionState.index <= 0) return;
+    revisionState.index--;
+    revisionState.revealed = false;
+    revisionState.animation = "previous";
+    revisionUnlock(220);
+    renderRevision();
+  }
+
+  function revisionNext() {
+    if (!revisionState || revisionState.locked || revisionState.completed) return;
+    if (!revisionState.revealed) {
+      revisionState.revealed = true;
+      revisionState.animation = "flip";
+      revisionUnlock(320);
+    } else if (revisionState.index < revisionState.order.length - 1) {
+      revisionState.index++;
+      revisionState.revealed = false;
+      revisionState.animation = "next";
+      revisionUnlock(320);
+    } else {
+      revisionState.completed = true;
+    }
+    renderRevision();
+  }
+
   function renderRevision() {
     const main = document.getElementById("app-main");
     if (!main || !revisionState) return;
-    const { quiz, index, revealed } = revisionState;
-    const question = quiz.questions[index];
+    const quizTitle = esc(revisionState.quiz.title || revisionState.quiz.name || "Flashcards");
+
+    if (revisionState.completed) {
+      main.innerHTML = '<style>' +
+        '.revision-shell{width:min(100%,760px);margin:auto;padding:1rem 0}' +
+        '.revision-complete{min-height:65vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:2rem 1rem;border:1px solid var(--border-color);border-radius:26px;background:var(--bg-card);box-shadow:var(--shadow-card)}' +
+        '.revision-action{min-height:46px;border-radius:14px;padding:.7rem 1rem;font-size:.88rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:.45rem;border:1px solid var(--border-color);background:var(--bg-card);color:var(--text-primary)}' +
+        '.revision-action:focus-visible{outline:3px solid var(--button-focus-color);outline-offset:3px}.revision-primary{background:var(--button-accent);border-color:transparent;color:#111}' +
+        '@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}' +
+        '</style><section class="revision-shell"><div class="revision-complete">' +
+        '<div class="w-16 h-16 rounded-2xl grid place-items-center bg-green-500/10 text-green-600 mb-5"><i data-lucide="check-check" class="w-9 h-9"></i></div>' +
+        '<p class="text-xs font-bold uppercase tracking-widest text-green-600">Deck completed</p><h1 class="text-2xl sm:text-3xl font-bold mt-3">Well done!</h1>' +
+        '<p class="text-sm text-muted-theme mt-2">' + quizTitle + ' · ' + revisionState.order.length + ' cards reviewed</p>' +
+        '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2 w-full max-w-lg mt-8">' +
+        '<button type="button" id="revision-restart" class="revision-action revision-primary"><i data-lucide="rotate-ccw" class="w-4 h-4"></i>Restart</button>' +
+        '<button type="button" id="revision-shuffle" class="revision-action"><i data-lucide="shuffle" class="w-4 h-4"></i>Shuffle</button>' +
+        '<button type="button" id="revision-exit" class="revision-action"><i data-lucide="log-out" class="w-4 h-4"></i>Exit</button>' +
+        '</div></div></section>';
+      main.querySelector("#revision-restart")?.addEventListener("click", () => {
+        revisionState.order = revisionState.quiz.questions.map((_, i) => i);
+        revisionState.index = 0; revisionState.revealed = false; revisionState.completed = false; revisionState.animation = "next"; renderRevision();
+      });
+      main.querySelector("#revision-shuffle")?.addEventListener("click", () => {
+        const order = revisionState.quiz.questions.map((_, i) => i);
+        for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+        revisionState.order = order; revisionState.index = 0; revisionState.revealed = false; revisionState.completed = false; revisionState.animation = "next"; renderRevision();
+      });
+      main.querySelector("#revision-exit")?.addEventListener("click", revisionExit);
+      if (window.lucide) lucide.createIcons();
+      return;
+    }
+
+    const index = revisionState.index;
+    const question = revisionState.quiz.questions[revisionState.order[index]];
     const front = String(question.question || question.assertion || "Question");
     const back = revisionAnswer(question);
-    const total = quiz.questions.length;
-    const progress = Math.round(((index + 1) / total) * 100);
-
-    // Clear MathJax's bookkeeping before replacing previously typeset content.
+    const revealed = revisionState.revealed;
+    const progress = Math.round(((index + 1) / revisionState.order.length) * 100);
+    const motion = revisionState.animation === "next" ? "revision-enter-next" : revisionState.animation === "previous" ? "revision-enter-prev" : "";
     if (window.MathJax?.typesetClear) window.MathJax.typesetClear([main]);
-    main.innerHTML = `
-      <style>
-        .revision-shell{max-width:920px;margin-inline:auto}
-        .revision-card{min-height:360px;border:1px solid var(--border-color);border-radius:24px;padding:clamp(1.25rem,4vw,2.5rem);background:var(--bg-card);box-shadow:var(--shadow-card);display:flex;flex-direction:column;justify-content:space-between;gap:2rem;transition:background .2s,border-color .2s,box-shadow .2s}
-        .revision-card.is-revealed{background:linear-gradient(145deg,rgba(34,197,94,.13),rgba(22,163,74,.07));border-color:rgba(34,197,94,.65);box-shadow:0 12px 32px rgba(22,163,74,.10)}
-        .revision-content{font-size:clamp(1.1rem,2.4vw,1.55rem);line-height:1.75;overflow-wrap:anywhere;word-break:normal;min-width:0}
-        .revision-content mjx-container{max-width:100%;overflow-x:auto;overflow-y:hidden;padding:.15rem 0}
-        .revision-content mjx-container[display="true"]{margin:1rem 0!important}
-        .revision-content p{margin:.55rem 0}
-        .revision-card.is-revealed .revision-content{color:var(--text-primary)}
-        .revision-action{min-height:48px;border-radius:14px;padding:.75rem 1rem;font-size:.9rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;transition:transform .15s,background .15s}
-        .revision-action:active{transform:scale(.98)}
-        .revision-action:focus-visible{outline:3px solid var(--button-focus-color);outline-offset:3px}
-        .revision-primary{background:var(--button-accent);color:#111}
-        .revision-secondary{border:1px solid var(--border-color);background:var(--bg-card)}
-        .revision-secondary:disabled{opacity:.38;cursor:not-allowed}
-        .revision-progress{height:7px;border-radius:99px;background:var(--bg-subtle);overflow:hidden}
-        .revision-progress>span{display:block;height:100%;border-radius:inherit;background:var(--progress-accent);transition:width .25s}
-        @media(max-width:640px){.revision-card{min-height:390px;border-radius:20px;padding:1.2rem}.revision-nav{position:sticky;bottom:0;padding:.75rem 0 max(.75rem,env(safe-area-inset-bottom));background:var(--bg-app);z-index:5}.revision-content{line-height:1.65}}
-        @media(prefers-reduced-motion:reduce){.revision-card,.revision-progress>span,.revision-action{transition:none}}
-      </style>
-      <section class="revision-shell space-y-5 sm:space-y-7 pb-4">
-        <div class="flex items-center justify-between gap-3">
-          <button type="button" id="revision-exit" class="revision-action revision-secondary"><i data-lucide="arrow-left" class="w-4 h-4"></i><span>Back</span></button>
-          <span class="text-xs sm:text-sm font-semibold text-muted-theme tabular-nums">Card ${index + 1} / ${total}</span>
-        </div>
-        <div class="space-y-3">
-          <div class="flex items-center justify-between gap-3">
-            <div class="min-w-0"><p class="text-xs font-bold uppercase tracking-widest text-muted-theme">Flashcard revision</p><h2 class="text-lg sm:text-xl font-bold mt-1 truncate">${esc(quiz.title || quiz.name || "Test Series")}</h2></div>
-            <span class="shrink-0 rounded-full px-3 py-1.5 surface-subtle text-xs font-bold tabular-nums">${progress}%</span>
-          </div>
-          <div class="revision-progress" role="progressbar" aria-label="Revision progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}"><span style="width:${progress}%"></span></div>
-        </div>
-        <div class="revision-card ${revealed ? "is-revealed" : ""}" aria-live="polite">
-          <div class="flex items-center justify-between gap-3">
-            <span class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest ${revealed ? "text-green-600" : "text-muted-theme"}">
-              <i data-lucide="${revealed ? "check-circle-2" : "brain"}" class="w-4 h-4"></i>${revealed ? "Answer & explanation" : "Question"}
-            </span>
-            <span class="text-xs text-muted-theme">${revealed ? "Answer revealed" : "Think it through"}</span>
-          </div>
-          <div class="revision-content whitespace-pre-wrap">${esc(revealed ? back : front)}</div>
-          <button type="button" id="revision-flip" class="revision-action ${revealed ? "revision-secondary" : "revision-primary"} w-full">
-            <i data-lucide="${revealed ? "eye" : "lightbulb"}" class="w-4 h-4"></i>
-            ${revealed ? "Show question" : "Reveal answer"}
-          </button>
-        </div>
-        <div class="revision-nav grid grid-cols-2 gap-3">
-          <button type="button" id="revision-prev" ${index===0?"disabled":""} class="revision-action revision-secondary"><i data-lucide="chevron-left" class="w-4 h-4"></i>Previous</button>
-          <button type="button" id="revision-next" class="revision-action revision-primary">${index===total-1?"Finish revision":"Next card"}<i data-lucide="chevron-right" class="w-4 h-4"></i></button>
-        </div>
-      </section>`;
 
-    main.querySelector("#revision-exit")?.addEventListener("click", () => {
-      revisionState = null;
-      if (typeof App !== "undefined" && App.renderCurrentView) App.renderCurrentView();
-    });
-    main.querySelector("#revision-flip")?.addEventListener("click", () => {
-      revisionState.revealed = !revisionState.revealed;
-      renderRevision();
-    });
-    main.querySelector("#revision-prev")?.addEventListener("click", () => {
-      revisionState.index = Math.max(0, revisionState.index - 1);
-      revisionState.revealed = false;
-      renderRevision();
-    });
-    main.querySelector("#revision-next")?.addEventListener("click", () => {
-      if (revisionState.index >= total - 1) {
-        revisionState = null;
-        if (typeof App !== "undefined" && App.renderCurrentView) App.renderCurrentView();
-        return;
-      }
-      revisionState.index += 1;
-      revisionState.revealed = false;
-      renderRevision();
-    });
+    main.innerHTML = '<style>' +
+      '.revision-shell{width:min(100%,820px);margin:auto;padding:.5rem 0 max(1rem,env(safe-area-inset-bottom))}' +
+      '.revision-top{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin-bottom:1.2rem}' +
+      '.revision-action{min-height:44px;border-radius:13px;padding:.65rem .9rem;font-size:.82rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:.4rem;border:1px solid var(--border-color);background:var(--bg-card);color:var(--text-primary)}' +
+      '.revision-back{width:40px;min-height:40px;padding:0}.revision-action:disabled{opacity:.35;cursor:not-allowed}' +
+      '.revision-action:focus-visible,.revision-card:focus-visible{outline:3px solid var(--button-focus-color);outline-offset:4px}' +
+      '.revision-meter{height:6px;border-radius:99px;background:var(--bg-subtle);overflow:hidden}.revision-meter span{display:block;height:100%;background:var(--progress-accent);border-radius:inherit;transition:width .3s}' +
+      '.revision-stage{perspective:1300px;width:100%;max-width:740px;margin:1.3rem auto 0}' +
+      '.revision-card{position:relative;width:100%;height:clamp(390px,66vh,650px);max-height:calc(100dvh - 180px);min-height:360px;border:1px solid var(--border-color);border-radius:25px;background:var(--bg-card);box-shadow:var(--shadow-card);cursor:pointer;transform-style:preserve-3d;transition:transform .3s cubic-bezier(.2,.75,.25,1),border-color .2s;touch-action:pan-y;overflow:hidden}' +
+      '.revision-card.is-revealed{transform:rotateY(180deg);border-color:rgba(34,197,94,.65)}' +
+      '.revision-face{position:absolute;inset:0;display:flex;flex-direction:column;gap:1rem;padding:clamp(1.15rem,4vw,2.2rem);overflow-y:auto;overscroll-behavior:contain;backface-visibility:hidden;-webkit-backface-visibility:hidden}' +
+      '.revision-front{background:var(--bg-card)}.revision-answer{transform:rotateY(180deg);background:linear-gradient(145deg,rgba(34,197,94,.14),rgba(34,197,94,.035)),var(--bg-card)}' +
+      '.revision-face-label{display:flex;align-items:center;gap:.5rem;font-size:.72rem;font-weight:800;letter-spacing:.13em;text-transform:uppercase}' +
+      '.revision-question-label{color:var(--text-secondary)}.revision-answer-label{color:#16a34a}' +
+      '.revision-question-mini{font-size:.82rem;line-height:1.5;color:var(--text-secondary);padding:.7rem .8rem;border-left:3px solid #22c55e;background:rgba(34,197,94,.07);border-radius:0 10px 10px 0;overflow-wrap:anywhere}' +
+      '.revision-content{font-size:clamp(1.18rem,3.2vw,1.75rem);line-height:1.7;font-weight:550;overflow-wrap:anywhere;min-width:0;color:var(--text-primary);white-space:pre-wrap;margin:auto 0}' +
+      '.revision-content mjx-container{max-width:100%;overflow-x:auto;overflow-y:hidden;padding:.15rem 0}.revision-content mjx-container[display=true]{margin:1rem 0!important}' +
+      '.revision-hint{text-align:center;color:var(--text-secondary);font-size:.8rem;margin-top:1rem;min-height:1.5rem}' +
+      '.revision-enter-next{animation:revisionSlideNext .22s ease both}.revision-enter-prev{animation:revisionSlidePrev .22s ease both}' +
+      '@keyframes revisionSlideNext{from{opacity:.5;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}@keyframes revisionSlidePrev{from{opacity:.5;transform:translateX(-20px)}to{opacity:1;transform:translateX(0)}}' +
+      '@media(max-width:640px){.revision-card{height:clamp(390px,64dvh,610px);max-height:calc(100dvh - 170px);border-radius:22px}.revision-face{padding:1.2rem}.revision-content{line-height:1.65}}' +
+      '@media(prefers-reduced-motion:reduce){.revision-card,.revision-meter span{transition:none!important}.revision-enter-next,.revision-enter-prev{animation:none!important}}' +
+      '</style><section class="revision-shell">' +
+      '<div class="revision-top"><button type="button" id="revision-prev" class="revision-action revision-back" aria-label="Previous card" title="Previous card" ' + (index===0?'disabled':'') + '><i data-lucide="arrow-left" class="w-4 h-4"></i></button>' +
+      '<div class="min-w-0 flex-1 text-center"><p class="text-xs font-bold uppercase tracking-widest text-muted-theme truncate">' + quizTitle + '</p><p class="text-sm font-bold tabular-nums mt-1">' + (index+1) + ' / ' + revisionState.order.length + '</p></div>' +
+      '<button type="button" id="revision-exit" class="revision-action revision-back" aria-label="Exit flashcards" title="Exit flashcards"><i data-lucide="x" class="w-4 h-4"></i></button></div>' +
+      '<div class="revision-meter" role="progressbar" aria-label="Deck progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + progress + '"><span style="width:' + progress + '%"></span></div>' +
+      '<div class="revision-stage ' + motion + '"><div class="revision-card ' + (revealed?'is-revealed':'') + '" id="revision-card" role="button" tabindex="0" aria-label="' + (revealed?'Answer shown. Tap for next card.':'Question. Tap to reveal the answer.') + '" aria-pressed="' + revealed + '">' +
+      '<div class="revision-face revision-front"><div class="revision-face-label revision-question-label"><i data-lucide="brain" class="w-4 h-4"></i>Question</div><div class="revision-content">' + esc(front) + '</div><div class="text-xs text-muted-theme mt-auto">Think of your answer before revealing.</div></div>' +
+      '<div class="revision-face revision-answer"><div class="revision-face-label revision-answer-label"><i data-lucide="check-circle-2" class="w-4 h-4"></i>Answer &amp; explanation</div><div class="revision-question-mini"><strong>Question:</strong> ' + esc(front) + '</div><div class="revision-content">' + esc(back) + '</div><div class="text-xs text-green-700 dark:text-green-400 mt-auto">Recall complete · continue when ready</div></div>' +
+      '</div></div><p class="revision-hint" aria-live="polite">' + (revealed?'Tap for next':'Tap to reveal') + '</p></section>';
 
-    // MathJax is loaded globally by index.html; typeset only the active card.
-    if (window.MathJax?.typesetPromise) {
-      window.MathJax.typesetPromise([main]).catch(error => {
-        console.warn("Flashcard math rendering failed:", error);
+    const card = main.querySelector("#revision-card");
+    let startPoint = null;
+    card?.addEventListener("pointerdown", event => {
+      if (event.button !== undefined && event.button !== 0) return;
+      startPoint = { x:event.clientX, y:event.clientY, id:event.pointerId };
+    });
+    card?.addEventListener("pointerup", event => {
+      if (!startPoint || startPoint.id !== event.pointerId) return;
+      const moved = Math.abs(event.clientX-startPoint.x) > 10 || Math.abs(event.clientY-startPoint.y) > 10;
+      startPoint = null;
+      if (moved || revisionState?.locked) return;
+      const selection = window.getSelection?.();
+      if (selection && String(selection).trim()) return;
+      revisionNext();
+    });
+    card?.addEventListener("pointercancel", () => { startPoint = null; });
+    main.querySelector("#revision-prev")?.addEventListener("click", revisionPrevious);
+    main.querySelector("#revision-exit")?.addEventListener("click", revisionExit);
+
+    if (!revisionState.keyboardBound) {
+      revisionState.keyboardBound = true;
+      document.addEventListener("keydown", event => {
+        if (!revisionState || revisionState.completed) return;
+        if (event.target?.closest?.("button,a,input,textarea,select,[contenteditable='true']")) return;
+        if (event.key === " " || event.key === "Enter") {
+          if (event.repeat) return;
+          event.preventDefault();
+          revisionNext();
+        } else if (event.key === "ArrowLeft") {
+          if (event.repeat) return;
+          event.preventDefault();
+          revisionPrevious();
+        }
       });
     }
+    if (window.MathJax?.typesetPromise) window.MathJax.typesetPromise([main]).catch(error => console.warn("Flashcard math rendering failed:", error));
     if (window.lucide) lucide.createIcons();
   }
+
   async function revise(path) {
-    const button = document.querySelector(`[data-preloaded-revise="${CSS.escape(path)}"]`);
+    const button = document.querySelector('[data-preloaded-revise="' + CSS.escape(path) + '"]');
     if (button) { button.disabled = true; button.textContent = "Preparing…"; }
     try {
       const quiz = await loadQuiz(path);
       if (!Array.isArray(quiz.questions) || !quiz.questions.length) throw new Error("This test has no questions to revise.");
-      revisionState = { quiz, index: 0, revealed: false };
+      revisionState = { quiz, order:quiz.questions.map((_,i)=>i), index:0, revealed:false, completed:false, locked:false, animation:"next", keyboardBound:false };
       renderRevision();
     } catch (error) {
       console.error(error);
