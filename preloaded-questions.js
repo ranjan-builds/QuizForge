@@ -507,8 +507,9 @@ const PreloadedQuestions = (() => {
 
   function revisionUnlock(delay = 320) {
     if (!revisionState) return;
-    revisionState.locked = true;
-    window.setTimeout(() => { if (revisionState) revisionState.locked = false; }, delay);
+    const activeDeck = revisionState;
+    activeDeck.locked = true;
+    window.setTimeout(() => { if (revisionState === activeDeck) activeDeck.locked = false; }, delay);
   }
 
   function revisionExit() {
