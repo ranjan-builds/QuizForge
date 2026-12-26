@@ -5147,7 +5147,7 @@ const App = (() => {
 
   function renderQuestionControls(q, userAns, showInstant = false) {
     const feedbackIcon = (kind) => kind === "correct"
-      ? '<span class="quiz-feedback-icon quiz-feedback-correct" aria-label="Correct answer"><i data-lucide="check-circle-2" class="w-5 h-5"></i></span>'
+      ? '<span class="quiz-feedback-icon quiz-feedback-correct" role="img" aria-label="Correct answer"><svg class="quiz-feedback-check-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle class="quiz-feedback-check-ring" cx="12" cy="12" r="9.25"></circle><path class="quiz-feedback-check-path" d="m7.5 12.3 3 3 6.2-6.6"></path></svg></span>'
       : '<span class="quiz-feedback-icon quiz-feedback-incorrect" aria-label="Incorrect answer"><i data-lucide="x-circle" class="w-5 h-5"></i></span>';
 
     if (q.type === "single_select" || q.type === "true_false" || q.type === "assertion_reason") {
