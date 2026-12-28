@@ -1115,61 +1115,13 @@
 
         .quiz-timer-badge,
         .multiplayer-timer-badge {
-          border: 0 !important;
-          border-radius: 0 !important;
-          background: transparent !important;
+          min-height: 3rem;
+          border: var(--neo-border-width) solid var(--border-color) !important;
+          border-radius: var(--neo-radius-control) !important;
+          background: var(--neo-yellow-soft) !important;
+          color: var(--neo-yellow-ink) !important;
           box-shadow: none !important;
-        }
-
-        .quiz-timer-display-group {
-          display: inline-flex;
-          align-items: center;
-          gap: .45rem;
-          min-height: 2.5rem;
-          padding: .15rem .2rem;
-          color: var(--text-primary);
-          white-space: nowrap;
-        }
-        .quiz-timer-icon { color: var(--text-muted); }
-        .quiz-timer-caption {
-          color: var(--text-muted);
-          font-size: .58rem;
-          font-weight: 750;
-          letter-spacing: .11em;
-        }
-        .quiz-timer-value {
-          font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-          font-size: 1.12rem;
-          line-height: 1;
-          font-weight: 800;
-          font-variant-numeric: tabular-nums;
-          letter-spacing: -.045em;
-          color: var(--text-primary);
-          transition: color 180ms ease;
-        }
-        .quiz-timer-pause {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          width: 1.85rem;
-          height: 1.85rem;
-          margin-left: .1rem;
-          border-radius: 999px;
-          color: var(--text-muted);
-          transition: background 160ms ease, color 160ms ease;
-        }
-        .quiz-timer-pause:hover { background: var(--bg-subtle); color: var(--text-primary); }
-        .quiz-timer-display-group.is-critical .quiz-timer-value,
-        .quiz-timer-display-group.is-critical .quiz-timer-icon { color: #f43f5e; }
-        .quiz-timer-display-group.is-critical .quiz-timer-value { animation: quizTimerPulse 1.2s ease-in-out infinite; }
-        .quiz-quit-button { min-height: 2.25rem; }
-        @keyframes quizTimerPulse { 50% { opacity: .62; } }
-        @media (max-width: 420px) {
-          .quiz-timer-caption { display: none; }
-          .quiz-timer-value { font-size: 1rem; }
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .quiz-timer-display-group.is-critical .quiz-timer-value { animation: none; }
+          font-weight: 700;
         }
 
         .score-sticker {
