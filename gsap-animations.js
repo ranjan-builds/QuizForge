@@ -34,7 +34,6 @@
   let mainObserver;
   let modalObserver;
   let reducedMotion = false;
-  let lastMainMarkup = "";
 
   const canAnimate = () =>
     Boolean(window.gsap) &&
@@ -214,9 +213,12 @@
     if (!main || mainObserver) return;
 
     mainObserver = new MutationObserver((mutations) => {
-      const currentMarkup = main.innerHTML;
-      const viewWasReplaced = currentMarkup !== lastMainMarkup;
-      lastMainMarkup = currentMarkup;
+      // A direct child change means App.renderCurrentView replaced the route.
+      // Deeper changes are usually quiz interactions and should animate only
+      // the newly inserted content, not replay the entire page transition.
+      const viewWasReplaced = mutations.some(
+        (mutation) => mutation.target === main && mutation.type === "childList",
+      );
 
       if (viewWasReplaced) {
         main.querySelectorAll("[data-motion-animated]").forEach((node) =>
@@ -229,7 +231,6 @@
     });
 
     mainObserver.observe(main, { childList: true, subtree: true });
-    lastMainMarkup = main.innerHTML;
     animatePage();
   }
 
@@ -287,7 +288,6 @@
 
   window.QuizForgeMotion = Object.freeze({
     refresh: () => {
-      lastMainMarkup = "";
       animatePage();
     },
   });
