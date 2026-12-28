@@ -1085,9 +1085,7 @@ const QuizEngine = (() => {
       const timerEl = document.getElementById("quiz-timer-display");
       if (timerEl) {
         timerEl.textContent = Utils.formatDuration(state.remainingSeconds);
-        if (state.remainingSeconds <= 60) {
-          timerEl.classList.add("text-rose-500");
-        }
+        timerEl.closest(".quiz-timer-display-group")?.classList.toggle("is-critical", state.remainingSeconds <= 60);
       }
 
       if (state.remainingSeconds % 5 === 0) {
@@ -1322,7 +1320,7 @@ const QuizEngine = (() => {
 
   function quitAndSave() {
     if (!state || state.isSubmitting) return;
-    recordTimeOnCurrentQuestion();
+    if (!state.isPaused) recordTimeOnCurrentQuestion();
     state.isPaused = true;
     stopTimer();
     StorageService.saveActiveSession(state);
