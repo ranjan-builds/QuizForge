@@ -1085,9 +1085,7 @@ const QuizEngine = (() => {
       const timerEl = document.getElementById("quiz-timer-display");
       if (timerEl) {
         timerEl.textContent = Utils.formatDuration(state.remainingSeconds);
-        if (state.remainingSeconds <= 60) {
-          timerEl.classList.add("text-rose-500");
-        }
+        timerEl.closest(".quiz-timer-display-group")?.classList.toggle("is-critical", state.remainingSeconds <= 60);
       }
 
       if (state.remainingSeconds % 5 === 0) {
@@ -1300,6 +1298,37 @@ const QuizEngine = (() => {
     });
   }
 
+  function confirmQuit() {
+    if (!state || state.isSubmitting) return;
+    const answeredCount = state.quiz.questions.reduce((count, _, index) => count + (isAnswered(index) ? 1 : 0), 0);
+    const total = state.quiz.questions.length;
+    Utils.openModal({
+      title: "Quit this quiz?",
+      bodyHTML: `<div class="space-y-3">
+        <p>Your current answers and timer will be saved. You can resume this quiz later from the dashboard.</p>
+        <div class="rounded-xl surface-subtle p-3 flex items-center justify-between text-sm">
+          <span class="text-muted-theme">Progress saved</span>
+          <strong>${answeredCount} / ${total} answered</strong>
+        </div>
+        <p class="text-xs text-muted-theme">Quitting will not submit, grade, or add this session to your quiz history.</p>
+      </div>`,
+      confirmText: "Save & Quit",
+      cancelText: "Keep Practicing",
+      onConfirm: quitAndSave,
+    });
+  }
+
+  function quitAndSave() {
+    if (!state || state.isSubmitting) return;
+    if (!state.isPaused) recordTimeOnCurrentQuestion();
+    state.isPaused = true;
+    stopTimer();
+    StorageService.saveActiveSession(state);
+    state = null;
+    App.navigate("dashboard");
+    Utils.toast("Quiz progress saved. You can resume it anytime.", "success");
+  }
+
   function submitQuiz(autoSubmitted = false) {
     if (!state || state.isSubmitting) return;
     state.isSubmitting = true;
@@ -1390,6 +1419,7 @@ const QuizEngine = (() => {
     toggleHint,
     checkInstantFeedback,
     confirmSubmit,
+    confirmQuit,
     submitQuiz,
     getPaletteStatus,
     getState,
@@ -4973,10 +5003,11 @@ const App = (() => {
               <div class="flex items-center gap-2.5">
                 ${
                   hasTimer
-                    ? `<div class="quiz-timer-badge flex items-center gap-2 px-3 py-1.5 rounded-lg surface-subtle font-mono text-sm">
-                        <i data-lucide="timer" class="w-4 h-4 text-indigo-400"></i>
-                        <span id="quiz-timer-display">${Utils.formatDuration(remainingSeconds)}</span>
-                        <button onclick="QuizEngine.togglePause()" class="ml-1 p-1 rounded hover:bg-zinc-500/10" title="${isPaused ? "Resume" : "Pause"}">
+                    ? `<div class="quiz-timer-display-group ${remainingSeconds <= 60 ? "is-critical" : ""}" role="timer" aria-live="off" aria-label="Time remaining">
+                        <i data-lucide="clock-3" class="quiz-timer-icon w-4 h-4"></i>
+                        <span class="quiz-timer-caption">TIME LEFT</span>
+                        <span id="quiz-timer-display" class="quiz-timer-value">${Utils.formatDuration(remainingSeconds)}</span>
+                        <button type="button" onclick="QuizEngine.togglePause()" class="quiz-timer-pause" title="${isPaused ? "Resume timer" : "Pause timer"}" aria-label="${isPaused ? "Resume timer" : "Pause timer"}">
                           <i data-lucide="${isPaused ? "play" : "pause"}" class="w-3.5 h-3.5"></i>
                         </button>
                       </div>`
@@ -4984,6 +5015,9 @@ const App = (() => {
                 }
                 <button onclick="App.toggleFullscreen()" class="px-3 py-2 rounded-lg border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5 text-xs font-medium" title="Toggle focused quiz mode" aria-label="Toggle focused quiz mode">
                   <i data-lucide="maximize-2" class="w-4 h-4"></i><span class="hidden sm:inline">Focus mode</span>
+                </button>
+                <button type="button" onclick="QuizEngine.confirmQuit()" class="quiz-quit-button px-3 py-2 rounded-lg text-xs font-medium border border-rose-500/30 text-rose-400 hover:bg-rose-500/10 inline-flex items-center gap-1.5" title="Quit quiz and save progress">
+                  <i data-lucide="log-out" class="w-3.5 h-3.5"></i><span>Quit</span>
                 </button>
                 <button onclick="QuizEngine.confirmSubmit()" class="px-3.5 py-2 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-500 text-white transition-colors">
                   Submit Quiz
