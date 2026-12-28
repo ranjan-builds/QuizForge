@@ -1,8 +1,9 @@
-const CACHE_NAME = "quizforge-pwa-v7";
+const CACHE_NAME = "quizforge-pwa-v8";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./app.js",
+  "./gsap-animations.js",
   "./preloaded-questions.js",
   "./manifest.webmanifest",
   "./favicons/favicon.svg",
