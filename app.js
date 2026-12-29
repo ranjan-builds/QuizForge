@@ -5,6 +5,7 @@
  */
 const Utils = (() => {
   let modalConfirmCallback = null;
+  let modalReturnFocus = null;
 
   function generateId(prefix = "id") {
     return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 7)}`;
@@ -129,6 +130,7 @@ const Utils = (() => {
     onConfirm = null,
   }) {
     const modal = document.getElementById("custom-modal");
+    if (modal.classList.contains("hidden")) modalReturnFocus = document.activeElement;
     document.getElementById("modal-title").textContent = title;
     const bodyEl = document.getElementById("modal-body");
     bodyEl.innerHTML = bodyHTML;
@@ -187,12 +189,49 @@ const Utils = (() => {
     modal.classList.remove("hidden");
     modal.classList.add("flex");
     if (window.lucide) lucide.createIcons({ nodes: [modal] });
+
+    // Keep keyboard users inside the dialog and support the standard Escape key.
+    modal.onkeydown = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeModal();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = [...modal.querySelectorAll(
+        'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
+      )].filter((el) => !el.hasAttribute("hidden") && el.getClientRects().length);
+      if (!focusable.length) {
+        event.preventDefault();
+        modal.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === modal)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    const initialFocus = modal.querySelector("#modal-actions button:not(:disabled)") ||
+      modal.querySelector("button:not(:disabled)");
+    (initialFocus || modal).focus();
   }
 
   function closeModal() {
     const modal = document.getElementById("custom-modal");
+    if (!modal || modal.classList.contains("hidden")) return;
     modal.classList.add("hidden");
     modal.classList.remove("flex");
+    modal.onkeydown = null;
+    const returnTarget = modalReturnFocus;
+    modalReturnFocus = null;
+    if (returnTarget && typeof returnTarget.focus === "function" && document.contains(returnTarget)) {
+      requestAnimationFrame(() => returnTarget.focus());
+    }
   }
 
   // Lightweight Web Audio API sound effects (no external MP3 URLs)
@@ -1354,8 +1393,10 @@ const QuizEngine = (() => {
       return;
 
     if (e.key === "ArrowRight" || e.key.toLowerCase() === "n") {
+      if (e.key.startsWith("Arrow")) e.preventDefault();
       goToQuestion(state.currentIndex + 1);
     } else if (e.key === "ArrowLeft" || e.key.toLowerCase() === "p") {
+      if (e.key.startsWith("Arrow")) e.preventDefault();
       goToQuestion(state.currentIndex - 1);
     } else if (e.key.toLowerCase() === "m") {
       toggleMarkForReview();
