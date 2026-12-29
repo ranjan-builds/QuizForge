@@ -612,6 +612,83 @@
         .quiz-palette-panel { max-height: 52vh; }
       }
 
+      /* Footer navigation stays text-like, never button-shaped. */
+      .footer-nav-link {
+        appearance: none !important;
+        border: 0 !important;
+        outline: 0;
+        background: transparent !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        padding: 0 !important;
+        color: var(--text-muted);
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+        transition: color 160ms ease;
+      }
+      .footer-nav-link:hover,
+      .footer-nav-link:focus-visible { color: #10b981; }
+      .footer-nav-link:focus-visible { text-decoration: underline; text-underline-offset: 4px; }
+
+      /* Consistent 25px geometry across the quiz workspace. */
+      .quiz-question-card,
+      .quiz-answer-option,
+      .quiz-palette-panel,
+      .quiz-action-bar,
+      .quiz-question-card .surface-subtle {
+        border-radius: 25px !important;
+      }
+
+      /* Focus mode fills the viewport and prevents document-level scrolling. */
+      body.quiz-focus-mode { height: 100dvh; overflow: hidden !important; }
+      body.quiz-focus-mode > div.min-h-screen {
+        height: 100dvh !important;
+        min-height: 0 !important;
+        overflow: hidden !important;
+      }
+      body.quiz-focus-mode #app-main {
+        height: 100dvh !important;
+        min-height: 0 !important;
+        overflow: hidden !important;
+        display: flex;
+        flex-direction: column;
+        box-sizing: border-box;
+      }
+      body.quiz-focus-mode #app-main > div {
+        flex: 1 1 auto;
+        min-height: 0;
+        height: 100%;
+        max-height: 100%;
+        display: flex;
+        flex-direction: column;
+      }
+      body.quiz-focus-mode .quiz-question-card {
+        min-height: 0;
+        max-height: calc(100dvh - 150px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+      }
+      body.quiz-focus-mode .quiz-palette-panel {
+        min-height: 0;
+        max-height: min(58dvh, 620px);
+      }
+      body.quiz-focus-mode .quiz-action-bar {
+        flex: 0 0 auto;
+        position: sticky;
+        bottom: 0;
+        z-index: 20;
+        background: var(--bg-card);
+      }
+      @media (max-width: 640px) {
+        body.quiz-focus-mode #app-main { padding: 0.5rem !important; }
+        body.quiz-focus-mode .quiz-question-card {
+          max-height: calc(100dvh - 120px);
+          padding: 0.9rem !important;
+        }
+        body.quiz-focus-mode .quiz-palette-panel { max-height: 34dvh; }
+      }
+
       /* Multiplayer responsive layout and reaction confetti */
       html, body { max-width: 100%; overflow-x: clip; }
       #app-main, #app-main * { min-width: 0; }
@@ -1955,9 +2032,9 @@
               <nav aria-label="Footer navigation">
                 <h2 class="text-xs font-semibold uppercase tracking-[0.14em] text-theme">Explore</h2>
                 <div class="mt-4 flex flex-col items-start gap-3 text-sm">
-                  <button onclick="App.navigate('dashboard')" class="text-muted-theme hover:text-emerald-500 transition-colors">Dashboard</button>
-                  <button onclick="App.navigate('history')" class="text-muted-theme hover:text-emerald-500 transition-colors">Quiz history</button>
-                  <button onclick="App.navigate('about')" class="text-muted-theme hover:text-emerald-500 transition-colors">About the developer</button>
+                  <button type="button" onclick="App.navigate('dashboard')" class="footer-nav-link">Dashboard</button>
+                  <button type="button" onclick="App.navigate('history')" class="footer-nav-link">Quiz history</button>
+                  <button type="button" onclick="App.navigate('about')" class="footer-nav-link">About the developer</button>
                 </div>
               </nav>
 

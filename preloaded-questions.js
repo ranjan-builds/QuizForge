@@ -618,7 +618,7 @@ const PreloadedQuestions = (() => {
       '<div class="revision-stage ' + motion + '"><div class="revision-card ' + (revealed?'is-revealed':'') + '" id="revision-card" role="button" tabindex="0" aria-label="' + (revealed?'Answer shown. Tap for next card.':'Question. Tap to reveal the answer.') + '" aria-pressed="' + revealed + '">' +
       '<div class="revision-face revision-front"><div class="revision-face-label revision-question-label"><i data-lucide="brain" class="w-4 h-4"></i>Question</div><div class="revision-content">' + esc(front) + '</div><div class="text-xs text-muted-theme mt-auto">Think of your answer before revealing.</div></div>' +
       '<div class="revision-face revision-answer"><div class="revision-face-label revision-answer-label"><i data-lucide="check-circle-2" class="w-4 h-4"></i>Answer &amp; explanation</div><div class="revision-question-mini"><strong>Question:</strong> ' + esc(front) + '</div><div class="revision-content">' + esc(back) + '</div><div class="text-xs text-green-700 dark:text-green-400 mt-auto">Recall complete · continue when ready</div></div>' +
-      '</div></div><p class="revision-hint" aria-live="polite">' + (revealed?'Tap for next':'Tap to reveal') + '</p></section>';
+      '</div></div><p class="revision-hint" aria-live="polite">' + (revealed?'Tap or press Space / Enter / → for next card':'Tap or press Space / Enter to reveal') + ' <span class="hidden sm:inline">· ← Previous · Esc Exit</span></p></section>';
 
     const card = main.querySelector("#revision-card");
     let startPoint = null;
@@ -642,20 +642,35 @@ const PreloadedQuestions = (() => {
     if (!revisionKeyboardBound) {
       revisionKeyboardBound = true;
       document.addEventListener("keydown", event => {
-        if (!revisionState || revisionState.completed) return;
-        if (event.target?.closest?.("button,a,input,textarea,select,[contenteditable='true']")) return;
-        if (event.key === " ") {
+        if (!revisionState || revisionState.completed || event.altKey || event.ctrlKey || event.metaKey) return;
+
+        // Keep typing and editable controls untouched. Keyboard shortcuts remain
+        // available while focus is on the flashcard or its navigation buttons.
+        if (event.target?.closest?.("input,textarea,select,[contenteditable='true']")) return;
+        const focusedButton = event.target?.closest?.("button,a");
+        const key = event.key;
+
+        if (key === "Escape") {
           event.preventDefault();
-          if (event.repeat) return;
-          revisionNext();
-        } else if (event.key === "Enter") {
-          if (event.repeat) return;
+          if (!event.repeat) revisionExit();
+          return;
+        }
+        if (key === "ArrowLeft") {
           event.preventDefault();
-          revisionNext();
-        } else if (event.key === "ArrowLeft") {
-          if (event.repeat) return;
+          if (!event.repeat) revisionPrevious();
+          return;
+        }
+        if (key === "ArrowRight") {
           event.preventDefault();
-          revisionPrevious();
+          if (!event.repeat) revisionNext();
+          return;
+        }
+        // Space/Enter reveal the answer, then advance on the next press.
+        // Preserve native activation when an actual navigation button is focused.
+        if (focusedButton) return;
+        if (key === " " || key === "Enter") {
+          event.preventDefault();
+          if (!event.repeat) revisionNext();
         }
       });
     }
