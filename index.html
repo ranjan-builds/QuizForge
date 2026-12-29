@@ -733,6 +733,26 @@
         }
       }
 
+      /* Mobile navigation and header: preserve tap targets and allow long sidebars to scroll. */
+      @media (max-width: 640px) {
+        .app-header { min-height: 3.75rem; gap: .5rem; }
+        .app-header > div:first-child { gap: .5rem; }
+        .app-header h1 { max-width: min(48vw, 13rem); }
+        .app-header > div:last-child button {
+          min-height: 2.65rem;
+          padding-inline: .8rem;
+          font-size: .75rem;
+        }
+        #sidebar {
+          max-height: 100dvh;
+          overflow-y: auto;
+          overscroll-behavior: contain;
+          -webkit-overflow-scrolling: touch;
+          padding-bottom: env(safe-area-inset-bottom);
+        }
+        #mobile-overlay { touch-action: pan-y; }
+      }
+
       /* Print Styling for Results */
       @media print {
         @page {
@@ -1358,20 +1378,17 @@
           background-color: var(--neo-yellow) !important;
         }
 
-        button,
-        button[class] {
-          border-color: var(--control-border) !important;
-          color: var(--text-primary) !important;
-          background-color: transparent !important;
-          box-shadow: none !important;
+        /* Keep neutral controls consistent without overriding semantic button variants. */
+        button:not([class*="bg-"]) {
+          border-color: var(--control-border);
+          color: var(--text-primary);
+          box-shadow: none;
         }
 
-        button:not(:disabled):hover,
-        button[class]:not(:disabled):hover {
-          border-color: var(--button-hover-border) !important;
-          background-color: var(--button-hover-bg) !important;
-          color: var(--text-primary) !important;
-          box-shadow: none !important;
+        button:not([class*="bg-"]):not(:disabled):hover {
+          border-color: var(--button-hover-border);
+          background-color: var(--button-hover-bg);
+          color: var(--text-primary);
         }
 
         #sidebar .nav-item {
@@ -1891,7 +1908,7 @@
       <div class="flex-1 flex flex-col min-w-0">
         <!-- Top Bar -->
         <header
-          class="min-h-16 px-3 py-2 sm:px-6 surface-card border-b border-theme flex items-center justify-between gap-2 sticky top-0 z-30 no-print"
+          class="app-header min-h-16 px-3 py-2 sm:px-6 surface-card border-b border-theme flex items-center justify-between gap-2 sticky top-0 z-30 no-print"
         >
           <div class="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <button
@@ -2179,6 +2196,9 @@
       class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/60 backdrop-blur-xs no-print"
       role="dialog"
       aria-modal="true"
+      aria-labelledby="modal-title"
+      aria-describedby="modal-body"
+      tabindex="-1"
     >
       <div
         class="surface-card rounded-xl max-w-md w-full p-6 shadow-xl border border-theme transform transition-all"
@@ -2189,6 +2209,7 @@
           </h3>
           <button
             onclick="Utils.closeModal()"
+            aria-label="Close dialog"
             class="p-1 rounded-lg hover:bg-zinc-500/10 text-muted-theme"
           >
             <i data-lucide="x" class="w-4 h-4"></i>
