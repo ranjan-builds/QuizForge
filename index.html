@@ -1113,15 +1113,26 @@
           box-shadow: none !important;
         }
 
+        /* Minimal timer: no container, border, fill, or accent colour. */
         .quiz-timer-badge,
         .multiplayer-timer-badge {
-          min-height: 3rem;
-          border: var(--neo-border-width) solid var(--border-color) !important;
-          border-radius: var(--neo-radius-control) !important;
-          background: var(--neo-yellow-soft) !important;
-          color: var(--neo-yellow-ink) !important;
+          min-height: 0 !important;
+          padding: 0 !important;
+          border: 0 !important;
+          border-radius: 0 !important;
+          background: transparent !important;
+          color: var(--text-primary) !important;
           box-shadow: none !important;
-          font-weight: 700;
+          font-weight: 600;
+        }
+        .quiz-timer-badge *,
+        .multiplayer-timer-badge *,
+        #quiz-timer-display {
+          color: inherit !important;
+        }
+        #quiz-timer-display {
+          font-variant-numeric: tabular-nums;
+          letter-spacing: 0.025em;
         }
 
         .score-sticker {
@@ -1926,122 +1937,45 @@
           <!-- Content rendered dynamically by App.renderView() -->
         </main>
 
-        <footer class="border-t border-theme no-print bg-theme">
+        <footer class="no-print border-t border-theme bg-theme" aria-label="Site footer">
           <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <!-- Main Footer -->
-            <div
-              class="py-9 sm:py-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8"
-            >
-              <!-- Brand -->
-              <div class="flex items-center gap-3">
-                <div
-                  class="w-11 h-11 rounded-xl overflow-hidden border border-emerald-500/20 shrink-0 shadow-sm"
-                >
-                  <img
-                    src="./favicons/favicon.svg"
-                    alt="QuizForge"
-                    class="w-full h-full object-cover"
-                  />
-                </div>
-                <div>
-                  <p class="text-base font-bold tracking-tight">QuizForge</p>
-                  <p class="text-xs text-muted-theme mt-1">
-                    Smarter practice. Better preparation.
-                  </p>
-                </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr] gap-9 lg:gap-14 py-10 sm:py-12">
+              <div class="max-w-sm">
+                <a href="./" onclick="event.preventDefault(); App.navigate('dashboard')" class="inline-flex items-center gap-3 group">
+                  <img src="./favicons/favicon.svg" alt="" class="w-10 h-10 rounded-xl shrink-0" />
+                  <span class="text-lg font-bold tracking-tight text-theme group-hover:text-emerald-500 transition-colors">QuizForge</span>
+                </a>
+                <p class="mt-3 text-sm leading-6 text-muted-theme">A focused space to practice, track progress, and prepare with confidence.</p>
+                <span class="mt-4 inline-flex items-center gap-2 text-xs text-muted-theme">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                  Learn consistently. Improve daily.
+                </span>
               </div>
 
-              <!-- Navigation & Social -->
-              <div
-                class="flex flex-col sm:flex-row sm:items-center gap-6 sm:gap-10"
-              >
-                <!-- Product Links -->
-                <nav
-                  class="flex flex-wrap items-center gap-x-6 gap-y-3 text-xs font-medium"
-                  aria-label="Product navigation"
-                >
-                  <button
-                    onclick="App.navigate('dashboard')"
-                    class="text-muted-theme hover:text-emerald-500 transition-colors"
-                  >
-                    Dashboard
-                  </button>
-                  <button
-                    onclick="App.navigate('history')"
-                    class="text-muted-theme hover:text-emerald-500 transition-colors"
-                  >
-                    Quiz History
-                  </button>
-                </nav>
+              <nav aria-label="Footer navigation">
+                <h2 class="text-xs font-semibold uppercase tracking-[0.14em] text-theme">Explore</h2>
+                <div class="mt-4 flex flex-col items-start gap-3 text-sm">
+                  <button onclick="App.navigate('dashboard')" class="text-muted-theme hover:text-emerald-500 transition-colors">Dashboard</button>
+                  <button onclick="App.navigate('history')" class="text-muted-theme hover:text-emerald-500 transition-colors">Quiz history</button>
+                  <button onclick="App.navigate('about')" class="text-muted-theme hover:text-emerald-500 transition-colors">About the developer</button>
+                </div>
+              </nav>
 
-                <!-- Social Links -->
-                <div class="flex items-center gap-2">
-                  <a
-                    href="https://github.com/ranjan-builds"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="GitHub"
-                    class="w-9 h-9 rounded-lg border border-theme flex items-center justify-center text-muted-theme hover:text-emerald-500 hover:border-emerald-500/40 hover:bg-emerald-500/5 transition-all"
-                  >
-                    <i data-lucide="git-branch" class="w-4 h-4"></i>
-                  </a>
-
-                  <a
-                    href="https://wa.me/916266245085"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="WhatsApp"
-                    title="Chat on WhatsApp"
-                    class="w-9 h-9 rounded-lg border border-theme flex items-center justify-center text-muted-theme hover:text-emerald-500 hover:border-emerald-500/40 hover:bg-emerald-500/5 transition-all"
-                  >
-                    <i data-lucide="message-circle" class="w-4 h-4"></i>
-                  </a>
-
-                  <a
-                    href="mailto:ranjan.sandbox@gmail.com"
-                    aria-label="Email"
-                    class="w-9 h-9 rounded-lg border border-theme flex items-center justify-center text-muted-theme hover:text-emerald-500 hover:border-emerald-500/40 hover:bg-emerald-500/5 transition-all"
-                  >
-                    <i data-lucide="mail" class="w-4 h-4"></i>
-                  </a>
-
-                  <a
-                    href="tel:+916266245085"
-                    aria-label="Phone"
-                    class="w-9 h-9 rounded-lg border border-theme flex items-center justify-center text-muted-theme hover:text-emerald-500 hover:border-emerald-500/40 hover:bg-emerald-500/5 transition-all"
-                  >
-                    <i data-lucide="phone" class="w-4 h-4"></i>
-                  </a>
+              <div>
+                <h2 class="text-xs font-semibold uppercase tracking-[0.14em] text-theme">Get in touch</h2>
+                <p class="mt-4 text-sm text-muted-theme">Questions, ideas, or feedback? Reach out.</p>
+                <div class="mt-4 flex items-center gap-2">
+                  <a href="https://github.com/ranjan-builds" target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub" class="w-9 h-9 rounded-full border border-theme inline-flex items-center justify-center text-muted-theme hover:text-emerald-500 hover:border-emerald-500/50 transition-colors"><i data-lucide="github" class="w-4 h-4"></i></a>
+                  <a href="mailto:ranjan.sandbox@gmail.com" aria-label="Email" title="Email" class="w-9 h-9 rounded-full border border-theme inline-flex items-center justify-center text-muted-theme hover:text-emerald-500 hover:border-emerald-500/50 transition-colors"><i data-lucide="mail" class="w-4 h-4"></i></a>
+                  <a href="https://wa.me/916266245085" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" title="WhatsApp" class="w-9 h-9 rounded-full border border-theme inline-flex items-center justify-center text-muted-theme hover:text-emerald-500 hover:border-emerald-500/50 transition-colors"><i data-lucide="message-circle" class="w-4 h-4"></i></a>
                 </div>
               </div>
             </div>
 
-            <!-- Bottom Bar -->
-            <div
-              class="border-t border-theme py-5 flex flex-col sm:flex-row items-center justify-between gap-3"
-            >
-              <p class="text-[11px] text-muted-theme text-center sm:text-left">
-                &copy; 2026 QuizForge. All rights reserved.
-              </p>
-
-              <a
-                href="https://github.com/ranjan-builds"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="group inline-flex items-center gap-1.5 text-[11px] text-muted-theme hover:text-emerald-500 transition-colors"
-              >
-                Crafted with
-                <i
-                  data-lucide="heart"
-                  class="w-3 h-3 text-rose-500 fill-rose-500"
-                ></i>
-                by
-                <span
-                  class="font-semibold text-theme group-hover:text-emerald-500 transition-colors"
-                >
-                  Ranjan
-                </span>
-                <i data-lucide="external-link" class="w-3 h-3 opacity-50"></i>
+            <div class="border-t border-theme py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-muted-theme">
+              <p>&copy; 2026 QuizForge. Made for curious minds.</p>
+              <a href="https://github.com/ranjan-builds" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 hover:text-emerald-500 transition-colors">
+                Crafted with <i data-lucide="heart" class="w-3 h-3 text-rose-500 fill-rose-500"></i> by <span class="font-semibold text-theme">Ranjan</span>
               </a>
             </div>
           </div>
