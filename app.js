@@ -25,7 +25,7 @@ const Utils = (() => {
 
   // Render explicit line breaks in question text while keeping HTML escaped.
   function escapeHTMLWithLineBreaks(str) {
-    return escapeHTML(str).replace(/\\\\n|\\r\\n|\\r|\\n/g, "<br>");
+    return escapeHTML(str).replace(/\\n|\r\n|\r|\n/g, "<br>");
   }
 
   function formatDuration(seconds) {
