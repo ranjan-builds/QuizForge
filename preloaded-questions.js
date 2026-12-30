@@ -318,6 +318,7 @@ const PreloadedQuestions = (() => {
     } finally {
       syncing = false;
       if (refresh) { refresh.disabled = false; refresh.classList.remove("opacity-60"); }
+      if (typeof App !== "undefined" && typeof App.updateSidebarBadges === "function") App.updateSidebarBadges();
     }
   }
   function folders() {
