@@ -23,6 +23,11 @@ const Utils = (() => {
     return escaped.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
   }
 
+  // Render explicit line breaks in question text while keeping HTML escaped.
+  function escapeHTMLWithLineBreaks(str) {
+    return escapeHTML(str).replace(/\\\\n|\\r\\n|\\r|\\n/g, "<br>");
+  }
+
   function formatDuration(seconds) {
     const s = Math.max(0, Math.floor(seconds));
     const mins = Math.floor(s / 60);
@@ -363,6 +368,7 @@ const Utils = (() => {
   return {
     generateId,
     escapeHTML,
+    escapeHTMLWithLineBreaks,
     createResultCardBlob,
     shareResultCard,
     formatDuration,
@@ -5079,7 +5085,7 @@ const App = (() => {
                         <!-- Question Text -->
                         <div class="text-base sm:text-lg font-medium leading-relaxed">
                           <span class="text-indigo-400 font-mono mr-1.5">Q${currentIndex + 1}.</span>
-                          ${Utils.escapeHTML(q.question)}
+                          ${Utils.escapeHTMLWithLineBreaks(q.question)}
                         </div>
                         ${q.type==="assertion_reason"?`<div class="rounded-xl border border-theme surface-subtle p-3 text-sm space-y-2"><p><b class="text-indigo-400">Assertion (A):</b> ${Utils.escapeHTML(q.assertion||"")}</p><p><b class="text-indigo-400">Reason (R):</b> ${Utils.escapeHTML(q.reason||"")}</p></div>`:""}
 
@@ -5564,7 +5570,7 @@ const App = (() => {
 
                       <p class="text-sm sm:text-base font-medium">
                         <span class="font-mono text-indigo-400 mr-1">Q${idx + 1}.</span>
-                        ${Utils.escapeHTML(q.question)}
+                        ${Utils.escapeHTMLWithLineBreaks(q.question)}
                       </p>
                       ${q.type==="assertion_reason"?`<div class="rounded-xl border border-theme surface-subtle p-3 text-xs space-y-2"><p><strong class="text-indigo-400">Assertion (A):</strong> ${Utils.escapeHTML(q.assertion||"")}</p><p><strong class="text-indigo-400">Reason (R):</strong> ${Utils.escapeHTML(q.reason||"")}</p></div>`:""}
 
@@ -5683,7 +5689,7 @@ const App = (() => {
       ${state.questions.map((q,i)=>`<section class="surface-card rounded-2xl p-4 space-y-3">
         <div class="flex justify-between"><b class="text-sm">Question ${i+1}</b><button onclick="App.removeManualBuilderQuestion(${i})" class="text-xs text-rose-400">Remove</button></div>
         <label class="block text-xs">Question type<select onchange="App.updateManualQuestion(${i},'type',this.value);App.renderCurrentView()" class="w-full mt-1 p-2 rounded-xl surface-subtle border border-theme">${Object.entries(kinds).map(([v,n])=>`<option value="${v}" ${(q.type||"single_select")===v?"selected":""}>${n}</option>`).join("")}</select></label>
-        <label class="block text-xs">Question text<textarea rows="2" oninput="App.updateManualQuestion(${i},'question',this.value)" class="w-full mt-1 p-2 rounded-xl surface-subtle border border-theme">${Utils.escapeHTML(q.question)}</textarea></label>
+        <label class="block text-xs">Question text<textarea rows="2" oninput="App.updateManualQuestion(${i},'question',this.value)" class="w-full mt-1 p-2 rounded-xl surface-subtle border border-theme">${Utils.escapeHTMLWithLineBreaks(q.question)}</textarea></label>
         ${q.type==="assertion_reason"?`
           <label class="block text-xs">Assertion (A)<textarea oninput="App.updateManualQuestion(${i},'assertion',this.value)" class="w-full mt-1 p-2 rounded-xl surface-subtle border border-theme">${Utils.escapeHTML(q.assertion||"")}</textarea></label>
           <label class="block text-xs">Reason (R)<textarea oninput="App.updateManualQuestion(${i},'reason',this.value)" class="w-full mt-1 p-2 rounded-xl surface-subtle border border-theme">${Utils.escapeHTML(q.reason||"")}</textarea></label>
