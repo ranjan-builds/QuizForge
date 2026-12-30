@@ -3606,7 +3606,11 @@ const Multiplayer = (() => {
     const preloadedSets = typeof PreloadedQuestions !== "undefined"
       ? PreloadedQuestions.getQuizSets()
       : [];
-    if (!preloadedSets.some((file) => file.path === hostSelectedPreloadedPath && file.aiGenerated !== true)) hostSelectedPreloadedPath = preloadedSets.find(file => file.aiGenerated !== true)?.path || "";
+    // Preserve the exact Test Series path passed by the Host button. Do not silently
+    // replace it with the first item when the catalog is still syncing or filtered.
+    if (!hostSelectedPreloadedPath) {
+      hostSelectedPreloadedPath = preloadedSets.find(file => file.aiGenerated !== true)?.path || "";
+    }
     if (!quizzes.some((quiz) => quiz.id === hostSelectedSavedQuizId)) hostSelectedSavedQuizId = quizzes[0]?.id || "";
     const isOwner = TestSeriesAccess.isOwner();
     if (!isOwner) {
