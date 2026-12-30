@@ -3821,6 +3821,7 @@ const Multiplayer = (() => {
             <span class="multiplayer-review-number">${index + 1}</span>
             <p class="flex-1 min-w-0 text-sm font-medium">${Utils.escapeHTML(question.question)}</p>
             <span class="px-2 py-1 rounded-full text-xs font-semibold ${statusClass}">${resultLabel}</span>
+            <span class="px-2 py-1 rounded-full text-[11px] font-bold border ${correct ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400" : "border-theme surface-subtle text-muted-theme"}">${correct ? "+1" : "0"} / 1 mark</span>
           </div>
           <div class="grid sm:grid-cols-2 gap-3 text-xs">
             <div class="p-3.5 rounded-lg surface-card border border-theme">
@@ -3850,7 +3851,7 @@ const Multiplayer = (() => {
         </div>
       </div>
       <section class="surface-card rounded-xl p-5 sm:p-7 text-center space-y-3"><span class="mx-auto w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center"><i data-lucide="trophy" class="w-6 h-6"></i></span><p class="text-[11px] uppercase tracking-wider text-muted-theme">Quiz complete</p><h2 class="text-2xl font-semibold">${Utils.escapeHTML(canonicalQuiz.title)}</h2><p class="text-sm text-muted-theme">The final leaderboard and answer key are now available.</p></section>
-      <section class="surface-card rounded-xl p-5 sm:p-6"><h3 class="font-semibold mb-4">Your performance</h3><div class="grid grid-cols-2 sm:grid-cols-4 gap-3"><div class="multiplayer-accent-card p-3 rounded-lg surface-subtle score-sticker"><span class="text-[11px] text-muted-theme">Score</span><strong class="multiplayer-accent-text block text-lg mt-1">${personalResult.scorePercentage}%</strong></div><div class="p-3 rounded-lg surface-subtle score-sticker score-sticker-sky"><span class="text-[11px] text-muted-theme">Accuracy</span><strong class="block text-lg text-emerald-400 mt-1">${personalResult.accuracy}%</strong></div><div class="p-3 rounded-lg surface-subtle"><span class="text-[11px] text-muted-theme">Correct</span><strong class="block text-lg mt-1">${personalResult.correctCount}/${personalResult.totalQuestions}</strong></div><div class="p-3 rounded-lg surface-subtle"><span class="text-[11px] text-muted-theme">Completion time</span><strong class="block text-lg font-mono mt-1">${completionMs === null ? "—" : Utils.formatDuration(Math.ceil(completionMs / 1000))}</strong></div></div></section>
+      <section class="surface-card rounded-xl p-5 sm:p-6"><h3 class="font-semibold mb-4">Your performance</h3><div class="grid grid-cols-2 sm:grid-cols-4 gap-3"><div class="multiplayer-accent-card p-3 rounded-lg surface-subtle score-sticker"><span class="text-[11px] text-muted-theme">Total marks</span><strong class="multiplayer-accent-text block text-lg mt-1">${personalResult.totalMarks} / ${personalResult.maxMarks}</strong><span class="text-[10px] text-muted-theme">${personalResult.scorePercentage}% score · 1 mark/question</span></div><div class="p-3 rounded-lg surface-subtle score-sticker score-sticker-sky"><span class="text-[11px] text-muted-theme">Accuracy</span><strong class="block text-lg text-emerald-400 mt-1">${personalResult.accuracy}%</strong></div><div class="p-3 rounded-lg surface-subtle"><span class="text-[11px] text-muted-theme">Correct</span><strong class="block text-lg mt-1">${personalResult.correctCount}/${personalResult.totalQuestions}</strong></div><div class="p-3 rounded-lg surface-subtle"><span class="text-[11px] text-muted-theme">Completion time</span><strong class="block text-lg font-mono mt-1">${completionMs === null ? "—" : Utils.formatDuration(Math.ceil(completionMs / 1000))}</strong></div></div></section>
       <section class="surface-card rounded-xl p-5 sm:p-6 space-y-5">
         <div><h3 class="font-semibold">Winners podium</h3><p class="text-xs text-muted-theme mt-1">Ranked by score, then correct answers. Bar lengths compare final scores.</p></div>
         <div class="grid grid-cols-3 gap-2 sm:gap-4 items-end">
@@ -4215,6 +4216,7 @@ const ResultsEngine = (() => {
       scorePercentage,
       totalTimeTaken,
       negativeMarking,
+      negativeMarkValue: negativeMarking ? Number(negativeMarkValue) || 0 : 0,
       topicStats,
       difficultyStats,
       weakTopics,
@@ -5554,7 +5556,7 @@ const App = (() => {
                       <div class="flex flex-wrap items-center justify-between gap-2">
                         <div class="flex flex-wrap items-center gap-2">
                           <span class="review-status-pill review-status-pill-${item.status}"><i data-lucide="${item.status === "correct" ? "check-circle-2" : item.status === "incorrect" ? "x-circle" : "minus-circle"}" class="w-3.5 h-3.5"></i>${item.status === "unattempted" ? "Skipped" : item.status === "correct" ? "Correct answer" : "Incorrect answer"}</span>
-                          <span class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${item.status === "correct" ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400" : item.status === "incorrect" ? "border-rose-500/30 bg-rose-500/10 text-rose-400" : "border-theme surface-subtle text-muted-theme"}">${item.status === "correct" ? "+1" : item.status === "incorrect" && attempt.negativeMarking ? "Penalty" : "0"} / 1 mark</span>
+                          <span class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${item.status === "correct" ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400" : item.status === "incorrect" ? "border-rose-500/30 bg-rose-500/10 text-rose-400" : "border-theme surface-subtle text-muted-theme"}">${item.status === "correct" ? "+1" : item.status === "incorrect" && attempt.negativeMarking ? "-" + Number(attempt.negativeMarkValue || 0).toFixed(2).replace(/0+$/,"").replace(/\\.$/,"") : "0"} / 1 mark</span>
                           <span class="text-xs text-muted-theme">${Utils.escapeHTML(q.difficulty)} • ${Utils.escapeHTML(q.topic)} • ${item.timeSpent}s</span>
                         </div>
                         <button onclick="App.bookmarkFromResult('${attempt.id}', ${idx})" class="mistake-action-chip mistake-save-chip no-print"><i data-lucide="bookmark-plus" class="w-3.5 h-3.5"></i><span>Save to Bank</span></button>
