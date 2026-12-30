@@ -4656,11 +4656,19 @@ const App = (() => {
     const savedCount = document.getElementById("nav-saved-count");
     const bankCount = document.getElementById("nav-bank-count");
     const mistakeCount = document.getElementById("nav-mistake-count");
+    const preloadedQuestionCount = document.getElementById("nav-preloaded-question-count");
     const liveBadge = document.getElementById("nav-active-badge");
     if (savedCount) savedCount.textContent = StorageService.getQuizzes().length;
     if (bankCount) bankCount.textContent = StorageService.getBank().length;
     if (mistakeCount)
       mistakeCount.textContent = StorageService.getMistakes().length;
+    if (preloadedQuestionCount) {
+      const sets = typeof PreloadedQuestions !== "undefined" ? PreloadedQuestions.getQuizSets() : [];
+      const total = sets.reduce((sum, item) => sum + (item.metadataLoaded && Number.isFinite(Number(item.questionCount)) ? Number(item.questionCount) : 0), 0);
+      preloadedQuestionCount.textContent = total.toLocaleString();
+      preloadedQuestionCount.title = `Total available questions across ${sets.length} Test Series`;
+      preloadedQuestionCount.setAttribute("aria-label", `${total} available questions`);
+    }
     if (liveBadge) {
       const hasLive = !!(
         QuizEngine.getState() || StorageService.getActiveSession()
@@ -5425,6 +5433,19 @@ const App = (() => {
                 </div>
               </div>
 
+              <!-- Clear total marks summary: every question carries one base mark. -->
+              <div class="rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                  <p class="text-xs font-semibold uppercase tracking-wider text-muted-theme">Final marks</p>
+                  <p class="text-3xl sm:text-4xl font-extrabold tracking-tight mt-1">${Number(attempt.totalMarks || 0).toFixed(2).replace(/\.00$/,"")} <span class="text-base font-semibold text-muted-theme">/ ${attempt.maxMarks || attempt.totalQuestions}</span></p>
+                  <p class="text-xs text-muted-theme mt-1">1 mark per question${attempt.negativeMarking ? " · negative marking applied to incorrect answers" : ""}</p>
+                </div>
+                <div class="sm:text-right">
+                  <p class="text-2xl font-bold text-emerald-400">${attempt.scorePercentage}%</p>
+                  <p class="text-xs text-muted-theme">Overall score</p>
+                </div>
+              </div>
+
               <!-- Key Score Metrics -->
               <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
                 <div class="p-3.5 rounded-xl surface-subtle score-sticker score-sticker-violet">
@@ -5531,8 +5552,9 @@ const App = (() => {
                   return `
                     <div class="review-question-card surface-card rounded-xl p-4 sm:p-5 space-y-3 review-status-${item.status}">
                       <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div class="flex items-center gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
                           <span class="review-status-pill review-status-pill-${item.status}"><i data-lucide="${item.status === "correct" ? "check-circle-2" : item.status === "incorrect" ? "x-circle" : "minus-circle"}" class="w-3.5 h-3.5"></i>${item.status === "unattempted" ? "Skipped" : item.status === "correct" ? "Correct answer" : "Incorrect answer"}</span>
+                          <span class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${item.status === "correct" ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400" : item.status === "incorrect" ? "border-rose-500/30 bg-rose-500/10 text-rose-400" : "border-theme surface-subtle text-muted-theme"}">${item.status === "correct" ? "+1" : item.status === "incorrect" && attempt.negativeMarking ? "Penalty" : "0"} / 1 mark</span>
                           <span class="text-xs text-muted-theme">${Utils.escapeHTML(q.difficulty)} • ${Utils.escapeHTML(q.topic)} • ${item.timeSpent}s</span>
                         </div>
                         <button onclick="App.bookmarkFromResult('${attempt.id}', ${idx})" class="mistake-action-chip mistake-save-chip no-print"><i data-lucide="bookmark-plus" class="w-3.5 h-3.5"></i><span>Save to Bank</span></button>
