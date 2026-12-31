@@ -7348,7 +7348,6 @@ const App = (() => {
     changeSavedQuizEditorType,
     addSavedQuizEditorQuestion,
     removeSavedQuizEditorQuestion,
-    formatSavedQuizJSON,
     confirmDeleteQuiz,
     exportSingleQuizJSON,
     importQuizJSON,
