@@ -1232,35 +1232,23 @@ const QuizEngine = (() => {
     StorageService.saveActiveSession(state);
   }
 
-  function setMatchingSelection(side, index) {
+  function setMatchingAnswer(leftIdx, rightIdxValue) {
     if (!state || state.isPaused) return;
     const q = state.quiz.questions[state.currentIndex];
     const pairCount = Array.isArray(q?.pairs) ? q.pairs.length : 0;
-    if (!pairCount || !Number.isInteger(index) || index < 0 || index >= pairCount) return;
-    if (side === "left") {
-      state.pendingMatchingLeftIndex = index;
-      App.renderCurrentView();
-      return;
-    }
-    if (side !== "right" || !Number.isInteger(state.pendingMatchingLeftIndex)) {
-      Utils.toast("Select an item from the left first.", "info");
-      return;
-    }
-    const leftIdx = state.pendingMatchingLeftIndex;
+    if (!pairCount) { Utils.toast("This matching question has incomplete pair data.", "warning"); return; }
     const curr = Array.isArray(state.answers[state.currentIndex])
       ? [...state.answers[state.currentIndex]]
       : new Array(pairCount).fill(null);
-    const previousRight = curr[leftIdx];
-    const occupiedLeft = curr.findIndex((value, idx) => idx !== leftIdx && Number(value) === index);
-    curr[leftIdx] = index;
-    if (occupiedLeft >= 0) curr[occupiedLeft] = previousRight ?? null;
+    curr[leftIdx] = rightIdxValue === "" ? null : Number(rightIdxValue);
     state.answers[state.currentIndex] = curr;
-    state.pendingMatchingLeftIndex = null;
-    if (state.instantFeedback && curr.every(value => value !== null && value !== undefined)) {
+    if (
+      state.instantFeedback &&
+      curr.every((value) => value !== null && value !== undefined)
+    ) {
       state.instantChecked[state.currentIndex] = true;
     }
     recordInstantMistake(state.currentIndex);
-    Utils.playSound("click");
     StorageService.saveActiveSession(state);
     App.renderCurrentView();
   }
@@ -1443,7 +1431,7 @@ const QuizEngine = (() => {
     selectSingleAnswer,
     toggleMultiAnswer,
     setFillBlankAnswer,
-    setMatchingSelection,
+    setMatchingAnswer,
     clearCurrentAnswer,
     toggleMarkForReview,
     toggleHint,
@@ -3268,30 +3256,32 @@ const Multiplayer = (() => {
       });
   }
 
-  let pendingMatchingLeftIndex = null;
-
-  function setMatchingSelection(side, index) {
+  function setMatchingAnswer(leftIndex, rightIndex) {
     const question = publicQuiz?.questions?.[gameIndex];
-    const pairCount = Array.isArray(question?.pairs) ? question.pairs.length : 0;
-    if (isSpectator || status !== "playing" || isPaused || !pairCount ||
-        !(question.type === "matching" || question.type === "match_following") ||
-        !Number.isInteger(index) || index < 0 || index >= pairCount) return;
-    if (side === "left") {
-      pendingMatchingLeftIndex = index;
-      App.renderCurrentView();
+    if (
+      isSpectator ||
+      status !== "playing" ||
+      isPaused ||
+      !question ||
+      !(question.type === "matching" || question.type === "match_following") ||
+      !Array.isArray(question.pairs) ||
+      !Number.isInteger(leftIndex) ||
+      leftIndex < 0 ||
+      leftIndex >= question.pairs.length
+    )
       return;
-    }
-    if (side !== "right" || !Number.isInteger(pendingMatchingLeftIndex)) {
-      Utils.toast("Select an item from the left first.", "info");
+    const current = Array.isArray(answers[gameIndex])
+      ? [...answers[gameIndex]]
+      : new Array(question.pairs.length).fill(null);
+    const rightValue = rightIndex === "" ? null : Number(rightIndex);
+    if (
+      rightValue !== null &&
+      (!Number.isInteger(rightValue) ||
+        rightValue < 0 ||
+        rightValue >= question.pairs.length)
+    )
       return;
-    }
-    const leftIndex = pendingMatchingLeftIndex;
-    const current = Array.isArray(answers[gameIndex]) ? [...answers[gameIndex]] : new Array(pairCount).fill(null);
-    const previousRight = current[leftIndex];
-    const occupiedLeft = current.findIndex((value, idx) => idx !== leftIndex && Number(value) === index);
-    current[leftIndex] = index;
-    if (occupiedLeft >= 0) current[occupiedLeft] = previousRight ?? null;
-    pendingMatchingLeftIndex = null;
+    current[leftIndex] = rightValue;
     setAnswer(gameIndex, current);
   }
 
@@ -3430,22 +3420,359 @@ const Multiplayer = (() => {
     if (question.type === "matching" || question.type === "match_following") {
       const pairs = Array.isArray(question.pairs) ? question.pairs : [];
       const storedRight = Array.isArray(question.shuffledRight) ? question.shuffledRight : [];
+      const rightOptions = storedRight.length === pairs.length && storedRight.every(item => item !== undefined && item !== null && String(optionText(item)).trim())
+        ? storedRight : pairs.map(pair => pair?.right ?? "");
+      const mapping = Array.isArray(question.correctMapping) ? question.correctMapping : pairs.map((_, idx) => idx);
+      return pairs.map((pair, idx) => {
+        const right = rightOptions[Number(mapping[idx])] ?? pair?.right ?? "Answer unavailable";
+        return String(pair?.left ?? "") + " → " + String(optionText(right));
+      }).join(" · ");
+    }
+    return "Answer";
+  }
+
+  function hasResponse(question, answer) {
+    if (answer === null || answer === undefined) return false;
+    if (Array.isArray(answer))
+      return answer.some((value) => value !== null && value !== undefined);
+    if (typeof answer === "string") return answer.trim().length > 0;
+    return true;
+  }
+
+  function responseLabel(question, answer) {
+    // Results can contain legacy, partially saved, or multiplayer answer shapes.
+    // Normalize every collection before indexing so one malformed response cannot
+    // prevent the entire results screen from rendering.
+    if (!question || typeof question !== "object") return "Answer unavailable";
+    if (!hasResponse(question, answer)) return "Not answered";
+    const options = Array.isArray(question.options) ? question.options : [];
+    const optionText = value => {
+      if (typeof value === "string" || typeof value === "number") return String(value);
+      if (!value || typeof value !== "object") return "";
+      return String(value.label ?? value.text ?? value.value ?? "");
+    };
+    if (question.type === "single_select" || question.type === "true_false" || question.type === "assertion_reason") {
+      const selectedIndex = Number(answer);
+      return Number.isInteger(selectedIndex) && selectedIndex >= 0
+        ? optionText(options[selectedIndex]) || "Invalid response"
+        : "Invalid response";
+    }
+    if (question.type === "multi_select") {
+      const selected = Array.isArray(answer) ? answer : [];
+      return selected.map(value => {
+        const index = Number(value);
+        return Number.isInteger(index) && index >= 0 ? optionText(options[index]) : "";
+      }).filter(Boolean).join(", ") || "Invalid response";
+    }
+    if (question.type === "fill_blank") return String(answer);
+    if (question.type === "matching" || question.type === "match_following") {
+      const pairs = Array.isArray(question.pairs) ? question.pairs : [];
+      const storedRight = Array.isArray(question.shuffledRight) ? question.shuffledRight : [];
+      const rightOptions = storedRight.length === pairs.length && storedRight.every(item => item !== null && item !== undefined && optionText(item).trim())
+        ? storedRight : pairs.map(pair => pair && typeof pair === "object" ? pair.right ?? "" : "");
+      const selected = Array.isArray(answer) ? answer : [];
+      return pairs.map((pair, index) => {
+        const rawIndex = selected[index];
+        const rightIndex = rawIndex === null || rawIndex === undefined || rawIndex === "" ? -1 : Number(rawIndex);
+        const right = Number.isInteger(rightIndex) && rightIndex >= 0 ? rightOptions[rightIndex] : null;
+        const left = pair && typeof pair === "object" ? pair.left ?? "" : "";
+        return String(left) + " → " + (optionText(right).trim() || "No match");
+      }).join(" · ");
+    }
+    return Array.isArray(answer) ? answer.map(String).join(", ") : String(answer);
+  }
+
+  function renderLeaderboard(final = false) {
+    const rows = final ? leaderboard : progressLeaderboardForView();
+    if (!rows.length)
+      return `<p class="text-xs text-muted-theme text-center py-4">Waiting for players to join…</p>`;
+    const fastest = final
+      ? rows
+          .filter((player) => Number.isFinite(player.completionMs))
+          .sort((a, b) => a.completionMs - b.completionMs)[0]
+      : null;
+    return `<div class="live-leaderboard-list space-y-2.5">${rows
+      .map((player, index) => {
+        const displayName = String(player.name || "").trim() || (player.isHost ? "Host" : "Player");
+        const statusLabels = [
+          final && fastest?.id === player.id ? '<span class="leaderboard-tag leaderboard-tag-fast">⚡ Fastest</span>' : "",
+          !final && player.isHost ? '<span class="leaderboard-tag leaderboard-tag-host">HOST</span>' : "",
+          !final && player.isSpectator ? '<span class="leaderboard-tag leaderboard-tag-spectator">Spectator</span>' : "",
+
+
+          !final && role === "host" && roomQuizReference && !player.isHost && !player.isSpectator
+            ? (player.isReady ? '<span class="leaderboard-tag leaderboard-tag-ready">Quiz loaded</span>' : '<span class="leaderboard-tag leaderboard-tag-waiting">Loading quiz</span>') : "",
+          !final && player.isComplete ? '<span class="leaderboard-tag leaderboard-tag-ready">Complete</span>' : "",
+          !final && !player.connected ? '<span class="leaderboard-tag leaderboard-tag-waiting">Offline</span>' : "",
+        ].filter(Boolean).join("");
+        const removeButton = !final && role === "host" && (status === "lobby" || status === "playing") && !player.isHost
+          ? `<button onclick="Multiplayer.removePlayer('${player.id}')" class="leaderboard-remove">Remove</button>`
+          : "";
+        const metric = final
+          ? `<strong class="leaderboard-score">${player.score}% <span>score</span> <span class="leaderboard-metric-divider">·</span> ${player.accuracy}% <span>accuracy</span></strong><span class="leaderboard-detail">${player.correct} correct · ${player.incorrect} incorrect · ${player.unattempted} skipped · ${Number.isFinite(player.completionMs) ? Utils.formatDuration(Math.ceil(player.completionMs / 1000)) : "No completion time"}</span>`
+          : player.isSpectator
+            ? '<span class="leaderboard-progress-label">Watching live</span>'
+            : `<span class="leaderboard-progress-label">${player.answered || 0}/${publicQuiz?.questions.length || canonicalQuiz?.questions.length || 0} answered</span>${status === "playing" ? `<div class="leaderboard-progress-track"><div class="leaderboard-progress-fill" style="width:${Math.round((player.rankProgress || 0)*100)}%"></div></div>` : ""}`;
+        return `
+          <article class="leaderboard-player-card ${final && index === 0 ? "leaderboard-winner" : ""}">
+            <div class="leaderboard-player-top">
+              <span class="leaderboard-rank ${final && index === 0 ? "leaderboard-rank-first" : ""}">${final ? player.rank : index + 1}</span>
+              <div class="leaderboard-player-identity">
+                <span class="leaderboard-player-name">${Utils.escapeHTML(displayName)}</span>
+                <div class="leaderboard-player-tags">${statusLabels}${removeButton}</div>
+              </div>
+            </div>
+            <div class="leaderboard-player-stats">${metric}</div>
+          </article>`;
+      })
+      .join("")}</div>`;
+  }
+
+  function progressLeaderboardForView() {
+    return role === "host" ? progressLeaderboard() : leaderboard;
+  }
+
+  function networkStatusLabel() {
+    if (navigator.onLine === false) return "Offline";
+    return ({
+      connected: "Connected",
+      connecting: role === "host" ? "Starting room" : "Connecting",
+      "waiting-host": "Finding host",
+      handshaking: "Syncing quiz",
+      reconnecting: "Reconnecting",
+      failed: "Connection issue",
+    })[networkState] || "Connecting";
+  }
+
+  function networkStatusMessage() {
+    if (navigator.onLine === false) return "You’re offline. Keep this page open; QuizForge will reconnect when you’re back online.";
+    if (networkState === "connecting") return role === "host" ? "Connecting to the room service…" : "Connecting to the host…";
+    if (networkState === "waiting-host") return "The host may still be starting the room. We’ll keep looking for it.";
+    if (networkState === "handshaking") return "Connected. Syncing the quiz and room progress…";
+    if (networkState === "reconnecting") return "Connection interrupted. Reconnecting automatically…";
+    if (networkState === "failed") return "The room could not sync. Check your connection, then try again.";
+    return role === "host" ? "Room is live. Share the code or invite link with your players." : "You’re in. Waiting for the host to start the quiz.";
+  }
+
+  function renderNetworkStatus(showRetry = false) {
+    const tone = networkState === "connected" && navigator.onLine !== false
+      ? "connected"
+      : networkState === "failed" || navigator.onLine === false
+        ? "issue"
+        : "pending";
+    const canRetry = showRetry && role && !["connected", "connecting", "handshaking"].includes(networkState);
+    return `<span class="multiplayer-network-status multiplayer-network-status-${tone}" role="status" aria-live="polite"><span class="multiplayer-network-dot" aria-hidden="true"></span>${networkStatusLabel()}</span>${canRetry ? `<button type="button" onclick="Multiplayer.retryConnection()" class="multiplayer-retry-button">Retry now</button>` : ""}`;
+  }
+
+  function renderView() {
+    if (status === "playing" && publicQuiz) return `${renderGame()}${renderGuestRematchDialog()}`;
+    if (status === "ended" && canonicalQuiz)
+      return `${renderResults()}${renderRematchDialog()}${renderGuestRematchDialog()}`;
+    if (role && status === "closed") {
+      return `<div class="multiplayer-view max-w-xl mx-auto surface-card rounded-xl p-8 text-center space-y-4">
+        <i data-lucide="wifi-off" class="w-8 h-8 text-rose-400 mx-auto"></i>
+        <h2 class="text-lg font-semibold">Room has ended</h2>
+        <p class="text-sm text-muted-theme">The host closed this room or disconnected.</p>
+        <button onclick="Multiplayer.leaveRoom()" class="px-4 py-2.5 rounded-lg text-xs font-medium bg-indigo-600 text-white">Back to Multiplayer</button>
+      </div>`;
+    }
+    if (role && (status === "lobby" || status === "connecting")) {
+      return `<div class="multiplayer-view max-w-3xl mx-auto space-y-5">
+        <div class="surface-card rounded-xl p-5 sm:p-7 space-y-5">
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p class="text-[11px] uppercase tracking-wider text-muted-theme">Room ${role === "host" ? "created" : "joining"}</p>
+              <h2 class="font-mono text-3xl sm:text-4xl font-semibold tracking-[0.18em] mt-1">${Utils.escapeHTML(roomCode)}</h2>
+              <p class="text-xs text-muted-theme mt-2" role="status" aria-live="polite">${networkStatusMessage()}</p>
+              <div class="multiplayer-room-connection">${renderNetworkStatus(true)}</div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              ${role === "host" ? `<button onclick="Multiplayer.copyRoomCode()" class="px-3 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5"><i data-lucide="copy" class="w-3.5 h-3.5"></i>Copy Code</button><button onclick="Multiplayer.copyInvite()" class="px-3 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5"><i data-lucide="link-2" class="w-3.5 h-3.5"></i>Copy Link</button><button onclick="Multiplayer.shareInvite()" class="px-3 py-2 rounded-lg text-xs font-medium bg-indigo-600 text-white hover:bg-indigo-500 inline-flex items-center gap-1.5"><i data-lucide="share-2" class="w-3.5 h-3.5"></i>Share</button>` : ""}
+              <button onclick="Multiplayer.leaveRoom()" class="px-3.5 py-2 rounded-lg text-xs font-medium border border-theme hover:bg-zinc-500/10">Leave</button>
+            </div>
+          </div>
+          <div class="p-4 rounded-lg surface-subtle flex flex-wrap items-center justify-between gap-3">
+
+            <div><p class="text-sm font-medium">${Utils.escapeHTML(canonicalQuiz?.title || publicQuiz?.title || "Quiz room")}</p><p class="text-xs text-muted-theme mt-1">${role === "host" ? `${canonicalQuiz?.questions.length || 0} questions · ${playerName}` : `${playerName}${isSpectator ? " · Spectator" : ""}`}</p></div>
+            ${role === "host" ? `<div class="flex gap-2"><button onclick="Multiplayer.toggleRoomLock()" class="px-3 py-2 rounded-lg text-xs border border-theme">${roomLocked ? "Unlock Room" : "Lock Room"}</button><button onclick="Multiplayer.startQuiz()" ${networkState !== "connected" ? "disabled" : ""} class="px-4 py-2.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50">Start Quiz</button></div>` : isSpectator ? `<span class="text-xs text-amber-400">Spectator · Watching only</span>` : `<span class="text-xs font-medium ${networkState === "connected" ? "text-emerald-500" : "text-amber-500"}">${networkState === "connected" ? "Connected to room" : "Connecting to room…"}</span>`}
+          </div>
+          <section><div class="flex items-center justify-between mb-3"><h3 class="text-xs font-semibold uppercase tracking-wider text-muted-theme">Players</h3><span class="text-xs text-muted-theme">${progressLeaderboardForView().length} joined</span></div>${renderLeaderboard()}</section>
+          ${role === "host" ? '<p class="text-[11px] text-muted-theme">The quiz starts with a synchronized timer. Scores and correct answers stay hidden until the room ends.</p>' : ""}
+        </div>
+      </div>`;
+    }
+
+    const quizzes = StorageService.getQuizzes();
+    const preloadedSets = typeof PreloadedQuestions !== "undefined"
+      ? PreloadedQuestions.getQuizSets()
+      : [];
+    // Preserve the exact Test Series path passed by the Host button. Do not silently
+    // replace it with the first item when the catalog is still syncing or filtered.
+    if (!hostSelectedPreloadedPath) {
+      hostSelectedPreloadedPath = preloadedSets.find(file => file.aiGenerated !== true)?.path || "";
+    }
+    if (!quizzes.some((quiz) => quiz.id === hostSelectedSavedQuizId)) hostSelectedSavedQuizId = quizzes[0]?.id || "";
+    const isOwner = TestSeriesAccess.isOwner();
+    if (!isOwner) {
+      hostQuizMode = "saved";
+      if (hostSetupStep > 2) hostSetupStep = 1;
+    } else if (hostQuizMode !== "random" && hostQuizMode !== "preloaded") {
+      hostQuizMode = "preloaded";
+    }
+    if (TestSeriesAccess.isOwner() && !preloadedCatalogSyncStarted && typeof PreloadedQuestions !== "undefined") {
+      preloadedCatalogSyncStarted = true;
+      PreloadedQuestions.sync().then(() => {
+        if (App.getCurrentRoute() === "multiplayer") App.renderCurrentView();
+      }).catch(() => {});
+    }
+    if (!quizzes.length && isOwner) hostQuizMode = "preloaded";
+    const showPreloadedQuiz = hostQuizMode === "preloaded" && TestSeriesAccess.isOwner();
+    const hostStepCount = 2;
+    const quizSelectionStep = 1;
+    const hostReviewStep = 2;
+    const queryCode = (new URLSearchParams(window.location.search).get("room") || "")
+      .toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+    return `<div class="multiplayer-view multiplayer-entry-view max-w-6xl mx-auto space-y-6">
+      <header class="multiplayer-entry-hero">
+        <span class="px-2.5 py-1 rounded-full bg-indigo-500/10 text-indigo-400 text-[11px] font-semibold uppercase tracking-wider">Live rooms</span>
+        <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight mt-3">Challenge your friends</h2>
+        <p class="text-sm text-muted-theme mt-2 max-w-2xl">Join with a room code or host a quiz of your own. Answers stay private while everyone plays.</p>
+      </header>
+      <div class="multiplayer-entry-grid">
+        <section class="multiplayer-entry-card surface-card rounded-2xl p-5 sm:p-6 space-y-5" aria-labelledby="multiplayer-join-title">
+          <div class="multiplayer-entry-card-heading">
+            <span class="w-11 h-11 rounded-xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center shrink-0"><i data-lucide="door-open" class="w-5 h-5"></i></span>
+            <div class="min-w-0"><p class="multiplayer-entry-kicker">Join a game</p><h3 id="multiplayer-join-title" class="text-lg font-semibold">Enter room code</h3><p class="text-xs text-muted-theme mt-1">Use the 6-character code your host shared.</p></div>
+          </div>
+          <form onsubmit="event.preventDefault(); Multiplayer.joinRoom(document.getElementById('multiplayer-room-code').value, document.getElementById('multiplayer-join-name').value, document.getElementById('multiplayer-join-spectator').checked)" class="space-y-4">
+            <div>
+              <div class="flex items-center justify-between mb-2"><label for="multiplayer-room-code" class="text-xs font-semibold text-muted-theme">Room code</label><span class="text-[10px] text-muted-theme">6 letters or numbers</span></div>
+              <input id="multiplayer-room-code" name="roomCode" type="text" maxlength="24" required pattern="[A-Za-z0-9]{6}" title="Enter a 6-character room code." aria-invalid="false" value="${Utils.escapeHTML(queryCode)}" placeholder="ABC123" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6); document.getElementById('room-code-count').textContent=this.value.length+'/6'; this.setAttribute('aria-invalid','false')" aria-describedby="multiplayer-room-code-help" class="multiplayer-room-code-input w-full px-4 py-4 rounded-xl surface-subtle border-2 border-indigo-500/35 focus:border-indigo-500 focus:outline-none font-mono text-2xl sm:text-3xl text-center font-bold tracking-[0.32em] uppercase placeholder:text-zinc-600" />
+              <div class="flex justify-between mt-2"><p id="multiplayer-room-code-help" class="text-[11px] text-muted-theme">Ask your host for the room code.</p><span id="room-code-count" class="text-[10px] tabular-nums text-muted-theme">${queryCode.length}/6</span></div>
+            </div>
+            <label for="multiplayer-join-name" class="block text-xs font-medium text-muted-theme">Display name<input id="multiplayer-join-name" name="playerName" type="text" maxlength="40" required value="${Utils.escapeHTML(getSavedPlayerName())}" placeholder="How should others see you?" autocomplete="name" class="mt-1.5 w-full px-3.5 py-3 rounded-xl surface-subtle border border-theme focus:border-indigo-500 focus:outline-none text-sm" /></label>
+            <label class="multiplayer-spectator-option flex items-center gap-2.5 p-3 rounded-xl border border-theme surface-subtle text-xs text-muted-theme"><input id="multiplayer-join-spectator" type="checkbox" class="w-4 h-4 accent-indigo-500" /><span><strong class="block text-current">Join as spectator</strong><span class="text-[11px]">Watch the quiz without answering.</span></span></label>
+            <button type="submit" class="multiplayer-join-submit w-full px-4 py-3.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 active:scale-[.99] text-white inline-flex items-center justify-center gap-2 transition-all shadow-lg shadow-indigo-600/15"><i data-lucide="log-in" class="w-4 h-4"></i>Join room</button>
+          </form>
+          <div class="multiplayer-entry-footnote flex items-center gap-2 text-[10px] text-muted-theme"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-500"></i>Your answers stay private until the quiz ends.</div>
+        </section>
+        <section class="multiplayer-entry-card multiplayer-host-card surface-card rounded-2xl p-5 sm:p-6 space-y-5" aria-labelledby="multiplayer-host-title">
+          <div class="flex items-center justify-between gap-3">
+            <div class="multiplayer-entry-card-heading"><span class="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center shrink-0"><i data-lucide="radio-tower" class="w-5 h-5"></i></span><div><p class="multiplayer-entry-kicker multiplayer-host-kicker">Create a game</p><h3 id="multiplayer-host-title" class="text-lg font-semibold">Host a quiz</h3><p class="text-xs text-muted-theme mt-1">${isOwner ? "Pick a quiz and invite your friends." : "Choose one of your saved quizzes to host."}</p></div></div>
+            <span class="multiplayer-host-step-count">STEP ${hostSetupStep} OF ${hostStepCount}</span>
+          </div>
+          <div class="multiplayer-setup-progress-track grid gap-2" style="grid-template-columns: repeat(${hostStepCount}, minmax(0, 1fr))" role="progressbar" aria-label="Host setup progress" aria-valuemin="1" aria-valuemax="${hostStepCount}" aria-valuenow="${hostSetupStep}">
+            ${Array.from({ length: hostStepCount }, (_, index) => '<div aria-hidden="true" class="multiplayer-setup-progress ' + (hostSetupStep >= index + 1 ? 'is-active' : '') + '"></div>').join("")}
+          </div>
+          ${hostSetupStep === quizSelectionStep ? `
+            <div class="space-y-3"><div><p class="text-sm font-semibold">1. Choose quiz type</p><p class="text-xs text-muted-theme mt-1">Pick a Test Series or one of your saved quizzes.</p></div>
+              ${isOwner ? `<div class="grid grid-cols-2 gap-2"><button type="button" onclick="Multiplayer.setHostQuizMode('preloaded')" class="px-3 py-2.5 rounded-xl text-xs font-semibold border ${showPreloadedQuiz ? 'border-indigo-500 bg-indigo-500/10 text-indigo-400' : 'border-theme'}">Test Series</button><button type="button" onclick="Multiplayer.setHostQuizMode('saved')" class="px-3 py-2.5 rounded-xl text-xs font-semibold border ${!showPreloadedQuiz ? 'border-indigo-500 bg-indigo-500/10 text-indigo-400' : 'border-theme'}">Saved Quizzes</button></div>` : ''}
+              ${showPreloadedQuiz ? renderHostQuizPicker(preloadedSets, "preloaded") : quizzes.length ? renderHostQuizPicker(quizzes, "saved") : '<div class="multiplayer-host-empty"><i data-lucide="library" class="w-5 h-5"></i><p>No quizzes available.</p></div>'}
+              ${showPreloadedQuiz ? '<p class="text-[11px] text-emerald-400">Your private Test Series is shared only after you create the room.</p>' : ''}
+            </div>
+          ` : `
+            <div class="space-y-4"><div><p class="text-sm font-semibold">${hostReviewStep}. Review and create your room</p><p class="text-xs text-muted-theme mt-1">Confirm your quiz and enter the name players will see.</p></div>
+              <div class="p-4 rounded-xl surface-subtle border border-emerald-500/20"><p class="text-[10px] uppercase tracking-wider text-muted-theme">Selected quiz</p><p class="text-sm font-semibold mt-1">${Utils.escapeHTML((showPreloadedQuiz ? preloadedSets.find(x => x.path === hostSelectedPreloadedPath)?.name : quizzes.find(x => x.id === hostSelectedSavedQuizId)?.title) || "No quiz selected")}</p><p class="text-[11px] text-muted-theme mt-1">${showPreloadedQuiz ? "Test Series" : "Saved Quiz"}</p></div>
+              <label class="block text-xs font-medium text-muted-theme">Your display name<input id="multiplayer-host-name" type="text" maxlength="40" required value="${Utils.escapeHTML(hostNameDraft || getSavedPlayerName())}" oninput="Multiplayer.updateHostName(this.value)" placeholder="e.g. Ranjan" class="mt-1.5 w-full px-3.5 py-3 rounded-xl surface-subtle border border-theme text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40" /></label>
+              <p class="text-[11px] text-muted-theme">After creating the room, share its code or invite link with your friends.</p>
+            </div>
+          `}
+          <div class="multiplayer-host-step-actions ${hostSetupStep === 1 ? "is-first-step" : ""} flex items-center justify-between gap-2 pt-3 border-t border-theme">
+            ${hostSetupStep > 1 ? `<button type="button" onclick="Multiplayer.setHostSetupStep(${hostSetupStep - 1})" class="px-4 py-2.5 rounded-xl text-xs font-semibold border border-theme">Back</button>` : ""}
+            ${hostSetupStep < hostStepCount ? '<button type="button" onclick="Multiplayer.setHostSetupStep(' + (hostSetupStep + 1) + ')" ' + (!isOwner && !quizzes.length ? "disabled" : "") + ' class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-40">Continue <span aria-hidden="true">→</span></button>' :
+              '<button id="multiplayer-create-room" onclick="Multiplayer.createSelectedRoom()" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Create Room</button>'}
+          </div>
+        </section>
+      </div>
+      <p class="multiplayer-entry-network-note">Rooms use PeerJS signaling and direct WebRTC connections. Reconnection is automatic; TURN relay is not bundled, so restrictive firewalls or carrier-grade NAT may require a network that provides it.</p>
+    </div>`;
+  }
+
+  function renderGame() {
+    const quiz = publicQuiz;
+    const question = quiz.questions[gameIndex];
+    const answer = answers[gameIndex];
+    const answeredCount = countAnswered(answers, quiz.questions.length);
+    return `<div class="multiplayer-view max-w-6xl mx-auto space-y-4">
+      <div class="multiplayer-game-header surface-card rounded-xl p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div class="min-w-0 w-full sm:flex-1"><div class="flex flex-wrap items-center gap-2"><span class="multiplayer-accent-badge px-2 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wide">${Utils.escapeHTML(quiz.subject || "Quiz")}</span><span class="text-[10px] text-muted-theme rounded-full surface-subtle px-2 py-1">Question ${gameIndex + 1}/${quiz.questions.length}</span></div><h2 class="text-base sm:text-lg font-bold leading-snug mt-2 whitespace-normal break-words">${Utils.escapeHTML(quiz.title)}</h2><p class="text-[11px] sm:text-xs text-muted-theme mt-1">${answeredCount} answered by you</p></div>
+        <div class="w-full sm:w-auto flex flex-wrap items-center justify-between sm:justify-end gap-2"><button type="button" onclick="App.toggleFullscreen()" class="px-3 py-2 rounded-lg border border-theme hover:bg-zinc-500/10 inline-flex items-center gap-1.5 text-xs font-medium" title="Toggle Focus Mode" aria-label="Toggle Focus Mode"><i data-lucide="maximize-2" class="w-4 h-4"></i><span>Focus Mode</span></button><div class="multiplayer-timer-badge flex items-center gap-2 px-3 py-2 rounded-lg surface-subtle font-mono text-sm"><i data-lucide="timer" class="multiplayer-accent-text w-4 h-4"></i><span id="multiplayer-timer">${Utils.formatDuration(Math.max(0, Math.ceil((deadlineAt - Date.now()) / 1000)))}</span></div>${renderNetworkStatus(true)}</div>
+      </div>
+      <div class="quiz-progress-track" role="progressbar" aria-label="Quiz progress" aria-valuemin="0" aria-valuemax="${quiz.questions.length}" aria-valuenow="${gameIndex + 1}"><div class="quiz-progress-fill" style="width:${Math.round(((gameIndex + 1) / quiz.questions.length) * 100)}%"></div></div>
+      <div class="flex flex-wrap items-start gap-2 min-h-0" aria-live="polite" aria-label="Player reactions">${reactionFeed.map((reaction) => `<div class="qf-reaction-pop inline-flex items-center gap-2.5 px-3 py-2 mr-1 rounded-2xl surface-card border border-theme shadow-sm text-sm"><span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-indigo-500/10 text-2xl" aria-hidden="true">${reaction.emoji}</span><span class="min-w-0"><span class="block text-[10px] uppercase tracking-wide text-muted-theme">Reaction</span><span class="block font-semibold truncate max-w-[150px]">${Utils.escapeHTML(reaction.name)}</span></span></div>`).join("")}</div>
+      ${role === "host" ? `<div class="flex flex-wrap gap-2"><button onclick="Multiplayer.${isPaused ? "resumeQuiz" : "pauseQuiz"}()" class="px-3 py-2 rounded-lg text-xs border border-theme">${isPaused ? "Resume Quiz" : "Pause Quiz"}</button><button onclick="Multiplayer.confirmEndQuiz()" class="px-3 py-2 rounded-lg text-xs border border-rose-500/40 text-rose-400">End Quiz</button></div>` : ""}
+      <div class="multiplayer-game-layout">
+        <section class="multiplayer-game-main surface-card rounded-xl p-5 sm:p-7 space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-2"><span class="px-2 py-1 rounded surface-subtle text-[11px] uppercase font-mono">${Utils.escapeHTML(question.type.replace("_", " "))}</span><span class="text-xs text-muted-theme">${Utils.escapeHTML(question.topic || "")}</span></div>
+          <h3 class="multiplayer-question-text text-base sm:text-lg font-medium leading-relaxed"><span class="multiplayer-accent-text font-mono mr-2">Q${gameIndex + 1}.</span>${Utils.escapeHTMLWithLineBreaks(question.question)}</h3>
+          ${question.type==="assertion_reason"?`<div class="rounded-xl border border-theme surface-subtle p-3 text-sm space-y-2"><p><b class="text-indigo-400">Assertion (A):</b> ${Utils.escapeHTML(question.assertion||"")}</p><p><b class="text-indigo-400">Reason (R):</b> ${Utils.escapeHTML(question.reason||"")}</p></div>`:""}
+          <div class="space-y-2.5">${isSpectator ? '<p class="p-4 rounded-xl surface-subtle text-center text-sm text-muted-theme">Spectator mode — answers are hidden.</p>' : isPaused ? '<p class="p-4 rounded-xl surface-subtle text-center text-sm text-muted-theme" role="status">Answering is paused until the quiz resumes.</p>' : renderGameControls(question, answer)}</div>
+          <div class="multiplayer-action-row pt-4 border-t border-theme" role="group" aria-label="Question navigation"><button type="button" aria-label="Previous question" onclick="Multiplayer.goToQuestion(${gameIndex - 1})" ${gameIndex === 0 ? "disabled" : ""} class="px-3.5 py-2 rounded-lg text-xs border border-theme disabled:opacity-40">Previous</button>${gameIndex === quiz.questions.length - 1 ? (role === "host" ? `<button type="button" onclick="Multiplayer.finishQuiz()" class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">End Quiz</button>` : `<span class="px-3.5 py-2 rounded-lg text-xs text-muted-theme">Waiting for host to end quiz</span>`) : `<button type="button" aria-label="Next question" onclick="Multiplayer.goToQuestion(${gameIndex + 1})" class="multiplayer-accent-button px-3.5 py-2 rounded-lg text-xs">Next</button>`}</div>
+        </section>
+        <aside class="multiplayer-game-side surface-card rounded-xl p-4 sm:p-5 space-y-4 h-fit" aria-label="Live quiz tools">
+          <div>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-muted-theme">Live leaderboard</h3>
+            <p class="text-[11px] text-muted-theme mt-1">Progress only — scores unlock at the end.</p>
+          </div>
+          ${renderLeaderboard()}
+          <div class="pt-3 border-t border-theme">
+            <p class="text-[11px] font-medium text-muted-theme mb-2">Send a reaction</p>
+            <div class="flex items-center gap-2">${REACTIONS.map((emoji) => `<button type="button" onclick="Multiplayer.sendReaction('${emoji}')" aria-label="Send reaction ${emoji}" title="Send reaction" class="w-9 h-9 rounded-lg border border-theme hover:bg-zinc-500/10 text-lg">${emoji}</button>`).join("")}</div>
+          </div>
+          <button type="button" onclick="Multiplayer.toggleQuestionGrid()" aria-expanded="${showQuestionGrid}" aria-controls="multiplayer-question-nav" class="multiplayer-question-grid-toggle w-full px-3 py-2 rounded-lg border border-theme text-xs sm:hidden">${showQuestionGrid ? "Hide question navigator" : "Show question navigator"}</button>
+          <div id="multiplayer-question-nav" class="multiplayer-question-nav ${showQuestionGrid ? "grid" : "hidden"} sm:grid pt-3 border-t border-theme" aria-label="Question navigator">
+            ${quiz.questions.map((_, index) => {
+              const isCurrent = index === gameIndex;
+              const isAnswered =
+                countAnswered({ 0: answers[index] }, 1) > 0;
+              const stateClass = isCurrent
+                ? "is-current"
+                : isAnswered
+                  ? "is-answered"
+                  : visitedQuestions[index]
+                    ? "is-visited"
+                    : "is-unvisited";
+              return `<button type="button" aria-label="Go to question ${index + 1}" ${isCurrent ? 'aria-current="step"' : ""} onclick="Multiplayer.goToQuestion(${index})" class="h-8 rounded-lg border text-xs font-mono multiplayer-question-nav-item ${stateClass}">${index + 1}</button>`;
+            }).join("")}
+          </div>
+        </aside>
+      </div>
+    </div>`;
+  }
+
+  function renderGameControls(question, answer) {
+    if (question.type === "single_select" || question.type === "true_false" || question.type === "assertion_reason") {
+      const options = Array.isArray(question.options) ? question.options : [];
+      if (!options.length) return '<p class="text-sm text-rose-400">This question is missing its answer options.</p>';
+      return options.map((option, index) => {
+        const label = typeof option === "string" ? option : (option?.label ?? option?.text ?? option?.value ?? "");
+        const selected = Number(answer) === index;
+        return `<button type="button" onclick="Multiplayer.setSingleAnswer(${index})" class="multiplayer-answer-option w-full text-left p-3.5 rounded-xl border flex items-center gap-3 ${selected ? "is-selected" : "surface-subtle"}"><span class="multiplayer-answer-marker w-7 h-7 rounded-lg flex items-center justify-center text-xs font-mono ${selected ? "is-selected" : "border border-theme text-muted-theme"}">${String.fromCharCode(65 + index)}</span><span class="text-sm">${Utils.escapeHTML(label)}</span></button>`;
+      }).join("");
+    }
+    if (question.type === "multi_select") {
+      const options = Array.isArray(question.options) ? question.options : [];
+      if (!options.length) return '<p class="text-sm text-rose-400">This question is missing its answer options.</p>';
+      const selected = Array.isArray(answer) ? answer : [];
+      return `<p class="text-xs text-muted-theme">Select all that apply</p>${options.map((option, index) => {
+        const label = typeof option === "string" ? option : (option?.label ?? option?.text ?? option?.value ?? "");
+        const isSelected = selected.includes(index);
+        return `<button type="button" onclick="Multiplayer.toggleMultiAnswer(${index})" class="multiplayer-answer-option w-full text-left p-3.5 rounded-xl border flex items-center gap-3 ${isSelected ? "is-selected" : "surface-subtle"}"><span class="multiplayer-answer-marker w-5 h-5 rounded border flex items-center justify-center ${isSelected ? "is-selected" : "border-theme"}">${isSelected ? "✓" : ""}</span><span class="text-sm">${Utils.escapeHTML(label)}</span></button>`;
+      }).join("")}`;
+    }
+    if (question.type === "fill_blank") {
+      return `<label class="block text-xs text-muted-theme">Your answer<input type="text" value="${Utils.escapeHTML(answer || "")}" oninput="Multiplayer.setTextAnswer(this.value)" placeholder="Type your answer…" class="mt-2 w-full px-4 py-3 rounded-xl surface-subtle border border-theme text-sm" /></label>`;
+    }
+    if (question.type === "matching" || question.type === "match_following") {
+      const pairs = Array.isArray(question.pairs) ? question.pairs : [];
+      const storedRight = Array.isArray(question.shuffledRight) ? question.shuffledRight : [];
+      const usableStoredRight = storedRight.length === pairs.length && storedRight.every(item => item !== undefined && item !== null && String(typeof item === "string" ? item : item?.label ?? item?.text ?? item?.value ?? "").trim());
+      const rightOptions = usableStoredRight ? storedRight : pairs.map(pair => pair?.right ?? "");
       const optionLabel = item => String(typeof item === "string" ? item : item?.label ?? item?.text ?? item?.value ?? "").trim();
-      const rightOptions = storedRight.length === pairs.length && storedRight.every(item => optionLabel(item)) ? storedRight : pairs.map(pair => pair?.right ?? "");
-      if (!pairs.length || rightOptions.length !== pairs.length) return '<p class="text-sm text-rose-400">This matching question has incomplete pair data.</p>';
+      const visibleOptions = rightOptions.map(optionLabel).filter(Boolean);
+      if (!pairs.length || visibleOptions.length !== pairs.length) return '<p class="text-sm text-rose-400">This matching question has incomplete pair data.</p>';
       const current = Array.isArray(answer) ? answer : [];
-      const leftCards = pairs.map((pair, leftIndex) => {
-        const selected = current[leftIndex];
-        const hasMatch = selected !== null && selected !== undefined;
-        const active = pendingMatchingLeftIndex === leftIndex;
-        return `<button type="button" onclick="Multiplayer.setMatchingSelection('left', ${leftIndex})" aria-pressed="${active}" class="w-full text-left p-3 rounded-xl border transition-all ${active ? "border-indigo-500 bg-indigo-500/15 ring-1 ring-indigo-500" : hasMatch ? "border-emerald-500/50 bg-emerald-500/10" : "border-theme surface-subtle"}"><span class="flex items-center justify-between gap-2"><span class="text-[10px] text-muted-theme">LEFT ${leftIndex + 1}</span><span class="text-[10px] ${hasMatch ? "text-emerald-400" : "text-muted-theme"}">${hasMatch ? "Matched ✓" : active ? "Choose right →" : "Tap to select"}</span></span><span class="block mt-1 text-sm">${Utils.escapeHTML(pair?.left ?? "")}</span>${hasMatch ? `<span class="block mt-2 text-xs text-indigo-300">↳ ${Utils.escapeHTML(optionLabel(rightOptions[Number(selected)]))}</span>` : ""}</button>`;
-      }).join("");
-      const rightCards = rightOptions.map((item, rightIndex) => {
-        const assigned = current.some(value => value !== null && value !== undefined && Number(value) === rightIndex);
-        return `<button type="button" onclick="Multiplayer.setMatchingSelection('right', ${rightIndex})" ${pendingMatchingLeftIndex === null ? "disabled" : ""} class="w-full text-left p-3 rounded-xl border transition-all disabled:opacity-50 disabled:cursor-not-allowed ${assigned ? "border-emerald-500/50 bg-emerald-500/10" : "border-theme surface-subtle hover:border-indigo-500/50"}"><span class="flex items-center justify-between gap-2"><span class="text-[10px] text-muted-theme">RIGHT ${String.fromCharCode(65 + rightIndex)}</span><span class="text-[10px] ${assigned ? "text-emerald-400" : "text-muted-theme"}">${assigned ? "Assigned" : "Available"}</span></span><span class="block mt-1 text-sm">${Utils.escapeHTML(optionLabel(item))}</span></button>`;
-      }).join("");
-      const matched = current.filter(value => value !== null && value !== undefined).length;
-      return `<div class="space-y-3"><p class="text-xs text-muted-theme">Tap a left item, then tap its matching option on the right. Tap another left item to change a match.</p><div class="grid grid-cols-2 gap-2.5"><div class="space-y-2">${leftCards}</div><div class="space-y-2">${rightCards}</div></div><p class="text-xs text-muted-theme text-right">${matched} of ${pairs.length} matched</p></div>`;
+      return `<div class="space-y-2">${pairs.map((pair, leftIndex) => `<label class="grid sm:grid-cols-2 gap-2 items-center p-3 rounded-xl border border-theme surface-subtle"><span class="text-sm">${leftIndex + 1}. ${Utils.escapeHTML(pair?.left ?? "")}</span><select onchange="Multiplayer.setMatchingAnswer(${leftIndex}, this.value)" style="color:var(--text-primary,#111827);background-color:var(--surface-card,#ffffff)" class="w-full px-3 py-2 rounded-lg border border-theme text-xs sm:text-sm"><option value="" style="color:#111827;background:#ffffff">-- Select Match --</option>${visibleOptions.map((label, rightIndex) => `<option value="${rightIndex}" style="color:#111827;background:#ffffff" ${Number(current[leftIndex]) === rightIndex && current[leftIndex] !== null && current[leftIndex] !== undefined ? "selected" : ""}>${Utils.escapeHTML(label)}</option>`).join("")}</select></label>`).join("")}</div>`;
     }
     return `<p class="text-sm text-muted-theme">This question type is not supported in a multiplayer room.</p>`;
   }
@@ -3723,7 +4050,7 @@ const Multiplayer = (() => {
     setSingleAnswer,
     toggleMultiAnswer,
     setTextAnswer,
-    setMatchingSelection,
+    setMatchingAnswer,
     goToQuestion,
     sendReaction,
     copyRoomCode,
@@ -5003,29 +5330,38 @@ const App = (() => {
       const pairs = Array.isArray(q.pairs) ? q.pairs : [];
       const rightOptions = Array.isArray(q.shuffledRight) ? q.shuffledRight : pairs.map(pair => pair.right);
       const correctMapping = Array.isArray(q.correctMapping) ? q.correctMapping : pairs.map((_, index) => index);
-      if (!pairs.length || rightOptions.length !== pairs.length) return '<p class="text-xs text-rose-400">This matching question has incomplete pair data. Please edit or re-import the quiz.</p>';
+      if (!pairs.length || !rightOptions.length) return '<p class="text-xs text-rose-400">This matching question has incomplete pair data. Please edit or re-import the quiz.</p>';
       const currentMatches = Array.isArray(userAns) ? userAns : [];
-      const activeLeft = Number.isInteger(QuizEngine.getState()?.pendingMatchingLeftIndex) ? QuizEngine.getState().pendingMatchingLeftIndex : null;
-      const usedRight = currentMatches.filter(value => value !== null && value !== undefined).map(Number);
-      const leftCards = pairs.map((pair, leftIdx) => {
-        const selectedRight = currentMatches[leftIdx];
-        const hasMatch = selectedRight !== null && selectedRight !== undefined;
-        const isCorrect = showInstant && hasMatch && Number(selectedRight) === Number(correctMapping[leftIdx]);
-        const isWrong = showInstant && hasMatch && !isCorrect;
-        const active = activeLeft === leftIdx;
-        return `<button type="button" onclick="QuizEngine.setMatchingSelection('left', ${leftIdx})" aria-pressed="${active}" class="w-full text-left p-3 rounded-xl border transition-all ${active ? "border-indigo-500 bg-indigo-500/15 ring-1 ring-indigo-500" : isCorrect ? "border-emerald-500 bg-emerald-500/10" : isWrong ? "border-rose-500 bg-rose-500/10" : "border-theme surface-subtle"}"><span class="flex items-center justify-between gap-2"><span class="text-xs text-muted-theme">LEFT ${leftIdx + 1}</span><span class="text-xs font-semibold ${hasMatch ? "text-emerald-400" : "text-muted-theme"}">${hasMatch ? "Matched ✓" : active ? "Choose a match →" : "Tap to select"}</span></span><span class="block mt-1 text-sm font-medium">${Utils.escapeHTML(pair.left)}</span>${hasMatch ? `<span class="block mt-2 text-xs text-indigo-300">↳ ${Utils.escapeHTML(rightOptions[Number(selectedRight)] ?? "")}</span>` : ""}</button>`;
-      }).join("");
-      const rightCards = rightOptions.map((label, rightIdx) => {
-        const assignedLeft = currentMatches.findIndex(value => value !== null && value !== undefined && Number(value) === rightIdx);
-        const disabled = activeLeft === null;
-        return `<button type="button" onclick="QuizEngine.setMatchingSelection('right', ${rightIdx})" ${disabled ? "disabled" : ""} class="w-full text-left p-3 rounded-xl border transition-all disabled:opacity-50 disabled:cursor-not-allowed ${assignedLeft >= 0 ? "border-emerald-500/50 bg-emerald-500/10" : "border-theme surface-subtle hover:border-indigo-500/50"}"><span class="flex items-center justify-between gap-2"><span class="text-xs text-muted-theme">RIGHT ${String.fromCharCode(65 + rightIdx)}</span><span class="text-xs ${assignedLeft >= 0 ? "text-emerald-400" : "text-muted-theme"}">${assignedLeft >= 0 ? "Assigned" : "Available"}</span></span><span class="block mt-1 text-sm">${Utils.escapeHTML(label)}</span></button>`;
-      }).join("");
-      return `<div class="space-y-3">
-        <p class="text-xs text-muted-theme">Tap a left item, then tap its matching option on the right. Tap another left item to change a match.</p>
-        <div class="grid grid-cols-2 gap-2.5"><div class="space-y-2">${leftCards}</div><div class="space-y-2">${rightCards}</div></div>
-        <div class="flex items-center justify-between text-xs text-muted-theme"><span>${usedRight.length} of ${pairs.length} matched</span><button type="button" onclick="QuizEngine.clearCurrentAnswer()" class="underline hover:text-rose-400">Clear all</button></div>
-        ${showInstant ? "" : ""}
-      </div>`;
+      return `
+            <div class="space-y-2.5">
+              <p class="text-xs text-muted-theme">Match each item on the left with its corresponding option on the right:</p>
+              ${pairs
+                .map((pair, leftIdx) => {
+                  const selectedRight = Number(currentMatches[leftIdx]);
+                  const hasMatch = currentMatches[leftIdx] !== null && currentMatches[leftIdx] !== undefined;
+                  const isCorrectMatch = showInstant && hasMatch && selectedRight === Number(correctMapping[leftIdx]);
+                  const isIncorrectMatch = showInstant && hasMatch && !isCorrectMatch;
+                  const matchStateClass = isCorrectMatch
+                    ? "border-emerald-500 bg-emerald-500/10"
+                    : isIncorrectMatch
+                      ? "border-rose-500 bg-rose-500/10"
+                      : "border-theme surface-subtle";
+                  return `
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-center p-3 rounded-xl border ${matchStateClass} ${isCorrectMatch ? "quiz-answer-success" : isIncorrectMatch ? "quiz-answer-error" : ""}">
+                  <div class="text-sm font-medium">${leftIdx + 1}. ${Utils.escapeHTML(pair.left)}</div>
+                  <div class="flex items-center gap-2">
+                    <select onchange="QuizEngine.setMatchingAnswer(${leftIdx}, this.value)" class="flex-1 min-w-0 px-3 py-2 rounded-lg surface-card border border-theme text-xs sm:text-sm">
+                      <option value="">-- Select Match --</option>
+                      ${rightOptions.map((rText, rIdx) => `<option value="${rIdx}" ${Number(currentMatches[leftIdx]) === rIdx && hasMatch ? "selected" : ""}>${Utils.escapeHTML(rText)}</option>`).join("")}
+                    </select>
+                    ${showInstant && hasMatch ? feedbackIcon(isCorrectMatch ? "correct" : "incorrect") : ""}
+                  </div>
+                </div>
+              `;
+                })
+                .join("")}
+            </div>
+          `;
     }
 
     return "";
