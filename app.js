@@ -6606,58 +6606,152 @@ const App = (() => {
     QuizEngine.startQuiz(quiz);
   }
 
+  let savedQuizEditor = null;
+
   function editSavedQuizJSON(quizId) {
-    const quiz = StorageService.getQuizzes().find((item) => item.id === quizId);
+    const quiz = StorageService.getQuizzes().find(item => item.id === quizId);
     if (!quiz) return;
+    savedQuizEditor = JSON.parse(JSON.stringify(quiz));
+    savedQuizEditor.currentIndex = 0;
     Utils.openModal({
-      title: "Edit Saved Quiz JSON",
-      bodyHTML: `<div class="space-y-3">
-        <p class="text-xs text-muted-theme">Edit the complete quiz JSON directly. Changes are saved to this browser only; export the file or use GitHub commit to publish it.</p>
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <span class="text-[11px] text-muted-theme">JSON editor · ${quiz.questions.length} questions</span>
-          <button type="button" onclick="App.formatSavedQuizJSON()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-500/10 text-indigo-400 hover:bg-indigo-500/20">Format JSON</button>
-        </div>
-        <textarea id="saved-quiz-json-editor" rows="22" spellcheck="false" autocapitalize="off" autocomplete="off" class="w-full min-h-[55vh] px-3 py-3 rounded-xl surface-subtle border border-theme text-[11px] sm:text-xs font-mono leading-relaxed resize-y focus:outline-none focus:ring-2 focus:ring-indigo-500">${Utils.escapeHTML(JSON.stringify(quiz, null, 2))}</textarea>
-        <div id="saved-quiz-json-status" class="text-xs text-muted-theme" aria-live="polite">Edit JSON, then save to validate and apply changes.</div>
-      </div>`,
-      confirmText: "Validate & Save Changes",
-      onConfirm: () => saveEditedQuizJSON(quizId),
+      title: "Edit Saved Quiz",
+      bodyHTML: renderSavedQuizEditor(),
+      confirmText: "Save Quiz Changes",
+      cancelText: "Cancel",
+      onConfirm: () => saveSavedQuizEditor(quizId),
     });
   }
 
-  function formatSavedQuizJSON() {
-    const editor = document.getElementById("saved-quiz-json-editor");
-    const status = document.getElementById("saved-quiz-json-status");
-    if (!editor) return;
-    try {
-      editor.value = JSON.stringify(JSON.parse(editor.value), null, 2);
-      if (status) status.textContent = "JSON formatted successfully. Remember to save changes.";
-    } catch (error) {
-      if (status) status.textContent = `Cannot format: ${error.message}`;
-    }
+  function renderSavedQuizEditor() {
+    if (!savedQuizEditor) return "";
+    const quiz = savedQuizEditor;
+    const index = Math.max(0, Math.min(quiz.currentIndex || 0, quiz.questions.length - 1));
+    const q = quiz.questions[index] || {};
+    const type = q.type || "single_select";
+    const options = Array.isArray(q.options) ? q.options : ["", "", "", ""];
+    const correct = Number.isInteger(Number(q.correctAnswer)) ? Number(q.correctAnswer) : 0;
+    const typeOptions = [
+      ["single_select","Single choice"],["multi_select","Multiple choice"],["yes_no","Yes / No"],
+      ["matching","Match the following"],["assertion_reason","Assertion & Reason"]
+    ];
+    const optionEditor = type === "matching" ? "" : type === "assertion_reason" ? `
+      <div class="grid sm:grid-cols-2 gap-3">
+        <label class="block text-xs font-medium text-muted-theme">Assertion<textarea oninput="App.updateSavedQuizEditorField('assertion',this.value)" rows="3" class="mt-1 w-full px-3 py-2 rounded-xl surface-subtle border border-theme text-sm">${Utils.escapeHTML(q.assertion || "")}</textarea></label>
+        <label class="block text-xs font-medium text-muted-theme">Reason<textarea oninput="App.updateSavedQuizEditorField('reason',this.value)" rows="3" class="mt-1 w-full px-3 py-2 rounded-xl surface-subtle border border-theme text-sm">${Utils.escapeHTML(q.reason || "")}</textarea></label>
+      </div>
+      <div class="space-y-2"><label class="block text-xs font-semibold">Correct answer</label><select onchange="App.updateSavedQuizEditorField('correctAnswer',this.value)" class="w-full px-3 py-2 rounded-xl surface-subtle border border-theme text-sm">${["Both A and R are true, and R explains A","Both A and R are true, but R does not explain A","A is true, but R is false","A is false, but R is true"].map((v,i)=>`<option value="${i}" ${correct===i?"selected":""}>${i+1}. ${v}</option>`).join("")}</select></div>`
+      : `
+      <div class="space-y-2">
+        <div class="flex items-center justify-between"><label class="text-xs font-semibold">Answer options</label><span class="text-[10px] text-muted-theme">${type==="multi_select"?"Choose every correct option":"Choose the correct option"}</span></div>
+        ${options.map((option,i)=>`<div class="flex items-center gap-2"><span class="w-7 h-7 shrink-0 rounded-lg surface-subtle flex items-center justify-center text-xs font-semibold">${String.fromCharCode(65+i)}</span><input type="text" value="${Utils.escapeHTML(typeof option==="string"?option:option?.label??option?.text??"")}" oninput="App.updateSavedQuizEditorOption(${i},this.value)" placeholder="Option ${i+1}" class="min-w-0 flex-1 px-3 py-2 rounded-xl surface-subtle border border-theme text-sm"/>${type==="multi_select"?`<input type="checkbox" aria-label="Option ${i+1} is correct" ${(q.correctAnswers||[]).includes(i)?"checked":""} onchange="App.updateSavedQuizEditorMultiCorrect(${i},this.checked)" class="w-4 h-4 accent-indigo-500"/>`:`<input type="radio" name="saved-quiz-correct" aria-label="Option ${i+1} is correct" ${correct===i?"checked":""} onchange="App.updateSavedQuizEditorField('correctAnswer',${i})" class="w-4 h-4 accent-indigo-500"/>`}</div>`).join("")}
+      </div>`;
+    const matchingEditor = type === "matching" ? `
+      <div class="space-y-2"><div class="flex justify-between items-center"><label class="text-xs font-semibold">Matching pairs</label><button type="button" onclick="App.addSavedQuizEditorPair()" class="text-xs text-indigo-400">+ Add pair</button></div>
+      ${(q.pairs||[]).map((pair,i)=>`<div class="grid grid-cols-2 gap-2 items-center"><label class="text-[10px] text-muted-theme">LEFT ${i+1}<input value="${Utils.escapeHTML(pair.left||"")}" oninput="App.updateSavedQuizEditorPair(${i},'left',this.value)" class="mt-1 w-full min-w-0 px-2.5 py-2 rounded-lg surface-subtle border border-theme text-xs"/></label><label class="text-[10px] text-muted-theme">RIGHT ${String.fromCharCode(65+i)}<input value="${Utils.escapeHTML(pair.right||"")}" oninput="App.updateSavedQuizEditorPair(${i},'right',this.value)" class="mt-1 w-full min-w-0 px-2.5 py-2 rounded-lg surface-subtle border border-theme text-xs"/></label></div>`).join("")}
+      <p class="text-[10px] text-muted-theme">The correct mapping is kept with each pair in the saved quiz.</p></div>` : "";
+    return `
+      <div class="space-y-4 max-h-[68vh] overflow-y-auto pr-1">
+        <div class="grid grid-cols-2 gap-2">
+          <label class="text-xs font-medium text-muted-theme col-span-2">Quiz title<input value="${Utils.escapeHTML(quiz.title||"")}" oninput="App.updateSavedQuizEditorMeta('title',this.value)" class="mt-1 w-full px-3 py-2 rounded-xl surface-subtle border border-theme text-sm"/></label>
+          <label class="text-xs font-medium text-muted-theme">Subject<input value="${Utils.escapeHTML(quiz.subject||"")}" oninput="App.updateSavedQuizEditorMeta('subject',this.value)" class="mt-1 w-full px-3 py-2 rounded-xl surface-subtle border border-theme text-sm"/></label>
+          <label class="text-xs font-medium text-muted-theme">Difficulty<select onchange="App.updateSavedQuizEditorMeta('difficulty',this.value)" class="mt-1 w-full px-3 py-2 rounded-xl surface-subtle border border-theme text-sm">${["Easy","Medium","Hard","Mixed"].map(v=>`<option ${quiz.difficulty===v?"selected":""}>${v}</option>`).join("")}</select></label>
+        </div>
+        <div class="rounded-xl surface-subtle border border-theme p-3 space-y-3">
+          <div class="flex items-center justify-between gap-2"><div><p class="text-xs font-semibold">Question editor</p><p class="text-[10px] text-muted-theme">Select any question number to jump directly to it.</p></div><span class="text-[11px] font-semibold text-indigo-400">${index+1} / ${quiz.questions.length}</span></div>
+          <div class="flex items-center gap-2"><button type="button" onclick="App.navigateSavedQuizQuestion(-1)" ${index===0?"disabled":""} class="px-3 py-2 rounded-lg border border-theme text-xs disabled:opacity-40">← Previous</button><select aria-label="Choose question number" onchange="App.navigateSavedQuizQuestion(Number(this.value))" class="flex-1 min-w-0 px-3 py-2 rounded-lg surface-card border border-theme text-xs">${quiz.questions.map((item,i)=>`<option value="${i}" ${i===index?"selected":""}>Question ${i+1}${item.question?" · "+Utils.escapeHTML(item.question.slice(0,42)):""}</option>`).join("")}</select><button type="button" onclick="App.navigateSavedQuizQuestion(1)" ${index===quiz.questions.length-1?"disabled":""} class="px-3 py-2 rounded-lg border border-theme text-xs disabled:opacity-40">Next →</button></div>
+          <div class="space-y-3">
+            <label class="block text-xs font-semibold">Question ${index+1}<textarea oninput="App.updateSavedQuizEditorField('question',this.value)" rows="3" class="mt-1 w-full px-3 py-2.5 rounded-xl surface-card border border-theme text-sm leading-relaxed">${Utils.escapeHTML(q.question||"")}</textarea></label>
+            <label class="block text-xs font-medium text-muted-theme">Question type<select onchange="App.changeSavedQuizEditorType(this.value)" class="mt-1 w-full px-3 py-2 rounded-xl surface-card border border-theme text-sm">${typeOptions.map(([v,label])=>`<option value="${v}" ${type===v?"selected":""}>${label}</option>`).join("")}</select></label>
+            ${matchingEditor}${optionEditor}
+            <label class="block text-xs font-medium text-muted-theme">Explanation (optional)<textarea oninput="App.updateSavedQuizEditorField('explanation',this.value)" rows="3" class="mt-1 w-full px-3 py-2 rounded-xl surface-card border border-theme text-sm">${Utils.escapeHTML(q.explanation||"")}</textarea></label>
+          </div>
+          <div class="flex justify-between items-center border-t border-theme pt-3"><button type="button" onclick="App.addSavedQuizEditorQuestion()" class="text-xs font-semibold text-indigo-400">+ Add question</button><button type="button" onclick="App.removeSavedQuizEditorQuestion()" ${quiz.questions.length<=1?"disabled":""} class="text-xs text-rose-400 disabled:opacity-40">Remove this question</button></div>
+        </div>
+        <p class="text-[10px] text-muted-theme">Changes stay in this editor until you save. Your original saved quiz remains unchanged if you cancel.</p>
+      </div>`;
   }
 
-  function saveEditedQuizJSON(quizId) {
-    const editor = document.getElementById("saved-quiz-json-editor");
-    if (!editor) return;
-    try {
-      let source;
-      try { source = JSON.parse(editor.value); }
-      catch (error) { throw new Error(`Invalid JSON: ${error.message}`); }
-      const parsed = validateImportedQuiz(source);
-      if (parsed.id !== quizId) throw new Error("The quiz id cannot be changed while editing. Restore the original id and try again.");
-      const existing = StorageService.getQuizzes().find((item) => item.id === quizId);
-      if (!existing) throw new Error("This saved quiz no longer exists.");
-      StorageService.saveQuiz({ ...existing, ...parsed, id: quizId, updatedAt: new Date().toISOString() });
-      renderCurrentView();
-      Utils.toast(`"${parsed.title}" updated successfully.`, "success");
-    } catch (error) {
-      const status = document.getElementById("saved-quiz-json-status");
-      if (status) status.textContent = error.message || "Could not save quiz JSON.";
-      Utils.toast(error.message || "Could not save quiz JSON.", "error");
-      throw error;
-    }
+  function refreshSavedQuizEditor() {
+    const body = document.getElementById("modal-body");
+    if (body) body.innerHTML = renderSavedQuizEditor();
   }
+  function navigateSavedQuizQuestion(offsetOrIndex) {
+    if (!savedQuizEditor) return;
+    const next = offsetOrIndex === -1 || offsetOrIndex === 1
+      ? savedQuizEditor.currentIndex + offsetOrIndex
+      : Number(offsetOrIndex);
+    savedQuizEditor.currentIndex = Math.max(0, Math.min(savedQuizEditor.questions.length - 1, next));
+    refreshSavedQuizEditor();
+  }
+  function updateSavedQuizEditorField(field,value) {
+    const q = savedQuizEditor?.questions?.[savedQuizEditor.currentIndex];
+    if (q) q[field] = field === "correctAnswer" ? Number(value) : value;
+  }
+  function updateSavedQuizEditorMeta(field,value) { if(savedQuizEditor) savedQuizEditor[field]=value; }
+  function updateSavedQuizEditorOption(index,value) {
+    const q=savedQuizEditor?.questions?.[savedQuizEditor.currentIndex]; if(!q)return;
+    q.options=Array.isArray(q.options)?q.options:["","","",""];
+    q.options[index]=value;
+  }
+  function updateSavedQuizEditorMultiCorrect(index,checked) {
+    const q=savedQuizEditor?.questions?.[savedQuizEditor.currentIndex]; if(!q)return;
+    const values=new Set(q.correctAnswers||[]); if(checked)values.add(index);else values.delete(index);
+    q.correctAnswers=[...values].sort((a,b)=>a-b);
+  }
+  function updateSavedQuizEditorPair(index,field,value) {
+    const pair=savedQuizEditor?.questions?.[savedQuizEditor.currentIndex]?.pairs?.[index]; if(pair)pair[field]=value;
+  }
+  function addSavedQuizEditorPair() {
+    const q=savedQuizEditor?.questions?.[savedQuizEditor.currentIndex]; if(!q)return;
+    q.pairs=q.pairs||[]; q.pairs.push({left:"",right:""}); q.correctMapping=q.correctMapping||[];
+    q.correctMapping.push(q.correctMapping.length); refreshSavedQuizEditor();
+  }
+  function changeSavedQuizEditorType(type) {
+    const q=savedQuizEditor?.questions?.[savedQuizEditor.currentIndex]; if(!q)return;
+    q.type=type;
+    if(type==="matching"){q.pairs=q.pairs?.length?q.pairs:[{left:"",right:""},{left:"",right:""}];q.correctMapping=q.correctMapping?.length===q.pairs.length?q.correctMapping:q.pairs.map((_,i)=>i);delete q.options;delete q.correctAnswer;delete q.correctAnswers;}
+    else {q.options=Array.isArray(q.options)&&q.options.length>=2?q.options:["","","",""];if(type==="assertion_reason"){q.assertion=q.assertion||"";q.reason=q.reason||"";q.options=["Both A and R are true, and R explains A","Both A and R are true, but R does not explain A","A is true, but R is false","A is false, but R is true"];}if(type==="multi_select"){q.correctAnswers=q.correctAnswers||[];delete q.correctAnswer;}else{q.correctAnswer=Number.isInteger(Number(q.correctAnswer))?Number(q.correctAnswer):0;delete q.correctAnswers;}delete q.pairs;delete q.correctMapping;}
+    refreshSavedQuizEditor();
+  }
+  function addSavedQuizEditorQuestion() {
+    if(!savedQuizEditor||savedQuizEditor.questions.length>=200)return;
+    savedQuizEditor.questions.push({id:savedQuizEditor.questions.length+1,type:"single_select",question:"",options:["","","",""],correctAnswer:0,explanation:""});
+    savedQuizEditor.currentIndex=savedQuizEditor.questions.length-1; refreshSavedQuizEditor();
+  }
+  function removeSavedQuizEditorQuestion() {
+    if(!savedQuizEditor||savedQuizEditor.questions.length<=1)return;
+    savedQuizEditor.questions.splice(savedQuizEditor.currentIndex,1);
+    savedQuizEditor.currentIndex=Math.max(0,Math.min(savedQuizEditor.currentIndex,savedQuizEditor.questions.length-1));
+    refreshSavedQuizEditor();
+  }
+  function saveSavedQuizEditor(quizId) {
+    if(!savedQuizEditor)return false;
+    const quiz={...savedQuizEditor}; delete quiz.currentIndex;
+    if(!String(quiz.title||"").trim())throw new Error("Enter a quiz title.");
+    if(!String(quiz.subject||"").trim())throw new Error("Enter a subject.");
+    for(let i=0;i<quiz.questions.length;i++){
+      const q=quiz.questions[i], type=q.type||"single_select";
+      if(!String(q.question||"").trim())throw new Error("Question "+(i+1)+": enter the question text.");
+      if(type==="matching"){
+        if(!Array.isArray(q.pairs)||q.pairs.length<2||q.pairs.some(pair=>!String(pair.left||"").trim()||!String(pair.right||"").trim()))throw new Error("Question "+(i+1)+": complete at least two matching pairs.");
+        if(!Array.isArray(q.correctMapping)||q.correctMapping.length!==q.pairs.length||q.correctMapping.some(v=>!Number.isInteger(Number(v))||Number(v)<0||Number(v)>=q.pairs.length))throw new Error("Question "+(i+1)+": matching answer key is invalid.");
+      } else if(type==="assertion_reason"){
+        if(!String(q.assertion||"").trim()||!String(q.reason||"").trim())throw new Error("Question "+(i+1)+": complete Assertion and Reason.");
+        q.correctAnswer=Number(q.correctAnswer);
+      } else {
+        if(!Array.isArray(q.options)||q.options.length<2||q.options.some(v=>!String(typeof v==="string"?v:v?.label??v?.text??"").trim()))throw new Error("Question "+(i+1)+": complete all answer options.");
+        if(type==="multi_select"&&(!Array.isArray(q.correctAnswers)||!q.correctAnswers.length))throw new Error("Question "+(i+1)+": select at least one correct answer.");
+        if(type!=="multi_select")q.correctAnswer=Number(q.correctAnswer);
+      }
+      q.id=q.id??i+1;
+    }
+    const existing=StorageService.getQuizzes().find(item=>item.id===quizId);
+    if(!existing)throw new Error("This saved quiz no longer exists.");
+    delete quiz.currentIndex;
+    StorageService.saveQuiz({...existing,...quiz,id:quizId,updatedAt:new Date().toISOString()});
+    savedQuizEditor=null; renderCurrentView(); Utils.toast("Saved quiz updated successfully.","success");
+  }
+
   function renameSavedQuiz(quizId) {
     const quiz = StorageService.getQuizzes().find((q) => q.id === quizId);
     if (!quiz) return;
@@ -7239,6 +7333,16 @@ const App = (() => {
     launchSavedQuiz,
     renameSavedQuiz,
     editSavedQuizJSON,
+    navigateSavedQuizQuestion,
+    updateSavedQuizEditorField,
+    updateSavedQuizEditorMeta,
+    updateSavedQuizEditorOption,
+    updateSavedQuizEditorMultiCorrect,
+    updateSavedQuizEditorPair,
+    addSavedQuizEditorPair,
+    changeSavedQuizEditorType,
+    addSavedQuizEditorQuestion,
+    removeSavedQuizEditorQuestion,
     formatSavedQuizJSON,
     confirmDeleteQuiz,
     exportSingleQuizJSON,
