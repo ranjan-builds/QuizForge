@@ -1431,7 +1431,7 @@ const QuizEngine = (() => {
     selectSingleAnswer,
     toggleMultiAnswer,
     setFillBlankAnswer,
-    setMatchingAnswer,
+    setMatchingSelection,
     clearCurrentAnswer,
     toggleMarkForReview,
     toggleHint,
@@ -3256,32 +3256,31 @@ const Multiplayer = (() => {
       });
   }
 
-  function setMatchingAnswer(leftIndex, rightIndex) {
+  let pendingMatchingLeftIndex = null;
+
+  function setMatchingSelection(side, index) {
     const question = publicQuiz?.questions?.[gameIndex];
-    if (
-      isSpectator ||
-      status !== "playing" ||
-      isPaused ||
-      !question ||
-      !(question.type === "matching" || question.type === "match_following") ||
-      !Array.isArray(question.pairs) ||
-      !Number.isInteger(leftIndex) ||
-      leftIndex < 0 ||
-      leftIndex >= question.pairs.length
-    )
+    const pairCount = Array.isArray(question?.pairs) ? question.pairs.length : 0;
+    if (isSpectator || status !== "playing" || isPaused || !pairCount ||
+        !(question.type === "matching" || question.type === "match_following") ||
+        !Number.isInteger(index) || index < 0 || index >= pairCount) return;
+
+    if (side === "left") {
+      pendingMatchingLeftIndex = index;
+      App.renderCurrentView();
       return;
+    }
+    if (side !== "right" || !Number.isInteger(pendingMatchingLeftIndex)) return;
+
+    const leftIndex = pendingMatchingLeftIndex;
     const current = Array.isArray(answers[gameIndex])
       ? [...answers[gameIndex]]
-      : new Array(question.pairs.length).fill(null);
-    const rightValue = rightIndex === "" ? null : Number(rightIndex);
-    if (
-      rightValue !== null &&
-      (!Number.isInteger(rightValue) ||
-        rightValue < 0 ||
-        rightValue >= question.pairs.length)
-    )
-      return;
-    current[leftIndex] = rightValue;
+      : new Array(pairCount).fill(null);
+    const previousRight = current[leftIndex];
+    const occupiedLeft = current.findIndex((value, idx) => idx !== leftIndex && Number(value) === index);
+    current[leftIndex] = index;
+    if (occupiedLeft >= 0) current[occupiedLeft] = previousRight ?? null;
+    pendingMatchingLeftIndex = null;
     setAnswer(gameIndex, current);
   }
 
@@ -3766,13 +3765,38 @@ const Multiplayer = (() => {
     if (question.type === "matching" || question.type === "match_following") {
       const pairs = Array.isArray(question.pairs) ? question.pairs : [];
       const storedRight = Array.isArray(question.shuffledRight) ? question.shuffledRight : [];
-      const usableStoredRight = storedRight.length === pairs.length && storedRight.every(item => item !== undefined && item !== null && String(typeof item === "string" ? item : item?.label ?? item?.text ?? item?.value ?? "").trim());
-      const rightOptions = usableStoredRight ? storedRight : pairs.map(pair => pair?.right ?? "");
       const optionLabel = item => String(typeof item === "string" ? item : item?.label ?? item?.text ?? item?.value ?? "").trim();
-      const visibleOptions = rightOptions.map(optionLabel).filter(Boolean);
-      if (!pairs.length || visibleOptions.length !== pairs.length) return '<p class="text-sm text-rose-400">This matching question has incomplete pair data.</p>';
+      const rightOptions = storedRight.length === pairs.length && storedRight.every(item => optionLabel(item))
+        ? storedRight
+        : pairs.map(pair => pair?.right ?? "");
+      if (!pairs.length || rightOptions.length !== pairs.length || rightOptions.some(item => !optionLabel(item))) {
+        return '<p class="text-sm text-rose-400">This matching question has incomplete pair data.</p>';
+      }
       const current = Array.isArray(answer) ? answer : [];
-      return `<div class="space-y-2">${pairs.map((pair, leftIndex) => `<label class="grid sm:grid-cols-2 gap-2 items-center p-3 rounded-xl border border-theme surface-subtle"><span class="text-sm">${leftIndex + 1}. ${Utils.escapeHTML(pair?.left ?? "")}</span><select onchange="Multiplayer.setMatchingAnswer(${leftIndex}, this.value)" style="color:var(--text-primary,#111827);background-color:var(--surface-card,#ffffff)" class="w-full px-3 py-2 rounded-lg border border-theme text-xs sm:text-sm"><option value="" style="color:#111827;background:#ffffff">-- Select Match --</option>${visibleOptions.map((label, rightIndex) => `<option value="${rightIndex}" style="color:#111827;background:#ffffff" ${Number(current[leftIndex]) === rightIndex && current[leftIndex] !== null && current[leftIndex] !== undefined ? "selected" : ""}>${Utils.escapeHTML(label)}</option>`).join("")}</select></label>`).join("")}</div>`;
+      const leftCards = pairs.map((pair, leftIndex) => {
+        const selectedRight = current[leftIndex];
+        const hasMatch = selectedRight !== null && selectedRight !== undefined && Number.isInteger(Number(selectedRight));
+        const isActive = pendingMatchingLeftIndex === leftIndex;
+        return `<button type="button" onclick="Multiplayer.setMatchingSelection('left', ${leftIndex})" aria-pressed="${isActive}" class="w-full text-left p-3 rounded-xl border transition-all ${isActive ? "border-indigo-500 bg-indigo-500/15 ring-1 ring-indigo-500" : hasMatch ? "border-emerald-500/50 bg-emerald-500/10" : "border-theme surface-subtle hover:border-indigo-500/50"}">
+          <span class="flex items-center justify-between gap-2 text-[10px] text-muted-theme"><span>LEFT ${leftIndex + 1}</span><span class="${hasMatch ? "text-emerald-400" : isActive ? "text-indigo-300" : ""}">${hasMatch ? "Matched ✓" : isActive ? "Choose a match →" : "Tap to select"}</span></span>
+          <span class="block mt-1 text-sm font-medium">${Utils.escapeHTML(pair?.left ?? "")}</span>
+          ${hasMatch ? `<span class="block mt-2 text-xs text-indigo-300">↳ ${Utils.escapeHTML(optionLabel(rightOptions[Number(selectedRight)]))}</span>` : ""}
+        </button>`;
+      }).join("");
+      const rightCards = rightOptions.map((item, rightIndex) => {
+        const assignedLeft = current.findIndex(value => value !== null && value !== undefined && Number(value) === rightIndex);
+        const isAssigned = assignedLeft >= 0;
+        return `<button type="button" onclick="Multiplayer.setMatchingSelection('right', ${rightIndex})" ${pendingMatchingLeftIndex === null ? "disabled" : ""} class="w-full text-left p-3 rounded-xl border transition-all disabled:opacity-40 disabled:cursor-not-allowed ${isAssigned ? "border-emerald-500/50 bg-emerald-500/10" : "border-theme surface-subtle hover:border-indigo-500/50"}">
+          <span class="flex items-center justify-between gap-2 text-[10px] text-muted-theme"><span>RIGHT ${String.fromCharCode(65 + rightIndex)}</span><span class="${isAssigned ? "text-emerald-400" : ""}">${isAssigned ? "Assigned" : "Available"}</span></span>
+          <span class="block mt-1 text-sm">${Utils.escapeHTML(optionLabel(item))}</span>
+        </button>`;
+      }).join("");
+      const matchedCount = current.filter(value => value !== null && value !== undefined).length;
+      return `<div class="space-y-3">
+        <p class="text-xs text-muted-theme">Tap a left item, then tap its matching option on the right. Select another left item to change a match.</p>
+        <div class="grid grid-cols-2 gap-2.5"><div class="space-y-2">${leftCards}</div><div class="space-y-2">${rightCards}</div></div>
+        <p class="text-xs text-muted-theme text-right">${matchedCount} of ${pairs.length} matched</p>
+      </div>`;
     }
     return `<p class="text-sm text-muted-theme">This question type is not supported in a multiplayer room.</p>`;
   }
