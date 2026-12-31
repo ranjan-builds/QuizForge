@@ -1719,6 +1719,14 @@
       @keyframes quiz-answer-glow{0%{box-shadow:0 0 0 0 rgba(168,255,50,0)}45%{box-shadow:0 0 0 4px rgba(168,255,50,.18)}100%{box-shadow:0 0 0 0 rgba(168,255,50,0)}}
       @keyframes quiz-feedback-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}50%{transform:translateX(3px)}75%{transform:translateX(-2px)}}
       @media(prefers-reduced-motion:reduce){.quiz-answer-success,.quiz-answer-error .quiz-feedback-incorrect,.quiz-answer-success .quiz-feedback-correct,.quiz-feedback-check-ring,.quiz-feedback-check-path{animation:none!important}.quiz-feedback-check-path{stroke-dashoffset:0}}
+
+      /* Compact text actions should never inherit the site's outlined button treatment. */
+      .text-link-control { display: inline-flex; align-items: center; min-height: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; font: inherit; line-height: 1.4; text-decoration: none; }
+      .text-link-control:hover { background: transparent !important; border-color: transparent !important; box-shadow: none !important; text-decoration: underline; }
+      .footer-nav-link { display: inline-flex; align-items: center; color: var(--text-muted); text-decoration: none; transition: color .15s ease; }
+      .footer-nav-link:hover { color: var(--neo-green, #10b981); }
+      .site-footer-social { display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; border: 1px solid var(--border-color); border-radius: 999px; color: var(--text-muted); transition: color .15s ease, border-color .15s ease, background .15s ease; }
+      .site-footer-social:hover { color: var(--neo-green, #10b981); border-color: var(--neo-green, #10b981); background: rgba(16,185,129,.07); }
 </style>
   </head>
   <body
@@ -1973,9 +1981,9 @@
               <nav aria-label="Footer navigation">
                 <h2 class="text-xs font-semibold uppercase tracking-[0.14em] text-theme">Explore</h2>
                 <div class="mt-4 flex flex-col items-start gap-3 text-sm">
-                  <button onclick="App.navigate('dashboard')" class="text-muted-theme hover:text-emerald-500 transition-colors">Dashboard</button>
-                  <button onclick="App.navigate('history')" class="text-muted-theme hover:text-emerald-500 transition-colors">Quiz history</button>
-                  <button onclick="App.navigate('about')" class="text-muted-theme hover:text-emerald-500 transition-colors">About the developer</button>
+                  <a href="#dashboard" onclick="event.preventDefault(); App.navigate('dashboard')" class="footer-nav-link">Dashboard</a>
+                  <a href="#history" onclick="event.preventDefault(); App.navigate('history')" class="footer-nav-link">Quiz history</a>
+                  <a href="#about" onclick="event.preventDefault(); App.navigate('about')" class="footer-nav-link">About the developer</a>
                 </div>
               </nav>
 
@@ -1983,9 +1991,9 @@
                 <h2 class="text-xs font-semibold uppercase tracking-[0.14em] text-theme">Get in touch</h2>
                 <p class="mt-4 text-sm text-muted-theme">Questions, ideas, or feedback? Reach out.</p>
                 <div class="mt-4 flex items-center gap-2">
-                  <a href="https://github.com/ranjan-builds" target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub" class="w-9 h-9 rounded-full border border-theme inline-flex items-center justify-center text-muted-theme hover:text-emerald-500 hover:border-emerald-500/50 transition-colors"><i data-lucide="github" class="w-4 h-4"></i></a>
-                  <a href="mailto:ranjan.sandbox@gmail.com" aria-label="Email" title="Email" class="w-9 h-9 rounded-full border border-theme inline-flex items-center justify-center text-muted-theme hover:text-emerald-500 hover:border-emerald-500/50 transition-colors"><i data-lucide="mail" class="w-4 h-4"></i></a>
-                  <a href="https://wa.me/916266245085" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" title="WhatsApp" class="w-9 h-9 rounded-full border border-theme inline-flex items-center justify-center text-muted-theme hover:text-emerald-500 hover:border-emerald-500/50 transition-colors"><i data-lucide="message-circle" class="w-4 h-4"></i></a>
+                  <a href="https://github.com/ranjan-builds" target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub" class="site-footer-social"><svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.76-.24.76-.54v-2.1c-3.1.67-3.76-1.32-3.76-1.32-.51-1.29-1.24-1.63-1.24-1.63-1.01-.69.08-.68.08-.68 1.12.08 1.71 1.15 1.71 1.15 1 .1.76 2.03 3.69 1.55.1-.72.39-1.22.7-1.5-2.48-.28-5.09-1.24-5.09-5.52 0-1.22.44-2.22 1.15-3-.12-.28-.5-1.42.11-2.96 0 0 .94-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.14-1.45 3.08-1.15 3.08-1.15.61 1.54.23 2.68.11 2.96.72.78 1.15 1.78 1.15 3 0 4.29-2.61 5.24-5.1 5.51.4.35.75 1.03.75 2.08v3.08c0 .3.2.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg></a>
+                  <a href="mailto:ranjan.sandbox@gmail.com" aria-label="Email" title="Email" class="site-footer-social"><i data-lucide="mail" class="w-4 h-4"></i></a>
+                  <a href="https://wa.me/916266245085" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" title="WhatsApp" class="site-footer-social"><i data-lucide="message-circle" class="w-4 h-4"></i></a>
                 </div>
               </div>
             </div>
