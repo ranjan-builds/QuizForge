@@ -6647,8 +6647,8 @@ const App = (() => {
       </div>`;
     const matchingEditor = type === "matching" ? `
       <div class="space-y-2"><div class="flex justify-between items-center"><label class="text-xs font-semibold">Matching pairs</label><button type="button" onclick="App.addSavedQuizEditorPair()" class="text-xs text-indigo-400">+ Add pair</button></div>
-      ${(q.pairs||[]).map((pair,i)=>`<div class="grid grid-cols-2 gap-2 items-center"><label class="text-[10px] text-muted-theme">LEFT ${i+1}<input value="${Utils.escapeHTML(pair.left||"")}" oninput="App.updateSavedQuizEditorPair(${i},'left',this.value)" class="mt-1 w-full min-w-0 px-2.5 py-2 rounded-lg surface-subtle border border-theme text-xs"/></label><label class="text-[10px] text-muted-theme">RIGHT ${String.fromCharCode(65+i)}<input value="${Utils.escapeHTML(pair.right||"")}" oninput="App.updateSavedQuizEditorPair(${i},'right',this.value)" class="mt-1 w-full min-w-0 px-2.5 py-2 rounded-lg surface-subtle border border-theme text-xs"/></label></div>`).join("")}
-      <p class="text-[10px] text-muted-theme">The correct mapping is kept with each pair in the saved quiz.</p></div>` : "";
+      ${(q.pairs||[]).map((pair,i)=>`<div class="rounded-lg border border-theme p-2 space-y-2"><div class="grid grid-cols-2 gap-2 items-center"><label class="text-[10px] text-muted-theme">LEFT ${i+1}<input value="${Utils.escapeHTML(pair.left||"")}" oninput="App.updateSavedQuizEditorPair(${i},'left',this.value)" class="mt-1 w-full min-w-0 px-2.5 py-2 rounded-lg surface-subtle border border-theme text-xs"/></label><label class="text-[10px] text-muted-theme">RIGHT ${String.fromCharCode(65+i)}<input value="${Utils.escapeHTML(pair.right||"")}" oninput="App.updateSavedQuizEditorPair(${i},'right',this.value)" class="mt-1 w-full min-w-0 px-2.5 py-2 rounded-lg surface-subtle border border-theme text-xs"/></label></div><label class="block text-[10px] text-muted-theme">Correct match for Left ${i+1}<select onchange="App.updateSavedQuizEditorMapping(${i},this.value)" class="mt-1 w-full px-2.5 py-2 rounded-lg surface-subtle border border-theme text-xs">${(q.pairs||[]).map((_,j)=>`<option value="${j}" ${Number(q.correctMapping?.[i]??i)===j?"selected":""}>Right ${String.fromCharCode(65+j)} · ${Utils.escapeHTML(q.pairs[j].right||"")}</option>`).join("")}</select></label></div>`).join("")}
+      <p class="text-[10px] text-muted-theme">Choose the correct right-side match for every left-side item.</p></div>` : "";
     return `
       <div class="space-y-4 max-h-[68vh] overflow-y-auto pr-1">
         <div class="grid grid-cols-2 gap-2">
@@ -6700,6 +6700,11 @@ const App = (() => {
   function updateSavedQuizEditorPair(index,field,value) {
     const pair=savedQuizEditor?.questions?.[savedQuizEditor.currentIndex]?.pairs?.[index]; if(pair)pair[field]=value;
   }
+  function updateSavedQuizEditorMapping(index,value) {
+    const q=savedQuizEditor?.questions?.[savedQuizEditor.currentIndex]; if(!q)return;
+    q.correctMapping=q.correctMapping||q.pairs.map((_,i)=>i);
+    q.correctMapping[index]=Number(value);
+  }
   function addSavedQuizEditorPair() {
     const q=savedQuizEditor?.questions?.[savedQuizEditor.currentIndex]; if(!q)return;
     q.pairs=q.pairs||[]; q.pairs.push({left:"",right:""}); q.correctMapping=q.correctMapping||[];
@@ -6709,7 +6714,7 @@ const App = (() => {
     const q=savedQuizEditor?.questions?.[savedQuizEditor.currentIndex]; if(!q)return;
     q.type=type;
     if(type==="matching"){q.pairs=q.pairs?.length?q.pairs:[{left:"",right:""},{left:"",right:""}];q.correctMapping=q.correctMapping?.length===q.pairs.length?q.correctMapping:q.pairs.map((_,i)=>i);delete q.options;delete q.correctAnswer;delete q.correctAnswers;}
-    else {q.options=Array.isArray(q.options)&&q.options.length>=2?q.options:["","","",""];if(type==="assertion_reason"){q.assertion=q.assertion||"";q.reason=q.reason||"";q.options=["Both A and R are true, and R explains A","Both A and R are true, but R does not explain A","A is true, but R is false","A is false, but R is true"];}if(type==="multi_select"){q.correctAnswers=q.correctAnswers||[];delete q.correctAnswer;}else{q.correctAnswer=Number.isInteger(Number(q.correctAnswer))?Number(q.correctAnswer):0;delete q.correctAnswers;}delete q.pairs;delete q.correctMapping;}
+    else {q.options=type==="yes_no"?["Yes","No"]:(Array.isArray(q.options)&&q.options.length>=2?q.options:["","","",""]);if(type==="assertion_reason"){q.assertion=q.assertion||"";q.reason=q.reason||"";q.options=["Both A and R are true, and R explains A","Both A and R are true, but R does not explain A","A is true, but R is false","A is false, but R is true"];}if(type==="multi_select"){q.correctAnswers=q.correctAnswers||[];delete q.correctAnswer;}else{q.correctAnswer=Number.isInteger(Number(q.correctAnswer))?Number(q.correctAnswer):0;delete q.correctAnswers;}delete q.pairs;delete q.correctMapping;}
     refreshSavedQuizEditor();
   }
   function addSavedQuizEditorQuestion() {
@@ -7338,6 +7343,7 @@ const App = (() => {
     updateSavedQuizEditorOption,
     updateSavedQuizEditorMultiCorrect,
     updateSavedQuizEditorPair,
+    updateSavedQuizEditorMapping,
     addSavedQuizEditorPair,
     changeSavedQuizEditorType,
     addSavedQuizEditorQuestion,
