@@ -5821,7 +5821,7 @@ const App = (() => {
                             Start Practice
                           </button>
                           <div class="flex items-center gap-1">
-                            <button onclick="App.editSavedQuizJSON('${q.id}')" class="p-1.5 rounded-lg hover:bg-indigo-500/10 text-indigo-400" title="Edit quiz JSON" aria-label="Edit quiz JSON">
+                            <button onclick="App.editSavedQuizJSON('${q.id}')" class="p-1.5 rounded-lg hover:bg-indigo-500/10 text-indigo-400" title="Edit questions" aria-label="Edit questions in visual editor">
                               <i data-lucide="code" class="w-3.5 h-3.5"></i>
                             </button>
                             <button onclick="App.renameSavedQuiz('${q.id}')" class="p-1.5 rounded-lg hover:bg-zinc-500/10 text-muted-theme" title="Rename">
