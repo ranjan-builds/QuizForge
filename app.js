@@ -1232,23 +1232,35 @@ const QuizEngine = (() => {
     StorageService.saveActiveSession(state);
   }
 
-  function setMatchingAnswer(leftIdx, rightIdxValue) {
+  function setMatchingSelection(side, index) {
     if (!state || state.isPaused) return;
-    const q = state.quiz.questions[state.currentIndex];
-    const pairCount = Array.isArray(q?.pairs) ? q.pairs.length : 0;
-    if (!pairCount) { Utils.toast("This matching question has incomplete pair data.", "warning"); return; }
-    const curr = Array.isArray(state.answers[state.currentIndex])
+    const question = state.quiz.questions[state.currentIndex];
+    const pairCount = Array.isArray(question?.pairs) ? question.pairs.length : 0;
+    if (!pairCount || !Number.isInteger(index) || index < 0 || index >= pairCount) return;
+
+    if (side === "left") {
+      state.pendingMatchingLeftIndex = index;
+      App.renderCurrentView();
+      return;
+    }
+    if (side !== "right" || !Number.isInteger(state.pendingMatchingLeftIndex)) return;
+
+    const leftIndex = state.pendingMatchingLeftIndex;
+    const current = Array.isArray(state.answers[state.currentIndex])
       ? [...state.answers[state.currentIndex]]
       : new Array(pairCount).fill(null);
-    curr[leftIdx] = rightIdxValue === "" ? null : Number(rightIdxValue);
-    state.answers[state.currentIndex] = curr;
-    if (
-      state.instantFeedback &&
-      curr.every((value) => value !== null && value !== undefined)
-    ) {
+    const previousRight = current[leftIndex];
+    const occupiedLeft = current.findIndex((value, idx) => idx !== leftIndex && Number(value) === index);
+    current[leftIndex] = index;
+    if (occupiedLeft >= 0) current[occupiedLeft] = previousRight ?? null;
+
+    state.answers[state.currentIndex] = current;
+    state.pendingMatchingLeftIndex = null;
+    if (state.instantFeedback && current.every(value => value !== null && value !== undefined)) {
       state.instantChecked[state.currentIndex] = true;
     }
     recordInstantMistake(state.currentIndex);
+    Utils.playSound("click");
     StorageService.saveActiveSession(state);
     App.renderCurrentView();
   }
