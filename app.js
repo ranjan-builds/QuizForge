@@ -5366,38 +5366,23 @@ const App = (() => {
       const pairs = Array.isArray(q.pairs) ? q.pairs : [];
       const rightOptions = Array.isArray(q.shuffledRight) ? q.shuffledRight : pairs.map(pair => pair.right);
       const correctMapping = Array.isArray(q.correctMapping) ? q.correctMapping : pairs.map((_, index) => index);
-      if (!pairs.length || !rightOptions.length) return '<p class="text-xs text-rose-400">This matching question has incomplete pair data. Please edit or re-import the quiz.</p>';
+      if (!pairs.length || rightOptions.length !== pairs.length) return '<p class="text-xs text-rose-400">This matching question has incomplete pair data.</p>';
       const currentMatches = Array.isArray(userAns) ? userAns : [];
-      return `
-            <div class="space-y-2.5">
-              <p class="text-xs text-muted-theme">Match each item on the left with its corresponding option on the right:</p>
-              ${pairs
-                .map((pair, leftIdx) => {
-                  const selectedRight = Number(currentMatches[leftIdx]);
-                  const hasMatch = currentMatches[leftIdx] !== null && currentMatches[leftIdx] !== undefined;
-                  const isCorrectMatch = showInstant && hasMatch && selectedRight === Number(correctMapping[leftIdx]);
-                  const isIncorrectMatch = showInstant && hasMatch && !isCorrectMatch;
-                  const matchStateClass = isCorrectMatch
-                    ? "border-emerald-500 bg-emerald-500/10"
-                    : isIncorrectMatch
-                      ? "border-rose-500 bg-rose-500/10"
-                      : "border-theme surface-subtle";
-                  return `
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-center p-3 rounded-xl border ${matchStateClass} ${isCorrectMatch ? "quiz-answer-success" : isIncorrectMatch ? "quiz-answer-error" : ""}">
-                  <div class="text-sm font-medium">${leftIdx + 1}. ${Utils.escapeHTML(pair.left)}</div>
-                  <div class="flex items-center gap-2">
-                    <select onchange="QuizEngine.setMatchingAnswer(${leftIdx}, this.value)" class="flex-1 min-w-0 px-3 py-2 rounded-lg surface-card border border-theme text-xs sm:text-sm">
-                      <option value="">-- Select Match --</option>
-                      ${rightOptions.map((rText, rIdx) => `<option value="${rIdx}" ${Number(currentMatches[leftIdx]) === rIdx && hasMatch ? "selected" : ""}>${Utils.escapeHTML(rText)}</option>`).join("")}
-                    </select>
-                    ${showInstant && hasMatch ? feedbackIcon(isCorrectMatch ? "correct" : "incorrect") : ""}
-                  </div>
-                </div>
-              `;
-                })
-                .join("")}
-            </div>
-          `;
+      const activeLeft = Number.isInteger(QuizEngine.getState()?.pendingMatchingLeftIndex) ? QuizEngine.getState().pendingMatchingLeftIndex : null;
+      const leftCards = pairs.map((pair, leftIdx) => {
+        const selectedRight = currentMatches[leftIdx];
+        const hasMatch = selectedRight !== null && selectedRight !== undefined;
+        const isCorrect = showInstant && hasMatch && Number(selectedRight) === Number(correctMapping[leftIdx]);
+        const isWrong = showInstant && hasMatch && !isCorrect;
+        const active = activeLeft === leftIdx;
+        return `<button type="button" onclick="QuizEngine.setMatchingSelection('left', ${leftIdx})" aria-pressed="${active}" class="w-full text-left p-3 rounded-xl border transition-all ${active ? "border-indigo-500 bg-indigo-500/15 ring-1 ring-indigo-500" : isCorrect ? "border-emerald-500 bg-emerald-500/10" : isWrong ? "border-rose-500 bg-rose-500/10" : "border-theme surface-subtle"}"><span class="flex items-center justify-between gap-2 text-[10px] text-muted-theme"><span>LEFT ${leftIdx + 1}</span><span>${hasMatch ? "Matched ✓" : active ? "Choose a match →" : "Tap to select"}</span></span><span class="block mt-1 text-sm font-medium">${Utils.escapeHTML(pair.left)}</span>${hasMatch ? `<span class="block mt-2 text-xs text-indigo-300">↳ ${Utils.escapeHTML(rightOptions[Number(selectedRight)] ?? "")}</span>` : ""}${showInstant && hasMatch ? feedbackIcon(isCorrect ? "correct" : "incorrect") : ""}</button>`;
+      }).join("");
+      const rightCards = rightOptions.map((label, rightIdx) => {
+        const assigned = currentMatches.findIndex(value => value !== null && value !== undefined && Number(value) === rightIdx);
+        return `<button type="button" onclick="QuizEngine.setMatchingSelection('right', ${rightIdx})" ${activeLeft === null ? "disabled" : ""} class="w-full text-left p-3 rounded-xl border transition-all disabled:opacity-40 disabled:cursor-not-allowed ${assigned >= 0 ? "border-emerald-500/50 bg-emerald-500/10" : "border-theme surface-subtle hover:border-indigo-500/50"}"><span class="flex items-center justify-between gap-2 text-[10px] text-muted-theme"><span>RIGHT ${String.fromCharCode(65 + rightIdx)}</span><span>${assigned >= 0 ? "Assigned" : "Available"}</span></span><span class="block mt-1 text-sm">${Utils.escapeHTML(label)}</span></button>`;
+      }).join("");
+      const matched = currentMatches.filter(value => value !== null && value !== undefined).length;
+      return `<div class="space-y-3"><p class="text-xs text-muted-theme">Tap a left item, then tap its matching option on the right. Select another left item to change a match.</p><div class="grid grid-cols-2 gap-2.5"><div class="space-y-2">${leftCards}</div><div class="space-y-2">${rightCards}</div></div><div class="flex items-center justify-between text-xs text-muted-theme"><span>${matched} of ${pairs.length} matched</span><button type="button" onclick="QuizEngine.clearCurrentAnswer()" class="text-rose-400">Clear all</button></div></div>`;
     }
 
     return "";
