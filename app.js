@@ -4074,7 +4074,7 @@ const Multiplayer = (() => {
     setSingleAnswer,
     toggleMultiAnswer,
     setTextAnswer,
-    setMatchingAnswer,
+    setMatchingSelection,
     goToQuestion,
     sendReaction,
     copyRoomCode,
