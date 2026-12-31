@@ -6658,7 +6658,7 @@ const App = (() => {
         </div>
         <div class="rounded-xl surface-subtle border border-theme p-3 space-y-3">
           <div class="flex items-center justify-between gap-2"><div><p class="text-xs font-semibold">Question editor</p><p class="text-[10px] text-muted-theme">Select any question number to jump directly to it.</p></div><span class="text-[11px] font-semibold text-indigo-400">${index+1} / ${quiz.questions.length}</span></div>
-          <div class="flex items-center gap-2"><button type="button" onclick="App.navigateSavedQuizQuestion(-1)" ${index===0?"disabled":""} class="px-3 py-2 rounded-lg border border-theme text-xs disabled:opacity-40">← Previous</button><select aria-label="Choose question number" onchange="App.navigateSavedQuizQuestion(Number(this.value))" class="flex-1 min-w-0 px-3 py-2 rounded-lg surface-card border border-theme text-xs">${quiz.questions.map((item,i)=>`<option value="${i}" ${i===index?"selected":""}>Question ${i+1}${item.question?" · "+Utils.escapeHTML(item.question.slice(0,42)):""}</option>`).join("")}</select><button type="button" onclick="App.navigateSavedQuizQuestion(1)" ${index===quiz.questions.length-1?"disabled":""} class="px-3 py-2 rounded-lg border border-theme text-xs disabled:opacity-40">Next →</button></div>
+          <div class="flex items-center gap-2"><button type="button" onclick="App.navigateSavedQuizQuestion(${index-1})" ${index===0?"disabled":""} class="px-3 py-2 rounded-lg border border-theme text-xs disabled:opacity-40">← Previous</button><select aria-label="Choose question number" onchange="App.navigateSavedQuizQuestion(Number(this.value))" class="flex-1 min-w-0 px-3 py-2 rounded-lg surface-card border border-theme text-xs">${quiz.questions.map((item,i)=>`<option value="${i}" ${i===index?"selected":""}>Question ${i+1}${item.question?" · "+Utils.escapeHTML(item.question.slice(0,42)):""}</option>`).join("")}</select><button type="button" onclick="App.navigateSavedQuizQuestion(${index+1})" ${index===quiz.questions.length-1?"disabled":""} class="px-3 py-2 rounded-lg border border-theme text-xs disabled:opacity-40">Next →</button></div>
           <div class="space-y-3">
             <label class="block text-xs font-semibold">Question ${index+1}<textarea oninput="App.updateSavedQuizEditorField('question',this.value)" rows="3" class="mt-1 w-full px-3 py-2.5 rounded-xl surface-card border border-theme text-sm leading-relaxed">${Utils.escapeHTML(q.question||"")}</textarea></label>
             <label class="block text-xs font-medium text-muted-theme">Question type<select onchange="App.changeSavedQuizEditorType(this.value)" class="mt-1 w-full px-3 py-2 rounded-xl surface-card border border-theme text-sm">${typeOptions.map(([v,label])=>`<option value="${v}" ${type===v?"selected":""}>${label}</option>`).join("")}</select></label>
@@ -6675,11 +6675,10 @@ const App = (() => {
     const body = document.getElementById("modal-body");
     if (body) body.innerHTML = renderSavedQuizEditor();
   }
-  function navigateSavedQuizQuestion(offsetOrIndex) {
+  function navigateSavedQuizQuestion(index) {
     if (!savedQuizEditor) return;
-    const next = offsetOrIndex === -1 || offsetOrIndex === 1
-      ? savedQuizEditor.currentIndex + offsetOrIndex
-      : Number(offsetOrIndex);
+    const next = Number(index);
+    if (!Number.isInteger(next)) return;
     savedQuizEditor.currentIndex = Math.max(0, Math.min(savedQuizEditor.questions.length - 1, next));
     refreshSavedQuizEditor();
   }
