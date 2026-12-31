@@ -4859,7 +4859,7 @@ const App = (() => {
                     <h3 class="text-sm font-semibold">Recent Quiz History</h3>
                     <p class="text-xs text-muted-theme">Your latest evaluated practice attempts</p>
                   </div>
-                  <button onclick="App.navigate('history')" class="text-xs font-medium text-indigo-400 hover:text-indigo-300">View all</button>
+                  <button onclick="App.navigate('history')" class="text-link-control text-xs font-medium text-indigo-400 hover:text-indigo-300">View all</button>
                 </div>
 
                 ${
@@ -4930,7 +4930,7 @@ const App = (() => {
                 <div class="surface-card rounded-xl p-5">
                   <div class="flex items-center justify-between mb-3">
                     <h3 class="text-sm font-semibold">Quick Access Quizzes</h3>
-                    <button onclick="App.navigate('saved')" class="text-xs text-indigo-400">Library</button>
+                    <button onclick="App.navigate('saved')" class="text-link-control text-xs text-indigo-400">Library</button>
                   </div>
                   ${
                     quizzes.length === 0
