@@ -1727,6 +1727,30 @@
       .footer-nav-link:hover { color: var(--neo-green, #10b981); }
       .site-footer-social { display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; border: 1px solid var(--border-color); border-radius: 999px; color: var(--text-muted); transition: color .15s ease, border-color .15s ease, background .15s ease; }
       .site-footer-social:hover { color: var(--neo-green, #10b981); border-color: var(--neo-green, #10b981); background: rgba(16,185,129,.07); }
+
+      /* Collapsible desktop navigation rail */
+      #sidebar { flex: 0 0 16rem; width: 16rem; min-width: 16rem; overflow-x: hidden; transition: width .22s ease, min-width .22s ease, flex-basis .22s ease, transform .2s ease; }
+      #sidebar .nav-item { min-height: 2.75rem; position: relative; white-space: nowrap; }
+      #sidebar .nav-item > i { width: 1.15rem; height: 1.15rem; }
+      #sidebar .nav-item:hover { background: var(--bg-subtle); }
+      #sidebar .nav-item.active, #sidebar .nav-item[aria-current="page"] { background: var(--button-selected-bg); color: var(--button-accent-text); }
+      @media (min-width: 1024px) {
+        body.sidebar-mini #sidebar { flex-basis: 5rem; width: 5rem; min-width: 5rem; }
+        body.sidebar-mini #sidebar > div:first-child > div:first-child { justify-content: center; padding-left: .5rem; padding-right: .5rem; height: 7.5rem; align-items: flex-start; padding-top: 1rem; }
+        body.sidebar-mini #sidebar > div:first-child > div:first-child > div:first-child > div:last-child,
+        body.sidebar-mini #sidebar .nav-item > span { display: none !important; }
+        body.sidebar-mini #sidebar .nav-item { justify-content: center; gap: 0; padding-left: 0; padding-right: 0; margin-left: auto; margin-right: auto; width: 2.9rem; border-radius: .9rem; }
+        body.sidebar-mini #sidebar nav { padding-left: .75rem; padding-right: .75rem; }
+        body.sidebar-mini #sidebar > div:last-child { padding-left: .5rem; padding-right: .5rem; }
+        body.sidebar-mini #sidebar > div:last-child > div { justify-content: center; gap: .25rem; flex-direction: column; }
+        body.sidebar-mini #sidebar > div:last-child > div > span { display: none; }
+        body.sidebar-mini #sidebar #sidebar-collapse-toggle i { transform: rotate(180deg); }
+        body.sidebar-mini #sidebar #sidebar-collapse-toggle { position: absolute; top: 4.15rem; left: 1.55rem; z-index: 2; background: var(--bg-card); border: 1px solid var(--border-color); box-shadow: var(--shadow-control); }
+        body.sidebar-mini #sidebar > div:first-child > div:first-child > div:first-child { justify-content: center; }
+      }
+      @media (max-width: 1023px) { #sidebar { width: 17rem; min-width: 17rem; } }
+      @media (prefers-reduced-motion: reduce) { #sidebar { transition: none; } }
+
 </style>
   </head>
   <body
@@ -1771,13 +1795,14 @@
                 >
               </div>
             </div>
-            <button
-              class="lg:hidden p-1.5 rounded-lg hover:bg-zinc-500/10"
-              onclick="App.toggleSidebar(false)"
-              aria-label="Close sidebar"
-            >
-              <i data-lucide="x" class="w-4 h-4"></i>
-            </button>
+            <div class="flex items-center gap-1">
+              <button class="hidden lg:inline-flex p-2 rounded-xl hover:bg-zinc-500/10 transition-colors" onclick="toggleQuizForgeSidebar()" aria-label="Collapse sidebar" title="Collapse sidebar" id="sidebar-collapse-toggle">
+                <i data-lucide="panel-left-close" class="w-4 h-4"></i>
+              </button>
+              <button class="lg:hidden p-1.5 rounded-lg hover:bg-zinc-500/10" onclick="App.toggleSidebar(false)" aria-label="Close sidebar">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
           </div>
 
           <!-- Nav Links -->
@@ -2243,6 +2268,33 @@
 
     <script src="test-series-access.js"></script>
     <script src="preloaded-questions.js"></script>
+    
+    <script>
+      (() => {
+        const KEY = "quizforge-sidebar-mini";
+        window.toggleQuizForgeSidebar = function () {
+          if (window.innerWidth < 1024) return;
+          const mini = document.body.classList.toggle("sidebar-mini");
+          try { localStorage.setItem(KEY, mini ? "1" : "0"); } catch (_) {}
+          const button = document.getElementById("sidebar-collapse-toggle");
+          if (button) { button.setAttribute("aria-label", mini ? "Expand sidebar" : "Collapse sidebar"); button.title = mini ? "Expand sidebar" : "Collapse sidebar"; }
+        };
+        const apply = () => {
+          let mini = false;
+          try { mini = window.innerWidth >= 1024 && localStorage.getItem(KEY) === "1"; } catch (_) {}
+          document.body.classList.toggle("sidebar-mini", mini);
+          const button = document.getElementById("sidebar-collapse-toggle");
+          if (button) { button.setAttribute("aria-label", mini ? "Expand sidebar" : "Collapse sidebar"); button.title = mini ? "Expand sidebar" : "Collapse sidebar"; }
+        };
+        document.addEventListener("DOMContentLoaded", () => {
+          apply();
+          const labels = {dashboard:"Dashboard",preloaded:"Test Series",practice:"Practice Quiz",multiplayer:"Multiplayer Quiz",saved:"Saved Quizzes",builder:"Build Quiz",bank:"Question Bank",mistakes:"Mistake Notebook",history:"Quiz History",analytics:"Performance Analytics",settings:"Settings",about:"About Developer"};
+          document.querySelectorAll("#sidebar .nav-item[data-nav]").forEach(item => { item.title = labels[item.dataset.nav] || item.textContent.trim(); item.setAttribute("aria-label", item.title); });
+        });
+        window.addEventListener("resize", apply);
+      })();
+    </script>
+
     <script src="app.js"></script>
   </body>
 </html>
